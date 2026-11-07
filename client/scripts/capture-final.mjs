@@ -107,6 +107,15 @@ try {
   await screen(marta.page, "Editions", "Edition administration", "edition-admin");
   await screen(marta.page, "Students", "Students administration", "students-admin");
   await screen(marta.page, "Edition comparison", "Edition comparison", "edition-comparison-admin");
+  await screen(marta.page, "Professors", "Professors", "professors-admin");
+  await screen(marta.page, "Login activity", "Login activity", "login-activity");
+  // A project in progress, opened from the administrator's dashboard card: the supervisor can be reassigned here.
+  await nav(marta.page, "Dashboard");
+  await marta.page.getByRole("heading", { level: 1, name: /dashboard/i }).waitFor();
+  await marta.page.getByRole("heading", { name: /Projects in progress/ }).locator("xpath=ancestor::section[1]").getByRole("link", { name: "Open" }).first().click();
+  await marta.page.getByRole("heading", { level: 1, name: "Project detail" }).waitFor({ timeout: 20000 });
+  await marta.page.getByRole("heading", { name: "Supervisor", exact: true }).waitFor({ timeout: 20000 });
+  await shoot(marta.page, "project-detail-admin-supervisor");
   await marta.page.close();
 } catch (error) {
   problems.push(`the capture stopped: ${error.message}`);

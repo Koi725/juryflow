@@ -25,3 +25,15 @@
 .history__note {
   @apply text-xs text-ink-muted;
 }
+.supervisor__form {
+  @apply grid max-w-xl grid-cols-1 gap-3 pt-3;
+}
+.supervisor__locked {
+  @apply pt-3 text-sm text-ink-muted;
+}
+.grade__value {
+  @apply text-3xl font-semibold text-ink;
+}
+.grade__note {
+  @apply pt-1 text-sm text-ink-muted;
+}

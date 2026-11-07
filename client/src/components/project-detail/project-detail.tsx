@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useActor } from "@/components/auth";
 import { StatusBadge } from "@/components/status-badge";
+import { SupervisorReassignment } from "./supervisor-reassignment";
 import { Alert, Badge, Button, Card, EmptyState, KeyValue, Loading, PageHeader, Table } from "@/components/ui";
+import { ConflictError } from "@/services/common/service-errors";
 import { deliverableStatusContent } from "@/data/deliverable/deliverable-content";
 import { projectDetailContent as c } from "@/data/project-detail/project-detail-content";
 import { statusContent } from "@/data/status-badge/status-badge-content";
@@ -13,29 +15,45 @@ import { useServices } from "@/hooks/use-services";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { deliverableStatus, submitBlock } from "@/services/deliverable/deliverable-status";
 import { timelineSteps } from "@/services/project/project-workflow";
+import type { MyGrade } from "@/types/project/project-types";
+import type { UserResponse } from "@/types/user/user-types";
 import type { ProjectDetailView } from "@/types/project-detail/project-detail-types";
 
 export function ProjectDetailScreen() {
   const actor = useActor();
   const requestedId = useNumberParam("id");
-  const { projects, deliverables, editions, clock } = useServices();
+  const { projects, deliverables, editions, users, clock } = useServices();
 
-  const view = useAsync<ProjectDetailView & { edition: string }>(async () => {
+  const view = useAsync<ProjectDetailView & { edition: string; grade: MyGrade | null; professors: UserResponse[] }>(async () => {
     const project = requestedId ? await projects.getProject(actor, requestedId) : await projects.getMyProject(actor);
-    if (!project) return { project: null, rows: [], events: [], edition: "" };
-    const [rows, events, mine] = await Promise.all([
+    if (!project) return { project: null, rows: [], events: [], edition: "", grade: null, professors: [] };
+    const [rows, events, mine, grade, professors] = await Promise.all([
       deliverables.listForProject(actor, project.id),
       projects.listEvents(actor, project.id),
       editions.listMyEditions(),
+      ownGrade(),
+      actor.admin ? users.listProfessors() : Promise.resolve([]),
     ]);
     const edition = mine.find((entry) => entry.id === project.editionId);
-    return { project, rows, events, edition: edition ? `${edition.courseName} ${edition.academicYear}` : "" };
+    return { project, rows, events, edition: edition ? `${edition.courseName} ${edition.academicYear}` : "", grade, professors };
+
+    /** Only a student member has a grade of their own, and only once the project is closed. */
+    async function ownGrade(): Promise<MyGrade | null> {
+      if (actor.role !== "STUDENT" || project!.state !== "CLOSED") return null;
+      try {
+        return await projects.getMyGrade(actor, project!.id);
+      } catch (error) {
+        if (error instanceof ConflictError) return null;
+        throw error;
+      }
+    }
   }, [actor.userId, requestedId]);
 
-  if (view.loading) return <Loading />;
+  if (view.loading && !view.data) return <Loading />; // a reload keeps the screen (and its messages) in place
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
-  const { project, rows, events, edition } = view.data;
+  const { project, rows, events, edition, grade, professors } = view.data;
+  const isStudent = actor.role === "STUDENT";
   if (!project) {
     return (
       <div className="stack">
@@ -84,6 +102,23 @@ export function ProjectDetailScreen() {
         </Card>
       </div>
 
+      {isStudent && (
+        <Card title={c.grade.card}>
+          {grade ? (
+            <>
+              <p className="grade__value">{c.grade.value(grade.finalGrade, grade.scale)}</p>
+              <p className="grade__note">{grade.finalGrade === null ? c.grade.unavailable : c.grade.closedOn(formatDate(grade.closedAt))}</p>
+            </>
+          ) : (
+            <p>{c.grade.pending}</p>
+          )}
+        </Card>
+      )}
+
+      {actor.admin && !isStudent && project.supervisor && (
+        <SupervisorReassignment actor={actor} project={project} professors={professors} onChanged={view.reload} />
+      )}
+
       <Card title={c.deliverables}>
         <Table head={c.deliverableColumns}>
           {rows.map((row) => {
@@ -99,9 +134,11 @@ export function ProjectDetailScreen() {
                 </td>
                 <td><Badge tone={status.tone}>{status.label}</Badge></td>
                 <td>
-                  <Link className="link" href={`${c.deliverableHref}?milestone=${row.milestone.id}`}>
-                    {canSubmit ? c.submit : c.view}
-                  </Link>
+                  {isStudent && (
+                    <Link className="link" href={`${c.deliverableHref}?milestone=${row.milestone.id}`}>
+                      {canSubmit ? c.submit : c.view}
+                    </Link>
+                  )}
                 </td>
               </tr>
             );
@@ -116,7 +153,7 @@ export function ProjectDetailScreen() {
               <td>{formatDateTime(event.at)}</td>
               <td>{event.actor.fullName}</td>
               <td>
-                {event.action}
+                {c.actions[event.action] ?? event.action}
                 {event.comment && <div className="history__comment">{event.comment}</div>}
               </td>
               <td>

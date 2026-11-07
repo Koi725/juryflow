@@ -113,4 +113,22 @@ describe("MockEditionService", () => {
     expect((await service.getSettings(2)).locked).toBe(true);
     await expect(service.saveCriteria(admin, 2, [{ name: "Only", weight: 100 }], { min: 0, max: 20 })).rejects.toMatchObject({ code: "CRITERIA_LOCKED" });
   });
+
+  it("changes the academic year, checking the format and duplicates", async () => {
+    expect((await service.updateEdition(admin, 1, "2024/2025")).academicYear).toBe("2024/2025");
+    await expect(service.updateEdition(admin, 1, "2026/2027")).rejects.toBeInstanceOf(ValidationError); // PROJ already has it
+    await expect(service.updateEdition(admin, 1, "2024/2026")).rejects.toBeInstanceOf(ValidationError);
+    await expect(service.updateEdition(professor, 1, "2024/2025")).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.updateEdition(admin, 99, "2024/2025")).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("deletes an empty edition with its milestones and criteria, and refuses one in use", async () => {
+    service.setUsageProbe((id) => id === 2);
+
+    await expect(service.deleteEdition(admin, 2)).rejects.toMatchObject({ code: "EDITION_NOT_EMPTY" });
+    await service.deleteEdition(admin, 1);
+    expect((await service.listEditions()).map((e) => e.id)).toEqual([2]);
+    await expect(service.getSettings(1)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.deleteEdition(professor, 2)).rejects.toBeInstanceOf(ForbiddenError);
+  });
 });

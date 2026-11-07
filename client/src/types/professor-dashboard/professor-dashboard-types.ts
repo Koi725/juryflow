@@ -7,4 +7,6 @@ export type ProfessorDashboardView = {
   supervised: SupervisedProject[];
   awaiting: ReviewItem[];
   juries: DefenceWithProject[];
+  /** Projects between supervisor assignment and the defence; only loaded for administrators. */
+  active: ProjectDetail[];
 };

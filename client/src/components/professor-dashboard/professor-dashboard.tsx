@@ -17,19 +17,20 @@ export function ProfessorDashboard() {
   const { projects, deliverables, defences } = useServices();
 
   const view = useAsync<ProfessorDashboardView>(async () => {
-    const [pending, supervised, awaiting, juries] = await Promise.all([
+    const [pending, supervised, awaiting, juries, active] = await Promise.all([
       projects.listByStates(actor, ["PROPOSED", "UNDER_EVALUATION"]),
       projects.listSupervised(actor),
       deliverables.listAwaitingReview(actor),
       defences.listJuriesOf(actor),
+      actor.admin ? projects.listByStates(actor, ["SUPERVISOR_ASSIGNED", "IN_PROGRESS", "FINAL_SUBMITTED"]) : Promise.resolve([]),
     ]);
-    return { pending, supervised, awaiting, juries };
+    return { pending, supervised, awaiting, juries, active };
   }, [actor.userId]);
 
   if (view.loading) return <Loading />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
-  const { pending, supervised, awaiting, juries } = view.data;
+  const { pending, supervised, awaiting, juries, active } = view.data;
   const group = (project: ProjectDetail) => project.members.map((m) => m.fullName).join(", ");
 
   const waitingFor = ({ project, needsDefence }: SupervisedProject) => {
@@ -86,6 +87,25 @@ export function ProfessorDashboard() {
           </Table>
         )}
       </Card>
+
+      {actor.admin && (
+        <Card title={c.activeCard}>
+          {active.length === 0 ? (
+            <p>{c.activeEmpty}</p>
+          ) : (
+            <Table head={c.activeColumns}>
+              {active.map((project) => (
+                <tr key={project.id}>
+                  <td>{project.theme}</td>
+                  <td>{project.supervisor?.fullName ?? "-"}</td>
+                  <td><StatusBadge state={project.state} /></td>
+                  <td><Link className="link" href={`${c.projectHref}?id=${project.id}`}>{c.openProject}</Link></td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+      )}
 
       <Card title={c.juriesCard}>
         {juries.length === 0 ? (

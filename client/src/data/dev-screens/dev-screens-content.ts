@@ -26,5 +26,7 @@ export const devScreensContent = {
     { number: 13, slug: "grading-sheet", title: "Jury grading sheet", audience: "Jury", href: `${routes.gradingSheet}?id=7`, demoUser: "carlos", description: "Scores per student, criterion and jury member" },
     { number: 14, slug: "minutes-preview", title: "Minutes preview", audience: "Jury", href: `${routes.minutesPreview}?id=7`, demoUser: "carlos", description: "Printable minutes with signature lines" },
     { number: 15, slug: "edition-comparison", title: "Edition comparison", audience: "Professor", href: routes.editionComparison, demoUser: "carlos", description: "Editions of a course side by side, with grade and state charts" },
+    { number: 16, slug: "professors-admin", title: "Professors", audience: "Admin", href: routes.professorsAdmin, demoUser: "marta", description: "Create professors, grant or revoke administrator rights" },
+    { number: 17, slug: "login-activity", title: "Login activity", audience: "Admin", href: routes.loginActivity, demoUser: "marta", description: "Paged table of sign-in attempts" },
   ] satisfies DevScreenEntry[],
 };

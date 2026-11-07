@@ -74,6 +74,14 @@ export class HttpEditionService implements EditionService {
     return this.http.post<Edition>(`/api/courses/${input.courseId}/editions`, { json: { academicYear: input.academicYear.trim() } });
   }
 
+  updateEdition(_actor: Actor, editionId: number, academicYear: string): Promise<Edition> {
+    return this.http.put<Edition>(`/api/editions/${editionId}`, { json: { academicYear: academicYear.trim() } });
+  }
+
+  async deleteEdition(_actor: Actor, editionId: number): Promise<void> {
+    await this.http.delete(`/api/editions/${editionId}`);
+  }
+
   async getSettings(editionId: number): Promise<EditionSettings> {
     const [edition, milestones, criteria] = await Promise.all([
       this.http.get<Edition>(`/api/editions/${editionId}`),

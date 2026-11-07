@@ -9,8 +9,8 @@ Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor
 ## What is in the box
 
 - **Server**: Spring Boot 4 (Java 21), PostgreSQL, Flyway. Token authentication, rate-limited login, forced password change, courses and editions, enrolment and Excel import, milestones and criteria (locked after the first submitted jury sheet), the project state machine, deliverable uploads with versions, defences and session records, jury grading, minutes as JSON and PDF, edition comparison, `GET /api/health`, demo data.
-- **Client**: Next.js static export. In `api` mode every screen talks to the server; mock services remain for tests and offline demos.
-- **Desktop**: an Electron shell for Windows (`app://juryflow`) with a Windows installer (version 1.0.0, not code-signed).
+- **Client**: Next.js static export. In `api` mode every screen talks to the server; mock services remain for tests and offline demos. Screens: student dashboard, proposal, project (with the student's own final grade once the project is closed), deliverables; professor dashboard, proposal and deliverable review, defence scheduling, session record, grading, minutes, edition comparison; administration of editions (edit the year, delete with confirmation, milestones, criteria), students, professors (create, grant or revoke admin) and the login activity log; project page with supervisor reassignment for administrators; server connection indicator.
+- **Desktop**: an Electron shell for Windows (`app://juryflow`) with a Windows installer (version 1.0.0, not code-signed). The Windows workflow installs it silently on `windows-latest`, launches it, checks that the login screen renders from `app://juryflow`, and uninstalls it.
 - **Production setup**: `deploy/` (compose file, nginx example) and `scripts/db-dump.sh` / `db-restore.sh`, described in [docs/deployment.md](docs/deployment.md).
 
 ## Repository layout
@@ -91,7 +91,7 @@ cd desktop && npm test                  # desktop shell: Node's test runner
 ./scripts/client-e2e.sh desktop         # the Electron app against a running backend (see docs/testing.md)
 ```
 
-CI (`.github/workflows`): `ci.yml` runs the client typecheck, tests and build, the desktop shell tests, the server `./mvnw verify` and a `docker build` of `server/Dockerfile` (no push) on every push and pull request; `desktop-windows.yml` builds the Windows installer on `v*` tags and on demand.
+CI (`.github/workflows`): `ci.yml` runs the client typecheck, tests and build, the desktop shell tests, the server `./mvnw verify` and a `docker build` of `server/Dockerfile` (no push) on every push and pull request; `desktop-windows.yml` builds the Windows installer on `v*` tags and on demand, then smoke-tests the installed app (silent install, launch, check the window, uninstall) and uploads the installer and a screenshot.
 
 ## Prototypes
 

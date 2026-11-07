@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ConflictError, ValidationError } from "@/services/common/service-errors";
 import { HttpProjectService } from "@/services/project/http-project-service";
-import { dtoWorkflow as w, fakeApi } from "@/test-utils/fake-api";
+import { dtoPolish, dtoWorkflow as w, fakeApi } from "@/test-utils/fake-api";
 import type { Actor } from "@/types/common/common-types";
 
 const ana: Actor = { userId: 11, role: "STUDENT", admin: false };
@@ -108,5 +108,35 @@ describe("HttpProjectService", () => {
 
     expect((await service.getProject(ana, 7)).theme).toBe("Smart campus occupancy monitor");
     expect((await service.listEvents(ana, 7))[0].action).toBe("Submitted proposal");
+  });
+
+  it("reads the student's own final grade, and reports that it is not available yet", async () => {
+    const ok = fakeApi({ "GET /api/projects/7/my-grade": () => ({ body: dtoPolish.myGrade }) });
+    const early = fakeApi({ "GET /api/projects/7/my-grade": () => ({ status: 409, body: { status: 409, code: "GRADE_NOT_AVAILABLE", message: "Not closed yet", fieldErrors: [] } }) });
+
+    expect(await new HttpProjectService(ok.client).getMyGrade(ana, 7)).toEqual(dtoPolish.myGrade);
+    const failure = (await new HttpProjectService(early.client).getMyGrade(ana, 7).catch((e: unknown) => e)) as ConflictError;
+    expect(failure).toBeInstanceOf(ConflictError);
+    expect(failure.code).toBe("GRADE_NOT_AVAILABLE");
+  });
+
+  it("reassigns the supervisor with a PUT and returns the fresh project", async () => {
+    const api = fakeApi({
+      "PUT /api/projects/7/supervisor": () => ({ status: 204 }),
+      "GET /api/projects/7": () => ({ body: { ...w.approved, supervisor: w.sofia } }),
+    });
+
+    const project = await new HttpProjectService(api.client).reassignSupervisor(carlos, 7, 4);
+
+    expect(api.calls[0].json).toEqual({ supervisorId: 4 });
+    expect(project.supervisor).toEqual(w.sofia);
+  });
+
+  it("keeps the code when the supervisor can no longer be changed", async () => {
+    const api = fakeApi({ "PUT /api/projects/7/supervisor": () => ({ status: 409, body: { status: 409, code: "SUPERVISOR_CHANGE_NOT_ALLOWED", message: "Defence scheduled", fieldErrors: [] } }) });
+
+    const failure = (await new HttpProjectService(api.client).reassignSupervisor(carlos, 7, 4).catch((e: unknown) => e)) as ConflictError;
+
+    expect(failure.code).toBe("SUPERVISOR_CHANGE_NOT_ALLOWED");
   });
 });

@@ -173,3 +173,6 @@
 .form-actions {
   @apply flex flex-wrap items-center gap-3 pt-1;
 }
+.paging {
+  @apply flex items-center justify-end gap-3 pt-3 text-sm text-ink-muted;
+}

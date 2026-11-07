@@ -117,4 +117,54 @@ describe("EditionAdmin", () => {
 
     expect(await screen.findByText(/can no longer be changed/)).toBeInTheDocument();
   });
+
+  it("edits the academic year of an edition", async () => {
+    renderAs("marta", <EditionAdmin />);
+    await screen.findByRole("heading", { name: c.editionsCard });
+    const row = within(await card(c.editionsCard).findByRole("row", { name: /2025\/2026/ }));
+
+    await userEvent.click(row.getByRole("button", { name: c.editYear }));
+    const input = screen.getByLabelText(c.academicYear, { selector: "input.input--small" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "2024/2026");
+    await userEvent.click(screen.getByRole("button", { name: c.saveYear }));
+    expect(await screen.findByText("The second year must follow the first")).toBeInTheDocument();
+
+    await userEvent.clear(input);
+    await userEvent.type(input, "2024/2025");
+    await userEvent.click(screen.getByRole("button", { name: c.saveYear }));
+
+    expect(await screen.findByText(c.yearChanged)).toBeInTheDocument();
+    expect((await getServices().editions.listEditions()).map((e) => e.academicYear)).toContain("2024/2025");
+  });
+
+  it("asks before deleting and deletes an empty edition", async () => {
+    await getServices().editions.createEdition(marta, { courseId: 2, academicYear: "2027/2028" });
+    renderAs("marta", <EditionAdmin />);
+    await screen.findByRole("heading", { name: c.editionsCard });
+    const row = within(await card(c.editionsCard).findByRole("row", { name: /2027\/2028/ }));
+
+    await userEvent.click(row.getByRole("button", { name: c.deleteEdition }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Delete Laboratory project 2027/2028?");
+    await userEvent.click(screen.getByRole("button", { name: c.cancel }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    await userEvent.click(row.getByRole("button", { name: c.deleteEdition }));
+    await userEvent.click(screen.getByRole("button", { name: c.confirmDelete }));
+
+    expect(await screen.findByText(c.editionDeleted)).toBeInTheDocument();
+    expect((await getServices().editions.listEditions()).map((e) => e.academicYear)).not.toContain("2027/2028");
+  });
+
+  it("explains in plain words that an edition with students cannot be deleted", async () => {
+    renderAs("marta", <EditionAdmin />);
+    await screen.findByRole("heading", { name: c.editionsCard });
+    const row = within(await card(c.editionsCard).findByRole("row", { name: /2026\/2027/ }));
+
+    await userEvent.click(row.getByRole("button", { name: c.deleteEdition }));
+    await userEvent.click(screen.getByRole("button", { name: c.confirmDelete }));
+
+    expect(await screen.findByText(/students enrolled or projects, so it cannot be deleted/)).toBeInTheDocument();
+    expect((await getServices().editions.listEditions()).map((e) => e.academicYear)).toContain("2026/2027");
+  });
 });

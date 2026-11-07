@@ -28,6 +28,11 @@ export interface EditionService {
   getActiveEdition(): Promise<Edition>;
   createEdition(actor: Actor, input: NewEditionInput): Promise<Edition>;
 
+  /** Admin: change the academic year of an edition. */
+  updateEdition(actor: Actor, editionId: number, academicYear: string): Promise<Edition>;
+  /** Admin: delete an edition. 409 EDITION_NOT_EMPTY when it has enrolments or projects. */
+  deleteEdition(actor: Actor, editionId: number): Promise<void>;
+
   /** The edition with its milestones and criteria. */
   getSettings(editionId: number): Promise<EditionSettings>;
   saveMilestone(actor: Actor, editionId: number, input: MilestoneInput): Promise<EditionSettings>;
