@@ -1,8 +1,8 @@
 {
   "name": "juryflow-client",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "JuryFlow client (Next.js static export, wrapped in Electron later). Runs on mock services for now.",
+  "description": "JuryFlow client (Next.js static export, wrapped in Electron for Windows). Mock services for tests and demos, the real API otherwise.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

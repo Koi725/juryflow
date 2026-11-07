@@ -1,7 +1,8 @@
 {
   "name": "juryflow-desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "productName": "JuryFlow",
   "description": "JuryFlow desktop shell (Electron) for Windows. Loads the client static export through app://juryflow.",
   "author": "JuryFlow",
   "main": "src/main.cjs",
