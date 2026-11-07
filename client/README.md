@@ -17,29 +17,40 @@ npm start            # serve out/
 
 ## Data sources
 
-`DATA_SOURCE` is `mock` (default) or `api`.
+`DATA_SOURCE` is `mock` (default: tests, offline demos) or `api`. In `api` mode **every** feature goes over HTTP to the Spring Boot server; there are no mock fallbacks and no "mock data" banner.
 
 | Feature | `mock` | `api` |
 | --- | --- | --- |
-| auth: login, logout, me, change password | mock | **HTTP** |
-| students: list/filter/page, register, deactivate/reactivate | mock | **HTTP** |
-| enrolment of students in an edition | mock | **HTTP** |
-| Excel import (dry run, commit, one-time passwords) | mock | **HTTP** |
-| courses and editions | mock | **HTTP** |
-| milestones | mock | **HTTP** |
-| criteria (bulk PUT) | mock | **HTTP** |
-| professor list, projects, deliverables, defences, grading, minutes | mock | **mock** (no endpoints yet) |
+| auth: login, logout, me, change password, forced change | mock | **HTTP** |
+| students, enrolment, Excel import | mock | **HTTP** |
+| courses, editions, `GET /api/editions/mine`, milestones (with type), criteria (bulk PUT) | mock | **HTTP** |
+| professors (supervisor and jury pickers) | mock | **HTTP** (`GET /api/professors`) |
+| projects: proposal, evaluation, decision, history | mock | **HTTP** |
+| deliverables: real multipart upload, download, review | mock | **HTTP** |
+| defences, session record | mock | **HTTP** |
+| grading, final grades | mock | **HTTP** |
+| minutes, `minutes.pdf` download, closing | mock | **HTTP** |
 
-The last row is also listed in `src/services/index.ts` (`MOCK_ONLY_FEATURES`). It stays on the mock in both modes and has its own mock editions and users, so in `api` mode those screens show demo data and their permissions follow the mock accounts, not the real ones. When the server gets an endpoint, add an `Http<Feature>Service` and return it from `createServices()`; screens and tests do not change.
+`docs/api.md` is the contract. The mock services follow it too (same shapes, same error codes), so the screens behave alike in both modes:
 
-What the API cannot do yet, and how the client copes (`editions.capabilities`, `students.capabilities`):
+- A proposal carries an `editionId`; the candidate list is per edition; `GET /api/projects/mine` is a list and the student's project is the first one that is not `REJECTED`.
+- No defence is `null` in the client (the server answers 204).
+- A deliverable replaced by the student gets a **new submission id and version**; acting on the old id is a `409 SUPERSEDED`.
+- The grading matrix is sent as `{scores}`; the sheet's scale is a fixed 0 to 20 and every score is normalised from its criterion's own scale; `memberGrades` are positional, in jury order.
+- Errors keep the server's `code`; `fieldErrors` become inline field errors (`memberIds` shows under the group, `juryIds` under the jury, and so on).
 
-- No milestone **type** (final submission): the type column and select are hidden, all milestones are intermediate.
-- No cross-edition **comparison** figures: the editions table shows course and year only.
-- No "active edition": the newest edition is used where the app needs one.
-- Grading **scale** is per criterion on the server; the client edits one scale per edition and writes it to every criterion.
-- The importer reads `.xlsx` only (columns `student_number`, `full_name`, `email`, `username`); the mock also reads `.csv`.
-- Almost every endpoint is **admin-only**: sign in as the admin professor to use the real screens.
+Differences that remain, declared as `capabilities` on the services:
+
+- No cross-edition **comparison** figures from the API (`editions.capabilities.comparison`): the editions table shows course and year only.
+- The importer reads `.xlsx` only (columns `student_number`, `full_name`, `email`, `username`); the mock also reads `.csv` (`students.capabilities.importAccept`).
+- The grading **scale** setting is one per edition in the edition screen; the API stores it on every criterion.
+- "Active edition": the student's or professor's newest edition from `GET /api/editions/mine`.
+
+Behaviour worth knowing:
+
+- **Forced password change.** `mustChangePassword` (from login and `/api/me`) or a `403 PASSWORD_CHANGE_REQUIRED` from any call replaces the app with a dedicated "Choose a new password" screen until it is done.
+- **Lockout.** A `429` on login shows how long to wait (from `Retry-After`) and keeps the button disabled for that time.
+- **Downloads.** Deliverables and `minutes.pdf` are fetched with the bearer token and handed to `lib/save-file.ts`: a browser download in a tab, the native Save As dialog in the desktop app.
 
 ## Runtime configuration
 
@@ -57,17 +68,25 @@ Resolved synchronously at startup, later layers win:
 
 ## Running against the API
 
-1. Start the backend (`./scripts/dev-up.sh` from the repository root, with a filled-in `.env` that has `ADMIN_USERNAME` / `ADMIN_PASSWORD`).
+1. Start the backend (`./scripts/dev-up.sh` from the repository root, with a filled-in `.env`). For a ready-made course use the demo profile: `SPRING_PROFILES_ACTIVE=demo` and `DEMO_PASSWORD=...` (accounts `marta` (admin), `carlos`, `rui`, `sofia`, students `ana`, `bruno`, ...).
 2. `cd client && npm run dev:api` and open http://localhost:3000. In development `next dev` proxies `/api` to `http://localhost:8080` (override with `API_PROXY_TARGET`), so the browser needs no CORS.
-3. Sign in with the admin account. Create a course, an edition, milestones and criteria, register or import students.
+3. Sign in. Everything a role may do is real: the admin sets up editions and students, students propose and submit, professors evaluate, supervise, sit on juries, grade and close.
 
-A static build talks to the API URL from the configuration directly, so the **server must allow the origin** of the page (`app://juryflow` for the desktop app) with CORS.
+A static build talks to the API URL from the configuration directly, so the **server must allow the origin** of the page with CORS (`CORS_ALLOWED_ORIGINS`, default `http://localhost:3000,app://juryflow`; the server exposes `Content-Disposition` and `Retry-After`).
 
-`./scripts/client-api-smoke.sh` does all of this against a throwaway stack (docker compose project `juryflow-smoke-client`, random credentials, torn down afterwards) with Playwright and saves screenshots to `client/screenshots/api-smoke/`.
+### End-to-end test
+
+`./scripts/client-e2e.sh` runs the whole lifecycle in a real browser against a throwaway stack (docker compose project `juryflow-e2e-client`, demo profile, random credentials in a temp env file, torn down afterwards; the repository's `.env` is never touched):
+
+admin registers and enrols two students, one signs in and is forced to change the password, proposes with the other, a professor evaluates and approves with a supervisor, the student submits an intermediate deliverable, the supervisor comments and acknowledges, the student submits the final one, the supervisor schedules the defence with 3 jury members, the jury records and closes the session, all three grade, the minutes PDF is downloaded and checked (`pdftotext` when installed), and the project is closed. Screenshots of every step go to `client/screenshots/e2e/`.
+
+Sub-commands: `up` (only the backend), `run` (build, serve and test against a running backend), `desktop` (the Electron app, see [desktop/README.md](../desktop/README.md)), `down`.
+
+`./scripts/client-api-smoke.sh` is the older, shorter check of the admin screens on an empty server (course, edition, milestones, criteria, student import); screenshots in `client/screenshots/api-smoke/`.
 
 ### Security notes
 
-- The session token lives in memory only; after a restart the user signs in again. A `401` from the server clears the session and sends the user to the sign-in screen.
+- The session token lives in memory only; after a restart or a page reload the user signs in again (navigate with the sidebar, not by typing URLs). A `401` from the server clears the session and sends the user to the sign-in screen.
 - After a committed import the server returns each new account's initial password **once**. The screen says so, and offers copy and CSV download; closing the panel discards them.
 
 ## Demo accounts (mock mode)
