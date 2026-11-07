@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import static org.assertj.core.api.Assertions.assertThat;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -35,6 +38,9 @@ class TrustedProxyIT extends ApiIntegrationTest {
             return new TrustedProxyProperties(List.of("10.0.0.0/8"));
         }
     }
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private static RequestPostProcessor peer(String address) {
         return request -> {
@@ -82,5 +88,22 @@ class TrustedProxyIT extends ApiIntegrationTest {
         failLogin("198.51.100.70", "203.0.113.200", 429);
         // a header naming the blocked address does not hurt anyone else
         failLogin("198.51.100.71", "198.51.100.70", 401);
+    }
+
+    @Test
+    void theAuditLogStoresTheResolvedClientAddress() throws Exception {
+        String viaProxy = "audit-" + unique();
+        String direct = "audit-" + unique();
+        mvc.perform(post("/api/auth/login").with(peer("10.1.1.3")).header("X-Forwarded-For", "9.9.9.9, 203.0.113.77")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + viaProxy + "\",\"password\":\"wrong\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").with(peer("198.51.100.80")).header("X-Forwarded-For", "203.0.113.78")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + direct + "\",\"password\":\"wrong\"}")).andExpect(status().isUnauthorized());
+
+        assertThat(jdbc.queryForObject("select address from auth_events where username = ?", String.class, viaProxy))
+                .isEqualTo("203.0.113.77");
+        assertThat(jdbc.queryForObject("select address from auth_events where username = ?", String.class, direct))
+                .isEqualTo("198.51.100.80");
     }
 }
