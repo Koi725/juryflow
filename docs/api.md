@@ -61,7 +61,7 @@ REST over JSON. Base path `/api`. The shapes of the project, deliverable, defenc
 
 | Endpoint | Who | Request | Response |
 | --- | --- | --- | --- |
-| `GET /api/health` | anyone, no token | - | 200 `{status:"UP", database:"UP"}`; 503 `{status:"DOWN", database:"DOWN"}` when a `select 1` on the database fails. Nothing else is reported (no version, host or error text). |
+| `GET /api/health` | anyone, no token | - | 200 `{status:"UP", database:"UP", version:"1.0.0"}` (`version` is the release in `pom.xml`; `dev` when the build info is missing); 503 `{status:"DOWN", database:"DOWN", version}` when a `select 1` on the database fails. Nothing else is reported (no host or error text). |
 
 No other actuator or management endpoint exists; `/actuator/**` needs a token and is 404 even for admins. Used by the Docker healthchecks and by nginx/monitoring ([deployment.md](deployment.md)).
 
@@ -98,12 +98,32 @@ No other actuator or management endpoint exists; `/actuator/**` needs a token an
 | `PUT /api/courses/{id}` | admin | `{code, name}` | course; 409 code taken |
 | `POST /api/courses/{id}/editions` | admin | `{academicYear: "2025/2026"}` | 201 `{id, courseId, courseCode, courseName, academicYear}`; 409 duplicate course + year |
 | `GET /api/courses/{id}/editions` | admin | - | editions, newest year first |
+| `GET /api/courses/{id}/editions/comparison` | professor (students 403) | - | See [Edition comparison](#edition-comparison); 404 for an unknown course |
 | `GET /api/editions/{id}` | admin | - | edition |
 | `GET /api/editions/mine` | logged in | - | A student's enrolled editions; every edition for a professor |
 | `GET /api/editions/{id}/students` | admin | - | `UserResponse[]` |
 | `POST /api/editions/{id}/students` | admin | `{studentIds: [..]}` | `{enrolled: [ids], alreadyEnrolled: [ids]}`; idempotent; 400 for non-students |
 | `DELETE /api/editions/{id}/students/{studentId}` | admin | - | 204; 404 if not enrolled |
 | `POST /api/editions/{id}/students/import?dryRun=false` | admin | multipart `file` (.xlsx, columns `student_number`, `full_name`, `email`, `username`) | `{dryRun, committed, totalRows, created, skippedExisting, errors, rows:[{rowNumber, studentNumber, username, status: CREATED\|SKIPPED_EXISTING\|ERROR, message, initialPassword}]}`; all-or-nothing; 400 for an unusable file, 413 over 2 MB |
+
+### Edition comparison
+
+`GET /api/courses/{courseId}/editions/comparison` returns one entry per edition of the course, ordered by academic year (an edition without data is included with zeros):
+
+```json
+[ { "editionId": 7, "academicYear": "2025/2026", "students": 42,
+    "projects": { "total": 14, "byState": { "PROPOSED": 1, "UNDER_EVALUATION": 0, "...": 0, "GRADED": 9, "CLOSED": 2 } },
+    "approvalRate": 0.9286, "averageDaysToApproval": 3.25, "averageFinalGrade": 14.37,
+    "gradeDistribution": [ {"label": "0–9.4", "count": 1}, {"label": "9.5–13.4", "count": 6},
+                           {"label": "13.5–16.4", "count": 14}, {"label": "16.5–20", "count": 5} ] } ]
+```
+
+- `students`: enrolled students. `projects.total` counts every project, rejected ones included; `byState` has all 12 states (zero when empty).
+- `approvalRate` = projects approved ÷ projects with an approve or reject decision (0 when none was decided; "changes requested" is not a decision). Range 0 to 1, four decimals.
+- `averageDaysToApproval`: mean days from proposal creation to the first approval event, two decimals; `null` when nothing was approved.
+- `averageFinalGrade`: mean of the stored final-grade snapshots (per student), two decimals; `null` without grades.
+- `gradeDistribution`: always four buckets with these labels (en dash): below 9.5, 9.5 to below 13.5, 13.5 to below 16.5, 16.5 and above. Boundary values belong to the higher bucket.
+- Five aggregate queries cover all editions of the course (no per-edition queries).
 
 ## Milestones and criteria (admin)
 

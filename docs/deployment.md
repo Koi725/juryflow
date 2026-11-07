@@ -40,7 +40,7 @@ Start it:
 ```bash
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod ps
-curl -s http://127.0.0.1:8080/api/health        # {"status":"UP","database":"UP"}
+curl -s http://127.0.0.1:8080/api/health        # {"status":"UP","database":"UP","version":"1.0.0"}
 ```
 
 Flyway creates the schema on the first start. All containers restart automatically after a reboot (`restart: unless-stopped`).
@@ -122,7 +122,7 @@ cd /opt/juryflow
 git pull
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod logs --tail 50 server
-curl -s http://127.0.0.1:8080/api/health
+curl -s http://127.0.0.1:8080/api/health        # "version" shows which release is running
 ```
 
 Database migrations (Flyway) run when the new server starts; they only move forward. To go back to an older version, restore the backup made before the update **and** check out the older code.
@@ -169,3 +169,7 @@ Restoring on a new server: do the first deployment (without creating anything el
 - Security: only ports 22, 80 and 443 should be reachable. Both containers drop all capabilities; the server's filesystem is read-only and it runs as a non-root user.
 - Failed-login counters are kept in the memory of **one** server process. Do not run two server containers behind a load balancer without changing that.
 - The server image is built on the server itself (`--build`, about 440 MB with the JRE and the application). Remove old images with `docker image prune`.
+
+## Release version
+
+The release is the `<version>` in `server/pom.xml` (1.0.0). It is shown by `GET /api/health` (`version`) and is part of the build, so after an update `curl .../api/health` tells you which release is really running. Change it in `pom.xml` for the next release; there is no other place to edit.
