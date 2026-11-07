@@ -47,6 +47,8 @@ Differences that remain, declared as `capabilities` on the services:
 
 Behaviour worth knowing:
 
+- **Final grade.** A student sees "Your final grade" on the project page once the project is closed (`GET /api/projects/{id}/my-grade`), and a note before that.
+- **Administration.** Professors (create, grant or revoke admin; not on yourself), login activity (paged), edition edit and delete with a confirmation (a `409 EDITION_NOT_EMPTY` is explained), and supervisor reassignment on the project page (admins open any project from the "Projects in progress" card; only until the defence is scheduled).
 - **Connection status.** In `api` mode the top bar shows "Server connected" / "Server unreachable - retrying", from `GET /api/health` (every 30 s while up, back-off to 2 minutes while down). Nothing is shown with mock data.
 - **Criteria lock.** After the first submitted jury sheet of an edition the server reports `locked` on the criteria: the editor is read-only with an explanation, and a `409 CRITERIA_LOCKED` answer is explained in plain words. (The mock locks after a sheet is submitted while it runs; its seeded demo sheets predate the rule.)
 - **Edition comparison.** Professors open "Edition comparison": pick a course (taken from your own editions), read the editions side by side (students, projects, approval rate, average days to approval, average final grade) and two bar charts (grade distribution, projects by state). Contract: `GET /api/courses/{courseId}/editions/comparison`.

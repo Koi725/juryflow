@@ -12,9 +12,10 @@ JuryFlow manages university group projects per course edition, from proposal to 
 juryflow/
   server/       Spring Boot API (Java 21, Maven, Flyway, PostgreSQL)
   client/       Next.js static export: HTTP services for the whole API, mock services for tests and demos
-  desktop/      Electron shell (Windows): app://juryflow, runtime config, save dialog, NSIS installer
+  desktop/      Electron shell (Windows): app://juryflow, runtime config, save dialog, NSIS installer, icon,
+                scripts/installed-smoke.mjs (silent install, launch, check, uninstall; used by the Windows workflow)
   deploy/       production compose file and the nginx example (docker-compose.prod.yml, nginx/)
-  .github/      CI (tests, server image build) on push/PR; Windows installer on tags
+  .github/      CI (tests, server image build) on push/PR; Windows installer + installed-app smoke test on tags
   prototypes/   low-fidelity wireframes (spec for the client screens)
   scripts/      dev-up.sh, dev-down.sh, test.sh, db-dump.sh, db-restore.sh,
                 client-e2e.sh (browser + desktop e2e, final screenshots), client-api-smoke.sh,
@@ -93,6 +94,7 @@ client/src/
 - In `api` mode every feature uses its `http-<feature>-service.ts`; there are no mock fallbacks. `docs/api.md` is the contract and the mock follows it (shapes, error codes, deviations), so a change to an endpoint means changing the HTTP service, the mock and the tests together. Test an HTTP service against JSON in the real DTO shape (`test-utils/fake-api.ts`).
 - Client types mirror the server DTOs (read `server/src/main/java/**/dto`). Errors become the same `ServiceError` subclasses as in the mock (`mapApiError`) that keep the server's error `code`; a `401` clears the session, a `403 PASSWORD_CHANGE_REQUIRED` opens the password screen, a `429` carries `Retry-After`. Friendly texts for codes live in `data/common/error-content.ts`.
 - Differences between the mock and the API are declared as `capabilities` on the service (for example `.xlsx`-only import against the API), and screens adapt to them instead of assuming.
+- Administrator features: professors (`users.listAllProfessors/createProfessor/setAdmin`), login activity (`audit.listLogins`), edition edit and delete (`editions.updateEdition/deleteEdition`), supervisor reassignment (`projects.reassignSupervisor`) and a student's own grade (`projects.getMyGrade`). Each has an HTTP service, a mock that follows the same rules and error codes (`EDITION_NOT_EMPTY`, `SUPERVISOR_CHANGE_NOT_ALLOWED`, `GRADE_NOT_AVAILABLE`, `LAST_ADMIN`), and a friendly message in `data/common/error-content.ts`.
 - The connection indicator polls `GET /api/health` in `api` mode only (30 s while up, back-off while down). Criteria become read-only when the server reports `locked`, and `CRITERIA_LOCKED` has a friendly message.
 - Static UI copy is not mock data: it lives in `data/<feature>/<feature>-content.ts` and components import it from there. No hardcoded text in components.
 - No styles inside `.tsx` files beyond class names; component styles live in `tailwind/components/<feature>/` and use the tokens.
