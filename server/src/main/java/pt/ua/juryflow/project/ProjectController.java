@@ -19,6 +19,7 @@ import pt.ua.juryflow.project.dto.CreateProposalRequest;
 import pt.ua.juryflow.project.dto.DecisionRequest;
 import pt.ua.juryflow.project.dto.ProjectEventResponse;
 import pt.ua.juryflow.project.dto.ProjectResponse;
+import pt.ua.juryflow.project.dto.SupervisorRequest;
 import pt.ua.juryflow.project.dto.ProposalRequest;
 import pt.ua.juryflow.project.dto.SupervisedProjectResponse;
 
@@ -26,10 +27,14 @@ import pt.ua.juryflow.project.dto.SupervisedProjectResponse;
 @RequestMapping("/api/projects")
 public class ProjectController {
 
+    private final SupervisorService supervisorService;
+
     private final ProjectService projectService;
     private final ProposalReviewService reviewService;
 
-    public ProjectController(ProjectService projectService, ProposalReviewService reviewService) {
+    public ProjectController(
+            ProjectService projectService, ProposalReviewService reviewService, SupervisorService supervisorService) {
+        this.supervisorService = supervisorService;
         this.projectService = projectService;
         this.reviewService = reviewService;
     }
@@ -81,6 +86,14 @@ public class ProjectController {
     public List<ProjectEventResponse> events(
             @AuthenticationPrincipal AuthenticatedUser caller, @PathVariable Long projectId) {
         return projectService.history(caller, projectId);
+    }
+
+    @PutMapping("/{projectId}/supervisor")
+    public ProjectResponse reassignSupervisor(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @PathVariable Long projectId,
+            @Valid @RequestBody SupervisorRequest request) {
+        return supervisorService.reassign(caller, projectId, request.supervisorId());
     }
 
     @PostMapping("/{projectId}/evaluation")
