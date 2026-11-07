@@ -1,7 +1,15 @@
 /**
- * The one place where service implementations are chosen.
- * Today everything is backed by in-memory mocks (state resets on reload).
- * To talk to the Spring Boot API, build HTTP implementations of the same interfaces here.
+ * The one place where service implementations are chosen (components never import an implementation).
+ *
+ * DATA_SOURCE = "mock": everything runs in memory (state resets on reload).
+ * DATA_SOURCE = "api":  the features the server already has use the real API:
+ *   - auth (login, logout, me, change password)
+ *   - students (users admin, enrolment, Excel import)
+ *   - editions (courses, editions, milestones, criteria)
+ * The features below have no backend endpoints yet, so they stay on the mock in both modes
+ * (the mock edition data they use is separate from the real editions):
+ *   - users.listProfessors, projects, deliverables, defences, grading, minutes
+ * When the server gets an endpoint, add an Http<Feature>Service and return it here.
  */
 import { DEMO_NOW } from "@/data/common/common-data";
 import { defenceSeed, sessionSeed } from "@/data/defence/defence-data";
@@ -30,9 +38,19 @@ import { MockStudentService } from "@/services/student/mock-student-service";
 import type { StudentService } from "@/services/student/student-service";
 import { MockUserService } from "@/services/user/mock-user-service";
 import type { UserService } from "@/services/user/user-service";
+import { HttpAuthService } from "@/services/auth/http-auth-service";
+import { HttpClient } from "@/services/common/http-client";
+import { resolveRuntimeConfig, type DataSource, type RuntimeConfig } from "@/services/common/runtime-config";
+import { HttpEditionService } from "@/services/edition/http-edition-service";
+import { HttpStudentService } from "@/services/student/http-student-service";
 import type { Actor } from "@/types/common/common-types";
 
+/** Features that stay on the mock even when DATA_SOURCE is "api" (no backend endpoints yet). */
+export const MOCK_ONLY_FEATURES = ["professor list", "projects", "deliverables", "defences", "grading", "minutes"] as const;
+
 export type Services = {
+  /** Where the real features read from. */
+  dataSource: DataSource;
   /** The app's "now". The mock uses a fixed demo date; the real client uses the system clock. */
   clock: Clock;
   auth: AuthService;
@@ -49,7 +67,7 @@ export type Services = {
 /** Used only to compute the edition comparison figures in the mock. */
 const SYSTEM_ACTOR: Actor = { userId: 0, role: "PROFESSOR", admin: true };
 
-export function createServices(): Services {
+export function createMockServices(): Services {
   const clock = new FixedClock(DEMO_NOW);
   const userStore = new MockUserStore(userSeed);
   const projects = new MockProjectService(projectSeed, eventSeed, userStore, clock, ACTIVE_EDITION_ID);
@@ -86,10 +104,13 @@ export function createServices(): Services {
   grading = new MockGradingService(scoreSeed, projects, defences, editions, userStore);
 
   return {
+    dataSource: "mock",
     clock,
     auth: new MockAuthService(userStore, clock),
     users: new MockUserService(userStore),
-    students: new MockStudentService(userStore),
+    students: new MockStudentService(userStore, {
+      [ACTIVE_EDITION_ID]: userSeed.filter((user) => user.role === "STUDENT").map((user) => user.id),
+    }),
     editions,
     projects,
     deliverables: new MockDeliverableService(submissionSeed, projects, editions, userStore, clock),
@@ -99,10 +120,27 @@ export function createServices(): Services {
   };
 }
 
+const MOCK_CONFIG: RuntimeConfig = { dataSource: "mock", apiBaseUrl: "", requestTimeoutMs: 15_000 };
+
+/** Builds the services for a data source. In "api" mode auth, students and editions go over HTTP. */
+export function createServices(config: RuntimeConfig = MOCK_CONFIG): Services {
+  const mock = createMockServices();
+  if (config.dataSource !== "api") return mock;
+
+  const http = new HttpClient({ baseUrl: config.apiBaseUrl, timeoutMs: config.requestTimeoutMs });
+  return {
+    ...mock,
+    dataSource: "api",
+    auth: new HttpAuthService(http),
+    students: new HttpStudentService(http),
+    editions: new HttpEditionService(http),
+  };
+}
+
 let current: Services | undefined;
 
 export function getServices(): Services {
-  current ??= createServices();
+  current ??= createServices(resolveRuntimeConfig());
   return current;
 }
 

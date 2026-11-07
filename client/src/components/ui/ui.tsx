@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { uiContent } from "@/data/ui/ui-content";
 import type { ButtonVariant, Tone } from "@/types/ui/ui-types";
 
@@ -68,7 +68,7 @@ export function Field({
   required?: boolean;
   children: (props: { id: string; invalid: boolean }) => ReactNode;
 }) {
-  const id = `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const id = useId();
   return (
     <div className="field">
       <label htmlFor={id} className="field__label">

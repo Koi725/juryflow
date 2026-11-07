@@ -14,6 +14,7 @@ export const routes = {
   minutesPreview: "/professor/minutes/",
   editionAdmin: "/admin/editions/",
   studentsAdmin: "/admin/students/",
+  account: "/account/",
   devScreens: "/dev/screens/",
 } as const;
 

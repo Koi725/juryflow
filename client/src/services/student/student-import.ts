@@ -1,21 +1,15 @@
-import type { ImportPreview, ImportRow, Student } from "@/types/student/student-types";
+import { ValidationError } from "@/services/common/service-errors";
 import { isValidEmail, isValidStudentNumber, isValidUsername } from "@/services/student/student-validation";
+import type { ImportReport, ImportRowResult, Student } from "@/types/student/student-types";
 
 export type Matrix = string[][];
 
 /** Reads the first sheet of an .xlsx file as rows of strings. Injected so tests do not need a browser worker. */
 export type XlsxReader = (file: Blob) => Promise<Matrix>;
 
-type Column = "studentNumber" | "fullName" | "email" | "username";
-
-const HEADER_ALIASES: Record<Column, string[]> = {
-  studentNumber: ["number", "student number", "student_number", "studentnumber", "student no", "nr"],
-  fullName: ["name", "full name", "fullname", "student name"],
-  email: ["email", "e-mail", "mail"],
-  username: ["username", "user", "login"],
-};
-
-const REQUIRED: Column[] = ["studentNumber", "fullName", "email"];
+/** Same columns as the backend importer. */
+export const REQUIRED_COLUMNS = ["student_number", "full_name", "email", "username"] as const;
+type Column = (typeof REQUIRED_COLUMNS)[number];
 
 /** Minimal CSV parser: comma or semicolon separated, double quotes, doubled quotes as escape. */
 export function parseCsv(text: string): Matrix {
@@ -62,88 +56,128 @@ export function parseCsv(text: string): Matrix {
 }
 
 function findColumns(header: string[]): Partial<Record<Column, number>> {
-  const normalised = header.map((h) => h.trim().toLowerCase());
+  const normalised = header.map((h) => h.trim().toLowerCase().replace(/ /g, "_"));
   const columns: Partial<Record<Column, number>> = {};
-  for (const [column, aliases] of Object.entries(HEADER_ALIASES) as [Column, string[]][]) {
-    const index = normalised.findIndex((h) => aliases.includes(h));
+  for (const column of REQUIRED_COLUMNS) {
+    const index = normalised.indexOf(column);
     if (index >= 0) columns[column] = index;
   }
   return columns;
 }
 
-function usernameFromEmail(email: string): string {
-  return email.split("@")[0].toLowerCase().replace(/[^a-z0-9._-]/g, "");
+type ParsedRow = { rowNumber: number } & Record<Column, string>;
+
+/** Header check and row extraction. File-level problems are 400 errors, as on the server. */
+export function parseRows(matrix: Matrix): ParsedRow[] {
+  if (matrix.length === 0) throw new ValidationError({}, "The first sheet is empty");
+  const columns = findColumns(matrix[0]);
+  const missing = REQUIRED_COLUMNS.filter((column) => columns[column] === undefined);
+  if (missing.length > 0) throw new ValidationError({}, `Missing required column(s): ${missing.join(", ")}`);
+
+  const cell = (values: string[], column: Column) => (values[columns[column]!] ?? "").trim();
+  const rows = matrix.slice(1).map((values, index): ParsedRow => ({
+    rowNumber: index + 2,
+    student_number: cell(values, "student_number"),
+    full_name: cell(values, "full_name"),
+    email: cell(values, "email"),
+    username: cell(values, "username"),
+  }));
+  if (rows.length === 0) throw new ValidationError({}, "The file contains no student rows");
+  return rows;
 }
 
-/** Turns file rows into a preview with row-by-row errors. Pure, so it is unit tested. */
-export function buildPreview(fileName: string, matrix: Matrix, existing: Student[]): ImportPreview {
-  const failed = (fileError: string): ImportPreview => ({ fileName, rows: [], validCount: 0, errorCount: 0, fileError });
+function rowProblems(row: ParsedRow): string[] {
+  const problems: string[] = [];
+  if (!row.student_number) problems.push("student_number is required");
+  else if (!isValidStudentNumber(row.student_number)) problems.push("student_number must be at most 32 letters or digits");
+  if (!row.full_name) problems.push("full_name is required");
+  else if (row.full_name.length > 200) problems.push("full_name must be at most 200 characters");
+  if (!row.email) problems.push("email is required");
+  else if (!isValidEmail(row.email)) problems.push("email is not a valid address");
+  if (!row.username) problems.push("username is required");
+  else if (!isValidUsername(row.username)) problems.push("username must be 3 to 64 characters: letters, digits, '.', '_' or '-'");
+  return problems;
+}
 
-  if (matrix.length === 0) return failed("The file is empty");
+export type ImportPlan = {
+  report: ImportReport;
+  /** Rows that need a new account (only filled when the plan has no errors). */
+  toCreate: ParsedRow[];
+  /** Existing students named by the file: they are enrolled, not created. */
+  toEnrol: Student[];
+};
 
-  const columns = findColumns(matrix[0]);
-  const missing = REQUIRED.filter((column) => columns[column] === undefined);
-  if (missing.length > 0) {
-    return failed("Missing columns: " + missing.map((m) => HEADER_ALIASES[m][0]).join(", ") + ". Expected: number, name, email, username");
-  }
-  if (matrix.length === 1) return failed("The file has a header but no data rows");
+/**
+ * Plans an import the way the server does: all-or-nothing, rows that already exist are skipped (and enrolled),
+ * and passwords are generated only for accounts really created.
+ */
+export function planImport(matrix: Matrix, existing: Student[], dryRun: boolean, generatePassword: () => string): ImportPlan {
+  const rows = parseRows(matrix);
+  const byNumber = new Map(existing.map((s) => [s.studentNumber, s]));
+  const byUsername = new Map(existing.map((s) => [s.username, s]));
+  const numberSeenAt = new Map<string, number>();
+  const usernameSeenAt = new Map<string, number>();
 
-  const takenNumbers = new Set(existing.map((s) => s.studentNumber));
-  const takenUsernames = new Set(existing.map((s) => s.username));
-  const seenNumbers = new Set<string>();
-  const seenUsernames = new Set<string>();
+  type Planned = { row: ParsedRow; status: ImportRowResult["status"]; message: string | null; match?: Student };
+  const planned: Planned[] = rows.map((row) => {
+    const problems = rowProblems(row);
+    if (problems.length > 0) return { row, status: "ERROR", message: problems.join("; ") };
 
-  const cell = (row: string[], column: Column) => (columns[column] === undefined ? "" : (row[columns[column]!] ?? "").trim());
+    const numberRow = numberSeenAt.get(row.student_number);
+    if (numberRow !== undefined) return { row, status: "ERROR", message: `Duplicate student_number (first used in row ${numberRow})` };
+    numberSeenAt.set(row.student_number, row.rowNumber);
+    const usernameRow = usernameSeenAt.get(row.username);
+    if (usernameRow !== undefined) return { row, status: "ERROR", message: `Duplicate username (first used in row ${usernameRow})` };
+    usernameSeenAt.set(row.username, row.rowNumber);
 
-  const rows: ImportRow[] = matrix.slice(1).map((values, index) => {
-    const email = cell(values, "email");
-    const username = cell(values, "username") || usernameFromEmail(email);
-    const row: ImportRow = {
-      rowNumber: index + 2,
-      studentNumber: cell(values, "studentNumber"),
-      fullName: cell(values, "fullName"),
-      email,
-      username,
-      errors: [],
-    };
-
-    if (!row.studentNumber) row.errors.push("Number is required");
-    else if (!isValidStudentNumber(row.studentNumber)) row.errors.push("Number must have 5 to 9 digits");
-    else if (takenNumbers.has(row.studentNumber)) row.errors.push("Number already registered");
-    else if (seenNumbers.has(row.studentNumber)) row.errors.push("Number repeated in the file");
-
-    if (row.fullName.length < 3) row.errors.push("Name is required");
-
-    if (!row.email) row.errors.push("Email is required");
-    else if (!isValidEmail(row.email)) row.errors.push("Invalid email");
-
-    if (row.email && isValidEmail(row.email)) {
-      if (!isValidUsername(row.username)) row.errors.push("Cannot derive a valid username");
-      else if (takenUsernames.has(row.username)) row.errors.push("Username already taken");
-      else if (seenUsernames.has(row.username)) row.errors.push("Username repeated in the file");
+    const match = byNumber.get(row.student_number);
+    if (match) {
+      const account = match.username === row.username ? "Student already exists" : `Student already exists with username '${match.username}'`;
+      return { row, status: "SKIPPED_EXISTING", message: `${account}; added to this edition`, match };
     }
-
-    if (row.studentNumber) seenNumbers.add(row.studentNumber);
-    if (row.username) seenUsernames.add(row.username);
-    return row;
+    if (byUsername.has(row.username)) return { row, status: "ERROR", message: `Username '${row.username}' is already used by another account` };
+    return { row, status: "CREATED", message: null };
   });
 
-  const errorCount = rows.filter((row) => row.errors.length > 0).length;
-  return { fileName, rows, validCount: rows.length - errorCount, errorCount, fileError: null };
+  const hasErrors = planned.some((p) => p.status === "ERROR");
+  const results: ImportRowResult[] = planned.map((p) => ({
+    rowNumber: p.row.rowNumber,
+    studentNumber: p.row.student_number,
+    username: p.row.username,
+    status: p.status,
+    message: p.message,
+    initialPassword: !dryRun && !hasErrors && p.status === "CREATED" ? generatePassword() : null,
+  }));
+
+  const count = (status: ImportRowResult["status"]) => results.filter((r) => r.status === status).length;
+  const report: ImportReport = {
+    dryRun,
+    committed: !dryRun && !hasErrors,
+    totalRows: results.length,
+    created: count("CREATED"),
+    skippedExisting: count("SKIPPED_EXISTING"),
+    errors: count("ERROR"),
+    rows: results,
+  };
+  return {
+    report,
+    toCreate: hasErrors ? [] : planned.filter((p) => p.status === "CREATED").map((p) => p.row),
+    toEnrol: hasErrors ? [] : planned.flatMap((p) => (p.match ? [p.match] : [])),
+  };
 }
 
-/** Reads a browser File (.csv or .xlsx) into a preview. */
-export async function previewFile(file: File, existing: Student[], readXlsx: XlsxReader): Promise<ImportPreview> {
+/** Reads a browser File (.csv or .xlsx) into rows. */
+export async function readMatrix(file: File, readXlsx: XlsxReader): Promise<Matrix> {
   const name = file.name.toLowerCase();
-  if (name.endsWith(".csv")) return buildPreview(file.name, parseCsv(await file.text()), existing);
+  if (name.endsWith(".csv")) return parseCsv(await file.text());
   if (name.endsWith(".xlsx")) {
     try {
-      return buildPreview(file.name, await readXlsx(file), existing);
+      return await readXlsx(file);
     } catch {
-      return { fileName: file.name, rows: [], validCount: 0, errorCount: 0, fileError: "The Excel file could not be read" };
+      throw new ValidationError({}, "The file is not a valid .xlsx workbook");
     }
   }
-  return { fileName: file.name, rows: [], validCount: 0, errorCount: 0, fileError: "Use an .xlsx or .csv file" };
+  throw new ValidationError({}, "Use an .xlsx or .csv file");
 }
 
 /** Default reader: read-excel-file in the browser. Cells become strings. */
@@ -152,3 +186,12 @@ export const browserXlsxReader: XlsxReader = async (file) => {
   const data = await readSheet(file);
   return data.map((row) => row.map((value) => (value === null || value === undefined ? "" : String(value))));
 };
+
+/** CSV of the one-time passwords of a committed import, for "download now". */
+export function passwordsCsv(report: ImportReport): string {
+  const escape = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+  const lines = report.rows
+    .filter((row) => row.initialPassword)
+    .map((row) => [row.studentNumber, row.username, row.initialPassword!].map(escape).join(","));
+  return ["student_number,username,initial_password", ...lines].join("\n") + "\n";
+}

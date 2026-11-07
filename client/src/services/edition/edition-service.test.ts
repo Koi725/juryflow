@@ -27,21 +27,21 @@ describe("edition validation", () => {
   const existing = editionSeed;
 
   it("accepts a following academic year", () => {
-    expect(validateNewEdition({ courseId: 1, academicYear: "2026/2027" }, existing)).toEqual({});
+    expect(validateNewEdition({ courseId: 1, academicYear: "2027/2028" }, existing)).toEqual({});
   });
 
   it("rejects bad formats, non-consecutive years and duplicates", () => {
-    expect(validateNewEdition({ courseId: 1, academicYear: "2026-27" }, existing).academicYear).toMatch(/format/);
-    expect(validateNewEdition({ courseId: 1, academicYear: "2026/2028" }, existing).academicYear).toMatch(/follow/);
-    expect(validateNewEdition({ courseId: 1, academicYear: "2025/2026" }, existing).academicYear).toMatch(/already/);
-    expect(validateNewEdition({ courseId: 0, academicYear: "2026/2027" }, existing).courseId).toBeDefined();
+    expect(validateNewEdition({ courseId: 1, academicYear: "2027-28" }, existing).academicYear).toMatch(/format/);
+    expect(validateNewEdition({ courseId: 1, academicYear: "2027/2029" }, existing).academicYear).toMatch(/follow/);
+    expect(validateNewEdition({ courseId: 1, academicYear: "2026/2027" }, existing).academicYear).toMatch(/already/);
+    expect(validateNewEdition({ courseId: 0, academicYear: "2027/2028" }, existing).courseId).toBeDefined();
   });
 
   it("allows only one final submission per edition", () => {
     const others = milestoneSeed.filter((m) => m.editionId === 2);
 
-    expect(validateMilestone({ name: "Another final", type: "FINAL", deadline: "2026-06-01T10:00:00Z" }, others).type).toBeDefined();
-    expect(validateMilestone({ name: "Milestone 3", type: "INTERMEDIATE", deadline: "2026-06-01T10:00:00Z" }, others)).toEqual({});
+    expect(validateMilestone({ name: "Another final", type: "FINAL", deadline: "2027-06-01T10:00:00Z" }, others).type).toBeDefined();
+    expect(validateMilestone({ name: "Milestone 3", type: "INTERMEDIATE", deadline: "2027-06-01T10:00:00Z" }, others)).toEqual({});
   });
 
   it("requires weights adding up to 100 and a sane scale", () => {
@@ -62,16 +62,16 @@ describe("MockEditionService", () => {
   });
 
   it("lists editions newest first and returns the active one", async () => {
-    expect((await service.listEditions()).map((e) => e.academicYear)).toEqual(["2025/2026", "2024/2025"]);
+    expect((await service.listEditions()).map((e) => e.academicYear)).toEqual(["2026/2027", "2025/2026"]);
     expect((await service.getActiveEdition()).id).toBe(ACTIVE_EDITION_ID);
   });
 
   it("creates an edition for admins only", async () => {
-    await expect(service.createEdition(professor, { courseId: 1, academicYear: "2026/2027" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.createEdition(professor, { courseId: 1, academicYear: "2027/2028" })).rejects.toBeInstanceOf(ForbiddenError);
 
-    const edition = await service.createEdition(admin, { courseId: 1, academicYear: "2026/2027" });
+    const edition = await service.createEdition(admin, { courseId: 1, academicYear: "2027/2028" });
 
-    expect(edition.academicYear).toBe("2026/2027");
+    expect(edition.academicYear).toBe("2027/2028");
     expect((await service.getSettings(edition.id)).milestones).toEqual([]);
   });
 
@@ -85,7 +85,7 @@ describe("MockEditionService", () => {
   });
 
   it("saves a milestone and sorts by deadline", async () => {
-    const settings = await service.saveMilestone(admin, 2, { name: "Early check", type: "INTERMEDIATE", deadline: "2026-01-31T23:59:00Z" });
+    const settings = await service.saveMilestone(admin, 2, { name: "Early check", type: "INTERMEDIATE", deadline: "2027-01-31T23:59:00Z" });
 
     expect(settings.milestones[0].name).toBe("Early check");
   });

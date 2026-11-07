@@ -1,0 +1,3 @@
+.account__form {
+  @apply grid max-w-md grid-cols-1 gap-4;
+}

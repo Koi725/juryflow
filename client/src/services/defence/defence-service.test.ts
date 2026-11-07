@@ -21,7 +21,7 @@ const ana: Actor = { userId: 11, role: "STUDENT", admin: false };
 
 const schedule: ScheduleDefenceInput = {
   projectId: 5,
-  date: "2026-06-19",
+  date: "2027-06-19",
   time: "10:00",
   room: "Room A1.02",
   durationMin: 45,
@@ -36,7 +36,7 @@ describe("schedule validation", () => {
   });
 
   it("rejects past dates, bad durations and incomplete or repeated juries", () => {
-    expect(validateSchedule({ ...schedule, date: "2026-05-01" }, now).date).toMatch(/future/);
+    expect(validateSchedule({ ...schedule, date: "2027-05-01" }, now).date).toMatch(/future/);
     expect(validateSchedule({ ...schedule, durationMin: 5 }, now).durationMin).toBeDefined();
     expect(validateSchedule({ ...schedule, juryIds: [1, 3] }, now).jury).toMatch(/3 jury/);
     expect(validateSchedule({ ...schedule, juryIds: [1, 1, 3] }, now).jury).toMatch(/only once/);
@@ -44,10 +44,10 @@ describe("schedule validation", () => {
   });
 
   it("builds instants and detects overlapping intervals", () => {
-    expect(toInstant("2026-06-19", "10:00")).toBe("2026-06-19T10:00:00.000Z");
-    expect(toInstant("2026-13-40", "10:00")).toBeNull();
-    expect(overlaps("2026-06-19T10:00:00Z", 45, "2026-06-19T10:30:00Z", 45)).toBe(true);
-    expect(overlaps("2026-06-19T10:00:00Z", 45, "2026-06-19T10:45:00Z", 45)).toBe(false);
+    expect(toInstant("2027-06-19", "10:00")).toBe("2027-06-19T10:00:00.000Z");
+    expect(toInstant("2027-13-40", "10:00")).toBeNull();
+    expect(overlaps("2027-06-19T10:00:00Z", 45, "2027-06-19T10:30:00Z", 45)).toBe(true);
+    expect(overlaps("2027-06-19T10:00:00Z", 45, "2027-06-19T10:45:00Z", 45)).toBe(false);
   });
 });
 
@@ -81,17 +81,17 @@ describe("MockDefenceService", () => {
   });
 
   it("detects a jury member double-booked at the same time", async () => {
-    // project 6 is on 2026-06-18 10:00 with jury 1, 2, 4
-    const attempt = service.schedule(carlos, { ...schedule, date: "2026-06-18", time: "10:30", juryIds: [1, 3, 4] });
+    // project 6 is on 2027-06-18 10:00 with jury 1, 2, 4
+    const attempt = service.schedule(carlos, { ...schedule, date: "2027-06-18", time: "10:30", juryIds: [1, 3, 4] });
 
     await expect(attempt).rejects.toBeInstanceOf(ValidationError);
     await expect(attempt).rejects.toMatchObject({ fieldErrors: { jury: expect.stringMatching(/already sits on another jury/) } });
   });
 
   it("reschedules without a second transition", async () => {
-    const moved = await service.schedule(marta, { ...schedule, projectId: 6, date: "2026-06-20", juryIds: [1, 2, 4] });
+    const moved = await service.schedule(marta, { ...schedule, projectId: 6, date: "2027-06-20", juryIds: [1, 2, 4] });
 
-    expect(moved.startsAt).toBe("2026-06-20T10:00:00.000Z");
+    expect(moved.startsAt).toBe("2027-06-20T10:00:00.000Z");
     expect(projects.peek(6).state).toBe("DEFENCE_SCHEDULED");
   });
 

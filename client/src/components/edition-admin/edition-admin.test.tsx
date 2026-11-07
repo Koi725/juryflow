@@ -7,6 +7,7 @@ import { getServices } from "@/services";
 import { renderAs } from "@/test-utils/render";
 
 const marta = { userId: 1, role: "PROFESSOR" as const, admin: true };
+const milestoneForm = () => within(screen.getByText(c.formAdd, { selector: "legend" }).closest("fieldset")!);
 const card = (title: string | RegExp) => within(screen.getByRole("heading", { name: title }).closest("section")!);
 
 describe("EditionAdmin", () => {
@@ -15,8 +16,8 @@ describe("EditionAdmin", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: c.title })).toBeInTheDocument();
     const editions = card(c.editionsCard);
-    expect(await editions.findByRole("row", { name: /2025\/2026/ })).toHaveTextContent("7");
-    expect(editions.getByRole("row", { name: /2024\/2025/ })).toHaveTextContent("14.6");
+    expect(await editions.findByRole("row", { name: /2026\/2027/ })).toHaveTextContent("7");
+    expect(editions.getByRole("row", { name: /2025\/2026/ })).toHaveTextContent("14.6");
 
     expect(card(/Milestones and deadlines/).getByText("Final submission")).toBeInTheDocument();
     expect(card(/Assessment criteria/).getByDisplayValue("Report quality")).toBeInTheDocument();
@@ -28,14 +29,14 @@ describe("EditionAdmin", () => {
 
     await userEvent.click(screen.getByRole("button", { name: c.createEdition }));
     expect(await screen.findByText("Choose a course")).toBeInTheDocument();
-    expect(screen.getByText("Use the format 2026/2027")).toBeInTheDocument();
+    expect(screen.getByText("Use the format 2027/2028")).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText(c.course), "1");
-    await userEvent.type(screen.getByLabelText(c.academicYear), "2026/2027");
+    await userEvent.type(screen.getByLabelText(c.academicYear), "2027/2028");
     await userEvent.click(screen.getByRole("button", { name: c.createEdition }));
 
     expect(await screen.findByText(c.editionCreated)).toBeInTheDocument();
-    expect((await getServices().editions.listEditions()).map((e) => e.academicYear)).toContain("2026/2027");
+    expect((await getServices().editions.listEditions()).map((e) => e.academicYear)).toContain("2027/2028");
   });
 
   it("refuses criteria whose weights do not add up to 100", async () => {
@@ -68,8 +69,8 @@ describe("EditionAdmin", () => {
     renderAs("marta", <EditionAdmin />);
     await screen.findByText(c.formAdd, { selector: "legend" });
 
-    await userEvent.type(screen.getByLabelText(new RegExp(`^${c.milestoneName}`)), "Milestone 3");
-    await userEvent.type(screen.getByLabelText(new RegExp(c.milestoneDeadline)), "2026-05-28T12:00");
+    await userEvent.type(milestoneForm().getByLabelText(new RegExp(`^${c.milestoneName}`)), "Milestone 3");
+    await userEvent.type(milestoneForm().getByLabelText(new RegExp(c.milestoneDeadline)), "2027-05-28T12:00");
     await userEvent.click(screen.getByRole("button", { name: c.saveMilestone }));
 
     expect(await screen.findByText(c.milestoneSaved)).toBeInTheDocument();
@@ -82,9 +83,9 @@ describe("EditionAdmin", () => {
     renderAs("marta", <EditionAdmin />);
     await screen.findByText(c.formAdd, { selector: "legend" });
 
-    await userEvent.type(screen.getByLabelText(new RegExp(`^${c.milestoneName}`)), "Another final");
-    await userEvent.selectOptions(screen.getByLabelText(c.milestoneType), "FINAL");
-    await userEvent.type(screen.getByLabelText(new RegExp(c.milestoneDeadline)), "2026-06-01T12:00");
+    await userEvent.type(milestoneForm().getByLabelText(new RegExp(`^${c.milestoneName}`)), "Another final");
+    await userEvent.selectOptions(milestoneForm().getByLabelText(c.milestoneType), "FINAL");
+    await userEvent.type(milestoneForm().getByLabelText(new RegExp(c.milestoneDeadline)), "2027-06-01T12:00");
     await userEvent.click(screen.getByRole("button", { name: c.saveMilestone }));
 
     expect(await screen.findByText("The edition already has a final submission")).toBeInTheDocument();

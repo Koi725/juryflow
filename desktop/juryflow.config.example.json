@@ -1,0 +1,5 @@
+{
+  "dataSource": "api",
+  "apiBaseUrl": "https://juryflow.example.org",
+  "requestTimeoutMs": 15000
+}

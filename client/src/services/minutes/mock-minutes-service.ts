@@ -33,7 +33,7 @@ export class MockMinutesService implements MinutesService {
       projectId,
       projectState: project.state,
       projectTitle: project.theme,
-      course: settings.edition.course.name,
+      course: settings.edition.courseName,
       academicYear: settings.edition.academicYear,
       startsAt: defence.startsAt,
       room: defence.room,

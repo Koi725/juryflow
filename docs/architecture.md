@@ -15,13 +15,27 @@ Electron app (Windows)                    Docker Compose
 
 ```
 Screen component ──► service interface ──► mock implementation (data/ records, in memory)
-                                      └──► HTTP implementation (later, same interface)
+                                      └──► HTTP implementation ──► http-client ──► Spring Boot API
 ```
 
-- Components never read mock data directly; `services/index.ts` is the single switch between mock and HTTP.
-- Services mirror the backend: Promises, `ServiceError` subclasses for 400/401/403/404/409, authorization checks, the project state machine and the grade formula.
-- Types for auth, user and edition match the backend DTO shapes; the rest are the shapes the backend is expected to expose.
+- Components never read mock data directly and never call `fetch`; `services/index.ts` is the single switch between mock and HTTP, driven by `DATA_SOURCE` (`mock` | `api`) from the runtime config.
+- In `api` mode auth, students (users admin, enrolment, Excel import) and editions (courses, editions, milestones, criteria) use HTTP. Projects, deliverables, defences, grading and minutes have no endpoints yet and stay on the mock (listed in `services/index.ts`).
+- `services/common/http-client.ts` is the only code that calls `fetch`: base URL from the runtime config, bearer token (kept in memory only), JSON and multipart bodies, timeout. API errors (`ApiError`) become the same `ServiceError` subclasses the mock throws; `401` on an authenticated call clears the session and the app shows the sign-in screen.
+- Services mirror the backend: Promises, `ServiceError` subclasses for 400/401/403/404/409, authorization checks, the project state machine and the grade formula. Types for auth, user, edition, student, import and criteria match the backend DTOs.
 - The client is a static export, so screens read their parameters from the query string.
+
+## Desktop shell
+
+```
+Electron main process ── app://juryflow ──► client static export (resources/client)
+        │   preload: window.juryflow = { appVersion, config }
+        └── CSP: 'self' + the API origin ──► HTTPS ──► Spring Boot API (CORS must allow app://juryflow)
+```
+
+- The window loads the export through the custom protocol `app://juryflow`, registered as a standard, secure scheme. The origin of the app is therefore exactly `app://juryflow`; the **server must allow that origin with CORS** (the browser sends a preflight for JSON and `Authorization`).
+- Secure defaults: context isolation, no Node integration, sandbox, strict CSP built per launch from the configured API URL (inline scripts of the export are allowed by hash), no remote content, external links open in the system browser, a read-only preload.
+- Runtime config is a JSON file next to the executable, in the user data folder or named by `JURYFLOW_CONFIG`; the preload hands it to the page. One build can therefore point to local, staging or production servers. In development the client dev server proxies `/api` instead, so no CORS is needed.
+- Packaging: `electron-builder`, Windows x64 NSIS installer; CI builds it on `windows-latest`.
 
 ## Server layers
 

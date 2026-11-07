@@ -1,8 +1,8 @@
 import type { DefenceRecord, SessionDraft } from "@/types/defence/defence-types";
 
 export const defenceSeed: DefenceRecord[] = [
-  { projectId: 6, startsAt: "2026-06-18T10:00:00Z", room: "Room B2.04", durationMin: 45, juryIds: [1, 2, 4] },
-  { projectId: 7, startsAt: "2026-05-12T14:00:00Z", room: "Room B2.04", durationMin: 45, juryIds: [1, 2, 3] },
+  { projectId: 6, startsAt: "2027-06-18T10:00:00Z", room: "Room B2.04", durationMin: 45, juryIds: [1, 2, 4] },
+  { projectId: 7, startsAt: "2027-05-12T14:00:00Z", room: "Room B2.04", durationMin: 45, juryIds: [1, 2, 3] },
 ];
 
 export const sessionSeed: SessionDraft[] = [

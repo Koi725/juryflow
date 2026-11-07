@@ -60,7 +60,7 @@ await shoot("07b-proposal-review-approve");
 
 await open("/admin/students/?demo=marta");
 await page.locator('input[type="file"]').setInputFiles(sampleCsv);
-await page.getByText(/Import preview/).waitFor();
+await page.getByText(/Check result/).waitFor();
 await shoot("10b-students-admin-import-preview");
 
 await open("/professor/grading/?id=7&demo=carlos");

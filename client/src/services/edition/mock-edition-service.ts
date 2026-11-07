@@ -1,13 +1,15 @@
 import { requireAdmin } from "@/services/common/access";
 import { NotFoundError, ValidationError } from "@/services/common/service-errors";
 import type { EditionService } from "@/services/edition/edition-service";
-import { validateCriteria, validateMilestone, validateNewEdition } from "@/services/edition/edition-validation";
+import { validateCourse, validateCriteria, validateMilestone, validateNewEdition } from "@/services/edition/edition-validation";
 import type { Actor } from "@/types/common/common-types";
 import type {
   Course,
+  CourseInput,
   Criterion,
   CriterionInput,
   Edition,
+  EditionCapabilities,
   EditionComparison,
   EditionSettings,
   GradingScale,
@@ -31,8 +33,11 @@ type Figures = Pick<EditionComparison, "projects" | "closed" | "averageFinalGrad
 export type ActiveEditionStats = () => Figures | Promise<Figures>;
 
 const DEFAULT_SCALE: GradingScale = { min: 0, max: 20 };
+const round2 = (value: number) => Math.round(value * 100) / 100;
 
 export class MockEditionService implements EditionService {
+  readonly capabilities: EditionCapabilities = { milestoneType: true, comparison: true };
+
   private courses: Course[];
   private editions: Edition[];
   private milestones: Milestone[];
@@ -45,7 +50,7 @@ export class MockEditionService implements EditionService {
     private readonly activeStats: ActiveEditionStats,
   ) {
     this.courses = seed.courses.map((c) => ({ ...c }));
-    this.editions = seed.editions.map((e) => ({ ...e, course: { ...e.course } }));
+    this.editions = seed.editions.map((e) => ({ ...e }));
     this.milestones = seed.milestones.map((m) => ({ ...m }));
     this.criteria = seed.criteria.map((c) => ({ ...c }));
     this.scales = Object.fromEntries(Object.entries(seed.scales).map(([id, scale]) => [id, { ...scale }]));
@@ -53,6 +58,26 @@ export class MockEditionService implements EditionService {
 
   async listCourses(): Promise<Course[]> {
     return this.courses.map((c) => ({ ...c }));
+  }
+
+  async createCourse(actor: Actor, input: CourseInput): Promise<Course> {
+    requireAdmin(actor);
+    const errors = validateCourse(input, this.courses);
+    if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+    const course: Course = { id: this.nextId++, code: input.code.trim(), name: input.name.trim() };
+    this.courses.push(course);
+    return { ...course };
+  }
+
+  async updateCourse(actor: Actor, courseId: number, input: CourseInput): Promise<Course> {
+    requireAdmin(actor);
+    const course = this.courses.find((c) => c.id === courseId);
+    if (!course) throw new NotFoundError("Course not found");
+    const errors = validateCourse(input, this.courses.filter((c) => c.id !== courseId));
+    if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+    Object.assign(course, { code: input.code.trim(), name: input.name.trim() });
+    this.editions.filter((e) => e.courseId === courseId).forEach((e) => Object.assign(e, { courseCode: course.code, courseName: course.name }));
+    return { ...course };
   }
 
   async listEditions(): Promise<Edition[]> {
@@ -74,7 +99,13 @@ export class MockEditionService implements EditionService {
 
     const course = this.courses.find((c) => c.id === input.courseId);
     if (!course) throw new NotFoundError("Course not found");
-    const edition: Edition = { id: this.nextId++, course: { ...course }, academicYear: input.academicYear.trim() };
+    const edition: Edition = {
+      id: this.nextId++,
+      courseId: course.id,
+      courseCode: course.code,
+      courseName: course.name,
+      academicYear: input.academicYear.trim(),
+    };
     this.editions.push(edition);
     this.scales[edition.id] = { ...DEFAULT_SCALE };
     return { ...edition };
@@ -87,10 +118,15 @@ export class MockEditionService implements EditionService {
     const errors = validateMilestone(input, others);
     if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 
-    const values = { name: input.name.trim(), type: input.type, deadline: new Date(input.deadline).toISOString() };
+    const values = {
+      name: input.name.trim(),
+      description: input.description?.trim() || null,
+      type: input.type,
+      deadline: new Date(input.deadline).toISOString(),
+    };
     const existing = input.id ? this.milestones.find((m) => m.id === input.id && m.editionId === editionId) : undefined;
     if (existing) Object.assign(existing, values);
-    else this.milestones.push({ id: this.nextId++, editionId, ...values });
+    else this.milestones.push({ id: this.nextId++, editionId, position: Math.max(0, ...others.map((m) => m.position)) + 1, ...values });
     return this.settingsOf(editionId);
   }
 
@@ -108,9 +144,17 @@ export class MockEditionService implements EditionService {
     if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 
     this.criteria = this.criteria.filter((c) => c.editionId !== editionId);
-    for (const input of criteria) {
-      this.criteria.push({ id: input.id ?? this.nextId++, editionId, name: input.name.trim(), weight: input.weight });
-    }
+    criteria.forEach((input, index) => {
+      this.criteria.push({
+        id: input.id ?? this.nextId++,
+        editionId,
+        name: input.name.trim(),
+        weight: input.weight,
+        scaleMin: scale.min,
+        scaleMax: scale.max,
+        position: index + 1,
+      });
+    });
     this.scales[editionId] = { ...scale };
     return this.settingsOf(editionId);
   }
@@ -125,13 +169,17 @@ export class MockEditionService implements EditionService {
   }
 
   private settingsOf(editionId: number): EditionSettings {
+    const criteria = this.criteria.filter((c) => c.editionId === editionId).sort((a, b) => a.position - b.position);
+    const totalWeight = round2(criteria.reduce((sum, c) => sum + c.weight, 0));
     return {
       edition: this.requireEdition(editionId),
       milestones: this.milestones
         .filter((m) => m.editionId === editionId)
         .sort((a, b) => a.deadline.localeCompare(b.deadline))
         .map((m) => ({ ...m })),
-      criteria: this.criteria.filter((c) => c.editionId === editionId).map((c) => ({ ...c })),
+      criteria: criteria.map((c) => ({ ...c })),
+      totalWeight,
+      complete: totalWeight === 100,
       scale: { ...(this.scales[editionId] ?? DEFAULT_SCALE) },
       formula: "WEIGHTED_AVERAGE_THEN_MEAN",
     };
@@ -140,6 +188,6 @@ export class MockEditionService implements EditionService {
   private requireEdition(editionId: number): Edition {
     const edition = this.editions.find((e) => e.id === editionId);
     if (!edition) throw new NotFoundError("Edition not found");
-    return { ...edition, course: { ...edition.course } };
+    return { ...edition };
   }
 }

@@ -16,6 +16,7 @@ import type { UserResponse } from "@/types/user/user-types";
 const normalise = (path: string) => (path.length > 1 ? path.replace(/\/$/, "") : path);
 
 function allowed(area: ShellArea, user: UserResponse): boolean {
+  if (area === "account") return true;
   if (area === "student") return user.role === "STUDENT";
   if (area === "professor") return user.role === "PROFESSOR";
   return user.role === "PROFESSOR" && user.admin;
@@ -30,7 +31,7 @@ export function AppShell({ area, children }: { area: ShellArea; children: ReactN
   const router = useRouter();
   const pathname = normalise(usePathname());
   const { user, status, logout } = useAuth();
-  const { editions } = useServices();
+  const { editions, dataSource } = useServices();
   const edition = useAsync(() => editions.getActiveEdition(), []);
 
   useEffect(() => {
@@ -82,16 +83,21 @@ export function AppShell({ area, children }: { area: ShellArea; children: ReactN
           <div className="shell__context">
             {edition.data && (
               <span>
-                {edition.data.course.name} {edition.data.academicYear}
+                {edition.data.courseName} {edition.data.academicYear}
               </span>
             )}
-            <Badge tone="warning">{shellContent.mockNotice}</Badge>
+            <Badge tone={dataSource === "api" ? "accent" : "warning"}>
+              {dataSource === "api" ? shellContent.apiNotice : shellContent.mockNotice}
+            </Badge>
           </div>
           <div className="shell__user">
             <div className="shell__who">
               <strong>{user.fullName}</strong>
               <span>{roleLabel}</span>
             </div>
+            <Link href={routes.account} className="link">
+              {shellContent.account}
+            </Link>
             <Button variant="secondary" onClick={signOut}>
               {shellContent.signOut}
             </Button>

@@ -18,7 +18,7 @@ describe("AppShell", () => {
     expect(screen.getByText("Ana Silva")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Project" })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("link", { name: "Editions" })).not.toBeInTheDocument();
-    expect(await screen.findByText(/Project course 2025\/2026/)).toBeInTheDocument();
+    expect(await screen.findByText(/Project course 2026\/2027/)).toBeInTheDocument();
   });
 
   it("shows administration links only to admins", async () => {

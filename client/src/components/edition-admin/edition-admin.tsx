@@ -7,8 +7,8 @@ import { editionAdminContent as c } from "@/data/edition-admin/edition-admin-con
 import { useAsync } from "@/hooks/use-async";
 import { useServices } from "@/hooks/use-services";
 import { formatDateTime, fromInputValue, toInputValue } from "@/lib/format";
-import { ValidationError, errorMessage } from "@/services/common/service-errors";
-import { validateCriteria, validateMilestone, validateNewEdition, WEIGHT_TOTAL } from "@/services/edition/edition-validation";
+import { errorMessage, fieldErrorsOf } from "@/services/common/service-errors";
+import { validateCourse, validateCriteria, validateMilestone, validateNewEdition, WEIGHT_TOTAL } from "@/services/edition/edition-validation";
 import { formatGrade } from "@/services/grading/grade-calculator";
 import type { Actor, FieldErrors } from "@/types/common/common-types";
 import type { CriterionInput, EditionSettings, Milestone, MilestoneType } from "@/types/edition/edition-types";
@@ -16,10 +16,14 @@ import type { EditionAdminView } from "@/types/edition-admin/edition-admin-types
 
 type Notify = { success: (text: string) => void; failure: (text: string) => void };
 
-function MilestoneEditor({ settings, actor, notify, onSaved }: { settings: EditionSettings; actor: Actor; notify: Notify; onSaved: () => void }) {
+type EditorProps = { settings: EditionSettings; actor: Actor; notify: Notify; onSaved: () => void };
+
+function MilestoneEditor({ settings, actor, notify, onSaved }: EditorProps) {
   const { editions } = useServices();
+  const showType = editions.capabilities.milestoneType;
   const [editing, setEditing] = useState<Milestone | null>(null);
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [type, setType] = useState<MilestoneType>("INTERMEDIATE");
   const [deadline, setDeadline] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -27,6 +31,7 @@ function MilestoneEditor({ settings, actor, notify, onSaved }: { settings: Editi
   const reset = () => {
     setEditing(null);
     setName("");
+    setDescription("");
     setType("INTERMEDIATE");
     setDeadline("");
     setErrors({});
@@ -35,13 +40,14 @@ function MilestoneEditor({ settings, actor, notify, onSaved }: { settings: Editi
   const edit = (milestone: Milestone) => {
     setEditing(milestone);
     setName(milestone.name);
+    setDescription(milestone.description ?? "");
     setType(milestone.type);
     setDeadline(toInputValue(milestone.deadline));
     setErrors({});
   };
 
   const save = async () => {
-    const input = { id: editing?.id, name, type, deadline: fromInputValue(deadline) };
+    const input = { id: editing?.id, name, description, type, deadline: fromInputValue(deadline) };
     const found = validateMilestone(input, settings.milestones);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -51,7 +57,8 @@ function MilestoneEditor({ settings, actor, notify, onSaved }: { settings: Editi
       reset();
       onSaved();
     } catch (error) {
-      if (error instanceof ValidationError) setErrors(error.fieldErrors);
+      const fields = fieldErrorsOf(error);
+      if (fields) setErrors(fields);
       else notify.failure(errorMessage(error));
     }
   };
@@ -66,15 +73,18 @@ function MilestoneEditor({ settings, actor, notify, onSaved }: { settings: Editi
   };
 
   return (
-    <Card title={c.milestonesCard(`${settings.edition.course.name} ${settings.edition.academicYear}`)}>
+    <Card title={c.milestonesCard(`${settings.edition.courseName} ${settings.edition.academicYear}`)}>
       {settings.milestones.length === 0 ? (
         <p>{c.noMilestones}</p>
       ) : (
-        <Table head={c.milestoneColumns}>
+        <Table head={showType ? c.milestoneColumns : c.milestoneColumnsBasic}>
           {settings.milestones.map((milestone) => (
             <tr key={milestone.id}>
-              <td>{milestone.name}</td>
-              <td>{c.types[milestone.type]}</td>
+              <td>
+                {milestone.name}
+                {milestone.description && <div className="edition__description">{milestone.description}</div>}
+              </td>
+              {showType && <td>{c.types[milestone.type]}</td>}
               <td>{formatDateTime(milestone.deadline)}</td>
               <td className="edition__row-actions">
                 <Button variant="ghost" onClick={() => edit(milestone)}>{c.edit}</Button>
@@ -90,16 +100,21 @@ function MilestoneEditor({ settings, actor, notify, onSaved }: { settings: Editi
         <Field label={c.milestoneName} error={errors.name} required>
           {({ id, invalid }) => <input id={id} className={invalid ? "input input--invalid" : "input"} value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
-        <Field label={c.milestoneType} error={errors.type}>
-          {({ id }) => (
-            <select id={id} className="input" value={type} onChange={(e) => setType(e.target.value as MilestoneType)}>
-              <option value="INTERMEDIATE">{c.types.INTERMEDIATE}</option>
-              <option value="FINAL">{c.types.FINAL}</option>
-            </select>
-          )}
-        </Field>
+        {showType && (
+          <Field label={c.milestoneType} error={errors.type}>
+            {({ id }) => (
+              <select id={id} className="input" value={type} onChange={(e) => setType(e.target.value as MilestoneType)}>
+                <option value="INTERMEDIATE">{c.types.INTERMEDIATE}</option>
+                <option value="FINAL">{c.types.FINAL}</option>
+              </select>
+            )}
+          </Field>
+        )}
         <Field label={c.milestoneDeadline} hint={c.milestoneDeadlineHint} error={errors.deadline} required>
           {({ id, invalid }) => <input id={id} type="datetime-local" className={invalid ? "input input--invalid" : "input"} value={deadline} onChange={(e) => setDeadline(e.target.value)} />}
+        </Field>
+        <Field label={c.milestoneDescription} error={errors.description}>
+          {({ id, invalid }) => <textarea id={id} className={invalid ? "input input--area input--invalid" : "input input--area"} value={description} onChange={(e) => setDescription(e.target.value)} />}
         </Field>
         <div className="form-actions">
           <Button variant="primary" onClick={save}>{c.saveMilestone}</Button>
@@ -110,13 +125,13 @@ function MilestoneEditor({ settings, actor, notify, onSaved }: { settings: Editi
   );
 }
 
-function CriteriaEditor({ settings, actor, notify, onSaved }: { settings: EditionSettings; actor: Actor; notify: Notify; onSaved: () => void }) {
+function CriteriaEditor({ settings, actor, notify, onSaved }: EditorProps) {
   const { editions } = useServices();
   const [criteria, setCriteria] = useState<CriterionInput[]>(settings.criteria.map((x) => ({ id: x.id, name: x.name, weight: x.weight })));
   const [scale, setScale] = useState(settings.scale);
   const [errors, setErrors] = useState<FieldErrors>({});
 
-  const total = criteria.reduce((sum, item) => sum + (Number.isFinite(item.weight) ? item.weight : 0), 0);
+  const total = Math.round(criteria.reduce((sum, item) => sum + (Number.isFinite(item.weight) ? item.weight : 0), 0) * 100) / 100;
   const update = (index: number, patch: Partial<CriterionInput>) => setCriteria(criteria.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
   const save = async () => {
@@ -128,13 +143,14 @@ function CriteriaEditor({ settings, actor, notify, onSaved }: { settings: Editio
       notify.success(c.criteriaSaved);
       onSaved();
     } catch (error) {
-      if (error instanceof ValidationError) setErrors(error.fieldErrors);
+      const fields = fieldErrorsOf(error);
+      if (fields) setErrors(fields);
       else notify.failure(errorMessage(error));
     }
   };
 
   return (
-    <Card title={c.criteriaCard(`${settings.edition.course.name} ${settings.edition.academicYear}`)}>
+    <Card title={c.criteriaCard(`${settings.edition.courseName} ${settings.edition.academicYear}`)}>
       <Table head={[c.criterionName, c.criterionWeight, ""]}>
         {criteria.map((item, index) => (
           <tr key={item.id ?? `new-${index}`}>
@@ -143,7 +159,7 @@ function CriteriaEditor({ settings, actor, notify, onSaved }: { settings: Editio
               {errors[`name-${index}`] && <p className="field__error" role="alert">{errors[`name-${index}`]}</p>}
             </td>
             <td>
-              <input aria-label={`${c.criterionWeight} ${index + 1}`} type="number" className={errors[`weight-${index}`] ? "input input--small input--invalid" : "input input--small"} value={Number.isFinite(item.weight) ? item.weight : ""} onChange={(e) => update(index, { weight: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
+              <input aria-label={`${c.criterionWeight} ${index + 1}`} type="number" step="0.01" className={errors[`weight-${index}`] ? "input input--small input--invalid" : "input input--small"} value={Number.isFinite(item.weight) ? item.weight : ""} onChange={(e) => update(index, { weight: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
               {errors[`weight-${index}`] && <p className="field__error" role="alert">{errors[`weight-${index}`]}</p>}
             </td>
             <td><Button variant="ghost" onClick={() => setCriteria(criteria.filter((_, i) => i !== index))}>{c.removeCriterion}</Button></td>
@@ -178,31 +194,55 @@ function CriteriaEditor({ settings, actor, notify, onSaved }: { settings: Editio
 export function EditionAdmin() {
   const actor = useActor();
   const { editions } = useServices();
+  const showFigures = editions.capabilities.comparison;
   const [selected, setSelected] = useState<number | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [courseForm, setCourseForm] = useState({ code: "", name: "" });
+  const [courseErrors, setCourseErrors] = useState<FieldErrors>({});
   const [courseId, setCourseId] = useState("");
   const [year, setYear] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const view = useAsync<EditionAdminView>(async () => {
-    const editionId = selected ?? (await editions.getActiveEdition()).id;
-    const [courses, comparison, settings] = await Promise.all([editions.listCourses(), editions.compare(), editions.getSettings(editionId)]);
+    const all = await editions.listEditions();
+    const editionId = selected ?? all[0]?.id ?? null;
+    const [courses, comparison, settings] = await Promise.all([
+      editions.listCourses(),
+      editions.compare(),
+      editionId === null ? Promise.resolve(null) : editions.getSettings(editionId),
+    ]);
     return { courses, comparison, settings };
   }, [selected]);
 
   if (view.loading && !view.data) return <Loading />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
-  const { courses, comparison, settings } = view.data;
+  const { courses, comparison: rows, settings } = view.data;
   const notify: Notify = {
     success: (text) => { setFailure(null); setSuccess(text); },
     failure: (text) => { setSuccess(null); setFailure(text); },
   };
 
+  const createCourse = async () => {
+    const found = validateCourse(courseForm, courses);
+    setCourseErrors(found);
+    if (Object.keys(found).length > 0) return;
+    try {
+      await editions.createCourse(actor, courseForm);
+      notify.success(c.courseCreated);
+      setCourseForm({ code: "", name: "" });
+      view.reload();
+    } catch (error) {
+      const fields = fieldErrorsOf(error);
+      if (fields) setCourseErrors(fields);
+      else notify.failure(errorMessage(error));
+    }
+  };
+
   const createEdition = async () => {
     const input = { courseId: Number(courseId), academicYear: year };
-    const found = validateNewEdition(input, comparison.map((row) => row.edition));
+    const found = validateNewEdition(input, rows.map((row) => row.edition));
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     try {
@@ -212,7 +252,8 @@ export function EditionAdmin() {
       setSelected(created.id);
       view.reload();
     } catch (error) {
-      if (error instanceof ValidationError) setErrors(error.fieldErrors);
+      const fields = fieldErrorsOf(error);
+      if (fields) setErrors(fields);
       else notify.failure(errorMessage(error));
     }
   };
@@ -224,20 +265,40 @@ export function EditionAdmin() {
       {failure && <Alert tone="danger">{failure}</Alert>}
 
       <Card title={c.editionsCard}>
-        <Table head={c.editionColumns}>
-          {comparison.map((row) => (
+        <Table head={showFigures ? c.editionColumns : c.editionColumnsBasic}>
+          {rows.map((row) => (
             <tr key={row.edition.id}>
-              <td>{row.edition.course.name}</td>
+              <td>{row.edition.courseName}</td>
               <td>{row.edition.academicYear}</td>
-              <td>{row.projects}</td>
-              <td>{row.closed}</td>
-              <td>{row.averageFinalGrade === null ? c.noGrade : formatGrade(row.averageFinalGrade)}</td>
+              {showFigures && <td>{row.projects}</td>}
+              {showFigures && <td>{row.closed}</td>}
+              {showFigures && <td>{row.averageFinalGrade === null ? c.noGrade : formatGrade(row.averageFinalGrade)}</td>}
               <td>
-                {row.edition.id === settings.edition.id ? <Badge tone="accent">{c.managing}</Badge> : <Button variant="ghost" onClick={() => setSelected(row.edition.id)}>{c.manage}</Button>}
+                {row.edition.id === settings?.edition.id ? <Badge tone="accent">{c.managing}</Badge> : <Button variant="ghost" onClick={() => setSelected(row.edition.id)}>{c.manage}</Button>}
               </td>
             </tr>
           ))}
         </Table>
+      </Card>
+
+      <Card title={c.coursesCard}>
+        {courses.length === 0 ? (
+          <p>{c.noCourses}</p>
+        ) : (
+          <Table head={c.courseColumns}>
+            {courses.map((course) => <tr key={course.id}><td>{course.code}</td><td>{course.name}</td></tr>)}
+          </Table>
+        )}
+        <fieldset className="edition__course-form">
+          <legend className="edition__legend">{c.newCourse}</legend>
+          <Field label={c.courseCode} error={courseErrors.code} required>
+            {({ id, invalid }) => <input id={id} className={invalid ? "input input--invalid" : "input"} value={courseForm.code} onChange={(e) => setCourseForm({ ...courseForm, code: e.target.value })} />}
+          </Field>
+          <Field label={c.courseName} error={courseErrors.name} required>
+            {({ id, invalid }) => <input id={id} className={invalid ? "input input--invalid" : "input"} value={courseForm.name} onChange={(e) => setCourseForm({ ...courseForm, name: e.target.value })} />}
+          </Field>
+          <Button variant="primary" onClick={createCourse}>{c.createCourse}</Button>
+        </fieldset>
       </Card>
 
       <Card title={c.newEditionCard}>
@@ -251,14 +312,18 @@ export function EditionAdmin() {
             )}
           </Field>
           <Field label={c.academicYear} hint={c.academicYearHint} error={errors.academicYear}>
-            {({ id, invalid }) => <input id={id} className={invalid ? "input input--invalid" : "input"} value={year} placeholder="2026/2027" onChange={(e) => setYear(e.target.value)} />}
+            {({ id, invalid }) => <input id={id} className={invalid ? "input input--invalid" : "input"} value={year} placeholder="2027/2028" onChange={(e) => setYear(e.target.value)} />}
           </Field>
           <Button variant="primary" onClick={createEdition}>{c.createEdition}</Button>
         </div>
       </Card>
 
-      <MilestoneEditor key={`m-${settings.edition.id}`} settings={settings} actor={actor} notify={notify} onSaved={view.reload} />
-      <CriteriaEditor key={`c-${settings.edition.id}-${settings.criteria.map((x) => x.id).join("-")}`} settings={settings} actor={actor} notify={notify} onSaved={view.reload} />
+      {settings && (
+        <>
+          <MilestoneEditor key={`m-${settings.edition.id}`} settings={settings} actor={actor} notify={notify} onSaved={view.reload} />
+          <CriteriaEditor key={`c-${settings.edition.id}-${settings.criteria.map((x) => x.id).join("-")}`} settings={settings} actor={actor} notify={notify} onSaved={view.reload} />
+        </>
+      )}
     </div>
   );
 }

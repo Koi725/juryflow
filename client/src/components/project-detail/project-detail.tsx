@@ -28,7 +28,7 @@ export function ProjectDetailScreen() {
       projects.listEvents(actor, project.id),
       editions.getSettings(project.editionId),
     ]);
-    return { project, rows, events, edition: `${settings.edition.course.name} ${settings.edition.academicYear}` };
+    return { project, rows, events, edition: `${settings.edition.courseName} ${settings.edition.academicYear}` };
   }, [actor.userId, requestedId]);
 
   if (view.loading) return <Loading />;
