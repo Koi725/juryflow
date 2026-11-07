@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.grading.dto.FinalGradeResponse;
 import pt.ua.juryflow.grading.dto.GradingSheetResponse;
+import pt.ua.juryflow.grading.dto.MyGradeResponse;
 import pt.ua.juryflow.grading.dto.ScoresRequest;
 
 @RestController
@@ -20,9 +21,16 @@ import pt.ua.juryflow.grading.dto.ScoresRequest;
 public class GradingController {
 
     private final GradingService gradingService;
+    private final MyGradeService myGradeService;
 
-    public GradingController(GradingService gradingService) {
+    public GradingController(GradingService gradingService, MyGradeService myGradeService) {
         this.gradingService = gradingService;
+        this.myGradeService = myGradeService;
+    }
+
+    @GetMapping("/my-grade")
+    public MyGradeResponse myGrade(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable Long projectId) {
+        return myGradeService.get(caller, projectId);
     }
 
     @GetMapping("/grading")
