@@ -10,6 +10,7 @@ import { useAsync } from "@/hooks/use-async";
 import { useNumberParam } from "@/hooks/use-query-param";
 import { useServices } from "@/hooks/use-services";
 import { formatDateTime } from "@/lib/format";
+import { saveFile } from "@/lib/save-file";
 import { errorMessage } from "@/services/common/service-errors";
 import { formatGrade } from "@/services/grading/grade-calculator";
 import type { MinutesPreviewView } from "@/types/minutes-preview/minutes-preview-types";
@@ -53,6 +54,17 @@ export function MinutesPreview() {
     }
   };
 
+  const downloadPdf = async () => {
+    setFailure(null);
+    setMessage(null);
+    try {
+      const saved = await saveFile(await minutesService.downloadPdf(actor, minutes.projectId));
+      if (saved) setMessage(c.pdfSaved);
+    } catch (error) {
+      setFailure(errorMessage(error));
+    }
+  };
+
   return (
     <div className="stack">
       <div className="minutes__toolbar stack">
@@ -70,6 +82,7 @@ export function MinutesPreview() {
         )}
         <div className="form-actions">
           <Button variant="primary" onClick={() => window.print()}>{c.print}</Button>
+          <Button onClick={downloadPdf}>{c.downloadPdf}</Button>
           {canClose && <Button onClick={close}>{c.closeProject}</Button>}
           <Button variant="ghost" href={c.dashboardHref}>{c.back}</Button>
         </div>

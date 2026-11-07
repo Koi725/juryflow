@@ -23,12 +23,13 @@ export function ProjectDetailScreen() {
   const view = useAsync<ProjectDetailView & { edition: string }>(async () => {
     const project = requestedId ? await projects.getProject(actor, requestedId) : await projects.getMyProject(actor);
     if (!project) return { project: null, rows: [], events: [], edition: "" };
-    const [rows, events, settings] = await Promise.all([
+    const [rows, events, mine] = await Promise.all([
       deliverables.listForProject(actor, project.id),
       projects.listEvents(actor, project.id),
-      editions.getSettings(project.editionId),
+      editions.listMyEditions(),
     ]);
-    return { project, rows, events, edition: `${settings.edition.courseName} ${settings.edition.academicYear}` };
+    const edition = mine.find((entry) => entry.id === project.editionId);
+    return { project, rows, events, edition: edition ? `${edition.courseName} ${edition.academicYear}` : "" };
   }, [actor.userId, requestedId]);
 
   if (view.loading) return <Loading />;

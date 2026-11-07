@@ -37,4 +37,8 @@ export class HttpAuthService implements AuthService {
   onSessionExpired(listener: () => void): () => void {
     return this.http.onUnauthorized(listener);
   }
+
+  onPasswordChangeRequired(listener: () => void): () => void {
+    return this.http.onPasswordChangeRequired(listener);
+  }
 }

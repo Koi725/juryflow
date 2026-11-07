@@ -74,8 +74,8 @@ client/src/
 ```
 
 - **Components → services → mock or HTTP implementation.** Components talk to the backend only through services (`useServices()`); they never import `data/<feature>/<feature>-data.ts`, never import a concrete service class and **never call `fetch`**. Only `services/common/http-client.ts` calls `fetch`. Which implementation runs is decided in `services/index.ts` from the runtime config (`DATA_SOURCE` = `mock` | `api`).
-- A feature without backend endpoints stays on its mock in `api` mode; the list is in `services/index.ts` (`MOCK_ONLY_FEATURES`). When the server gets the endpoint, add `http-<feature>-service.ts` next to the mock, test it against JSON in the real DTO shape, and switch it in `createServices()`.
-- Client types for auth, user, edition, student, import and criteria mirror the server DTOs (read `server/src/main/java/**/dto`). Errors become the same `ServiceError` subclasses as in the mock (`mapApiError`); a `401` clears the session.
+- In `api` mode every feature uses its `http-<feature>-service.ts`; there are no mock fallbacks. `docs/api.md` is the contract and the mock follows it (shapes, error codes, deviations), so a change to an endpoint means changing the HTTP service, the mock and the tests together. Test an HTTP service against JSON in the real DTO shape (`test-utils/fake-api.ts`).
+- Client types mirror the server DTOs (read `server/src/main/java/**/dto`). Errors become the same `ServiceError` subclasses as in the mock (`mapApiError`) that keep the server's error `code`; a `401` clears the session, a `403 PASSWORD_CHANGE_REQUIRED` opens the password screen, a `429` carries `Retry-After`. Friendly texts for codes live in `data/common/error-content.ts`.
 - Differences between the mock and the API are declared as `capabilities` on the service (for example no milestone type yet), and screens adapt to them instead of assuming.
 - Static UI copy is not mock data: it lives in `data/<feature>/<feature>-content.ts` and components import it from there. No hardcoded text in components.
 - No styles inside `.tsx` files beyond class names; component styles live in `tailwind/components/<feature>/` and use the tokens.

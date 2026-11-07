@@ -18,6 +18,10 @@ export type MinutesDocument = {
   behaviour: BehaviourNote[];
   finals: FinalGrade[];
   scaleMax: number;
+  durationMin: number;
+  students: { id: number; fullName: string; studentNumber: string | null }[];
+  /** Average score per student for each criterion. */
+  criteria: { criterionId: number; name: string; weight: number; scaleMin: number; scaleMax: number; averages: { student: PersonRef; average: number | null }[] }[];
   /** True when grading is complete, so the grades are final. */
   official: boolean;
 };

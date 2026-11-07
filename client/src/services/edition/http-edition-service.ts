@@ -17,8 +17,6 @@ import type {
   NewEditionInput,
 } from "@/types/edition/edition-types";
 
-/** Server shapes that differ from the client's types. */
-type MilestoneDto = Omit<Milestone, "type">;
 type CriteriaDto = { criteria: Criterion[]; totalWeight: number; complete: boolean };
 
 const DEFAULT_SCALE: GradingScale = { min: 0, max: 20 };
@@ -37,8 +35,8 @@ export function mapCriteriaFieldErrors(fieldErrors: FieldErrors): FieldErrors {
 
 /** Courses, editions, milestones and criteria from the Spring Boot API. All of it is admin-only. */
 export class HttpEditionService implements EditionService {
-  /** The API has no milestone type (final submission) and no cross-edition figures yet. */
-  readonly capabilities: EditionCapabilities = { milestoneType: false, comparison: false };
+  /** Milestones have a type; the server has no cross-edition figures yet. */
+  readonly capabilities: EditionCapabilities = { milestoneType: true, comparison: false };
 
   constructor(private readonly http: HttpClient) {}
 
@@ -60,9 +58,15 @@ export class HttpEditionService implements EditionService {
     return perCourse.flat().sort((a, b) => b.academicYear.localeCompare(a.academicYear) || a.courseCode.localeCompare(b.courseCode));
   }
 
+  /** Open to every role: a student sees the editions they are enrolled in. */
+  async listMyEditions(): Promise<Edition[]> {
+    const editions = await this.http.get<Edition[]>("/api/editions/mine");
+    return [...editions].sort((a, b) => b.academicYear.localeCompare(a.academicYear) || a.courseCode.localeCompare(b.courseCode));
+  }
+
   async getActiveEdition(): Promise<Edition> {
-    const [newest] = await this.listEditions();
-    if (!newest) throw new NotFoundError("No edition exists yet");
+    const [newest] = await this.listMyEditions();
+    if (!newest) throw new NotFoundError("You are not enrolled in any edition yet");
     return newest;
   }
 
@@ -73,13 +77,13 @@ export class HttpEditionService implements EditionService {
   async getSettings(editionId: number): Promise<EditionSettings> {
     const [edition, milestones, criteria] = await Promise.all([
       this.http.get<Edition>(`/api/editions/${editionId}`),
-      this.http.get<MilestoneDto[]>(`/api/editions/${editionId}/milestones`),
+      this.http.get<Milestone[]>(`/api/editions/${editionId}/milestones`),
       this.http.get<CriteriaDto>(`/api/editions/${editionId}/criteria`),
     ]);
     const first = criteria.criteria[0];
     return {
       edition,
-      milestones: milestones.map((m) => ({ ...m, type: "INTERMEDIATE" as const })),
+      milestones,
       criteria: criteria.criteria,
       totalWeight: criteria.totalWeight,
       complete: criteria.complete,
@@ -89,7 +93,12 @@ export class HttpEditionService implements EditionService {
   }
 
   async saveMilestone(_actor: Actor, editionId: number, input: MilestoneInput): Promise<EditionSettings> {
-    const json = { name: input.name.trim(), description: input.description?.trim() || null, deadline: new Date(input.deadline).toISOString() };
+    const json = {
+      name: input.name.trim(),
+      description: input.description?.trim() || null,
+      deadline: new Date(input.deadline).toISOString(),
+      type: input.type,
+    };
     if (input.id) await this.http.put(`/api/editions/${editionId}/milestones/${input.id}`, { json });
     else await this.http.post(`/api/editions/${editionId}/milestones`, { json });
     return this.getSettings(editionId);

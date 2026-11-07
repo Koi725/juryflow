@@ -48,13 +48,14 @@ describe("MockMinutesService (full workflow)", () => {
   it("runs the whole workflow from proposal to closed project with a full history", async () => {
     const bruno: Actor = { userId: 12, role: "STUDENT", admin: false };
     const created = await services.projects.createProposal(bruno, {
+      editionId: 2,
       theme: "Smart irrigation controller",
       summary: "A controller that waters the campus gardens using soil sensors and the weather forecast.",
       memberIds: [12, 27],
     });
     await services.projects.startEvaluation(carlos, created.id);
     await services.projects.decideProposal(marta, created.id, { decision: "APPROVE", comment: "", supervisorId: 3 });
-    await services.deliverables.submit(bruno, { projectId: created.id, milestoneId: 3, fileName: "final.zip", fileSizeKb: 4000, notes: "" });
+    await services.deliverables.submit(bruno, { projectId: created.id, milestoneId: 3, file: new File(["demo"], "final.zip"), notes: "" });
     await services.defences.schedule(rui, { projectId: created.id, date: "2027-06-24", time: "09:00", room: "Room C1", durationMin: 45, juryIds: [1, 2, 4] });
     const session = await services.defences.getSession(carlos, created.id);
     await services.defences.closeSession(carlos, { ...session, times: session.times.map((t) => ({ ...t, usedMin: 8 })) });
@@ -71,5 +72,29 @@ describe("MockMinutesService (full workflow)", () => {
       "DEFENCE_SCHEDULED", "DEFENDED", "GRADED", "CLOSED",
     ]);
     expect((await services.projects.getProject(marta, created.id)).state).toBe("CLOSED");
+  });
+
+  it("describes the students and the per-criterion averages, as the server does", async () => {
+    await services.grading.submitScores(carlos, 7, scores);
+
+    const minutes = await services.minutes.getMinutes(carlos, 7);
+
+    expect(minutes.scaleMax).toBe(20);
+    expect(minutes.durationMin).toBeGreaterThan(0);
+    expect(minutes.students.map((s) => s.fullName)).toEqual(["Paulo Reis", "Rita Sousa"]);
+    expect(minutes.criteria).toHaveLength(4);
+    expect(minutes.criteria[0].averages[0].student.id).toBe(25);
+  });
+
+  it("downloads the minutes as a PDF", async () => {
+    const file = await services.minutes.downloadPdf(marta, 7);
+
+    expect(file.fileName).toBe("minutes-7.pdf");
+    expect(file.blob.type).toBe("application/pdf");
+    expect(await file.blob.text()).toMatch(/^%PDF/);
+  });
+
+  it("refuses the PDF before the defence", async () => {
+    await expect(services.minutes.downloadPdf(carlos, 6)).rejects.toMatchObject({ code: "MINUTES_NOT_AVAILABLE" });
   });
 });

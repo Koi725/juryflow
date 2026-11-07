@@ -28,6 +28,7 @@ describe("MockAuthService", () => {
       admin: true,
       active: true,
       studentNumber: null,
+      mustChangePassword: false,
     });
     expect(new Date(response.expiresAt).getTime()).toBeGreaterThan(clock.now().getTime());
     expect(response.user).not.toHaveProperty("password");

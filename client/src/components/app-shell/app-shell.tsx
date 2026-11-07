@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { ForcedPasswordChange } from "@/components/account";
 import { useAuth } from "@/components/auth";
 import { Alert, Badge, Button, Loading } from "@/components/ui";
 import { adminNav, professorNav, shellContent, studentNav } from "@/data/app-shell/app-shell-content";
@@ -32,7 +33,9 @@ export function AppShell({ area, children }: { area: ShellArea; children: ReactN
   const pathname = normalise(usePathname());
   const { user, status, logout } = useAuth();
   const { editions, dataSource } = useServices();
-  const edition = useAsync(() => editions.getActiveEdition(), []);
+  const mustChangePassword = user?.mustChangePassword === true;
+  // A pending password change blocks every other endpoint, so nothing else is loaded until it is done.
+  const edition = useAsync(() => (user && !mustChangePassword ? editions.getActiveEdition() : Promise.resolve(null)), [user?.id, mustChangePassword]);
 
   useEffect(() => {
     if (status === "ready" && !user) router.replace(routes.login);
@@ -41,12 +44,14 @@ export function AppShell({ area, children }: { area: ShellArea; children: ReactN
   if (status === "loading") return <Loading />;
   if (!user) return <p className="loading">{shellContent.loginRedirect}</p>;
 
-  const roleLabel = user.role === "STUDENT" ? shellContent.roleLabels.student : user.admin ? shellContent.roleLabels.admin : shellContent.roleLabels.professor;
-
   const signOut = async () => {
     await logout();
     router.replace(routes.login);
   };
+
+  if (mustChangePassword) return <ForcedPasswordChange onSignOut={signOut} />;
+
+  const roleLabel = user.role === "STUDENT" ? shellContent.roleLabels.student : user.admin ? shellContent.roleLabels.admin : shellContent.roleLabels.professor;
 
   return (
     <div className="shell">
@@ -86,9 +91,7 @@ export function AppShell({ area, children }: { area: ShellArea; children: ReactN
                 {edition.data.courseName} {edition.data.academicYear}
               </span>
             )}
-            <Badge tone={dataSource === "api" ? "accent" : "warning"}>
-              {dataSource === "api" ? shellContent.apiNotice : shellContent.mockNotice}
-            </Badge>
+            {dataSource === "mock" && <Badge tone="warning">{shellContent.mockNotice}</Badge>}
           </div>
           <div className="shell__user">
             <div className="shell__who">

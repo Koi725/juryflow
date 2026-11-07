@@ -84,6 +84,10 @@ export class MockEditionService implements EditionService {
     return [...this.editions].sort((a, b) => b.academicYear.localeCompare(a.academicYear)).map((e) => ({ ...e }));
   }
 
+  async listMyEditions(): Promise<Edition[]> {
+    return this.listEditions();
+  }
+
   async getActiveEdition(): Promise<Edition> {
     return this.requireEdition(this.seed.activeEditionId);
   }

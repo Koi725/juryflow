@@ -8,6 +8,7 @@ import { deliverableSubmissionContent as c } from "@/data/deliverable-submission
 import { useAsync } from "@/hooks/use-async";
 import { useNumberParam } from "@/hooks/use-query-param";
 import { useServices } from "@/hooks/use-services";
+import { saveFile } from "@/lib/save-file";
 import { daysBetween, formatDate, formatDateTime, formatFileSize } from "@/lib/format";
 import { ValidationError, errorMessage } from "@/services/common/service-errors";
 import { deliverableStatus, submitBlock } from "@/services/deliverable/deliverable-status";
@@ -19,7 +20,8 @@ export function DeliverableSubmission() {
   const actor = useActor();
   const milestoneParam = useNumberParam("milestone");
   const { projects, deliverables, clock } = useServices();
-  const [chosen, setChosen] = useState<{ name: string; sizeKb: number } | null>(null);
+  const [downloadFailure, setDownloadFailure] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<File | null>(null);
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -55,18 +57,28 @@ export function DeliverableSubmission() {
   const block = submitBlock(project.state, row, now);
   const status = deliverableStatusContent[deliverableStatus(row, now)];
 
+  const download = async (submissionId: number) => {
+    setDownloadFailure(null);
+    try {
+      await saveFile(await deliverables.download(actor, submissionId));
+    } catch (error) {
+      setDownloadFailure(errorMessage(error));
+    }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setFailure(null);
     setDone(false);
-    const input = { projectId: project.id, milestoneId: row.milestone.id, fileName: chosen?.name ?? "", fileSizeKb: chosen?.sizeKb ?? 0, notes };
-    const found = validateSubmission(input);
+    const found = validateSubmission({ fileName: chosen?.name ?? "", fileSizeKb: (chosen?.size ?? 0) / 1024, notes });
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
+    if (!chosen) return;
+
     setBusy(true);
     try {
-      await deliverables.submit(actor, input);
+      await deliverables.submit(actor, { projectId: project.id, milestoneId: row.milestone.id, file: chosen, notes });
       setDone(true);
       setChosen(null);
       setNotes("");
@@ -120,9 +132,15 @@ export function DeliverableSubmission() {
 
       {row.submission && (
         <Card title={c.previous}>
+          {downloadFailure && <Alert tone="danger">{downloadFailure}</Alert>}
           <Table head={c.previousColumns}>
             <tr>
-              <td>{row.submission.fileName}</td>
+              <td>
+                <button type="button" className="link link--button" onClick={() => void download(row.submission!.id)}>
+                  {row.submission.fileName}
+                </button>
+              </td>
+              <td>{c.version(row.submission.version)}</td>
               <td>{formatFileSize(row.submission.fileSizeKb)}</td>
               <td>{formatDateTime(row.submission.submittedAt)}</td>
               <td><Badge tone={status.tone}>{status.label}</Badge></td>
@@ -137,7 +155,7 @@ export function DeliverableSubmission() {
         <form className="stack" onSubmit={submit} noValidate>
           {failure && <Alert tone="danger">{failure}</Alert>}
           <Card title={c.formCard}>
-            <Field label={c.file} hint={chosen ? c.fileChosen(chosen.name, formatFileSize(chosen.sizeKb)) : c.fileHint} error={errors.file} required>
+            <Field label={c.file} hint={chosen ? c.fileChosen(chosen.name, formatFileSize(Math.max(1, Math.ceil(chosen.size / 1024)))) : c.fileHint} error={errors.file} required>
               {({ id, invalid }) => (
                 <input
                   id={id}
@@ -145,8 +163,7 @@ export function DeliverableSubmission() {
                   accept=".pdf,.zip"
                   className={invalid ? "input input--invalid" : "input"}
                   onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    setChosen(file ? { name: file.name, sizeKb: Math.max(1, Math.ceil(file.size / 1024)) } : null);
+                    setChosen(e.target.files?.[0] ?? null);
                   }}
                 />
               )}

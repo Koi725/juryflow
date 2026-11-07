@@ -10,6 +10,7 @@ import { useAsync } from "@/hooks/use-async";
 import { useNumberParam } from "@/hooks/use-query-param";
 import { useServices } from "@/hooks/use-services";
 import { formatDate, formatDateTime, formatFileSize } from "@/lib/format";
+import { saveFile } from "@/lib/save-file";
 import { ValidationError, errorMessage } from "@/services/common/service-errors";
 import { deliverableStatus } from "@/services/deliverable/deliverable-status";
 import { validateComment } from "@/services/deliverable/deliverable-validation";
@@ -92,13 +93,17 @@ export function DeliverableReview() {
               [c.fields.milestone, milestone.name],
               [c.fields.deadline, formatDate(milestone.deadline)],
               [c.fields.submitted, <span key="s">{formatDateTime(submission.submittedAt)} ({submission.late ? c.late : c.onTime})</span>],
-              [c.fields.file, c.fileText(submission.fileName, formatFileSize(submission.fileSizeKb))],
+              [c.fields.file, c.fileText(`${submission.fileName} (v${submission.version})`, formatFileSize(submission.fileSizeKb))],
             ]}
           />
         </Card>
         <Card title={c.notesCard}>
           <p>{submission.notes || c.noNotes}</p>
         </Card>
+      </div>
+
+      <div className="form-actions">
+        <Button onClick={() => void run(async () => { await saveFile(await deliverables.download(actor, submission.id)); }, c.downloaded)}>{c.download}</Button>
       </div>
 
       <Card title={c.commentsCard}>

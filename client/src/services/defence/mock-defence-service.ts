@@ -54,9 +54,9 @@ export class MockDefenceService implements DefenceService {
       throw new ForbiddenError("Only the supervisor or an administrator can schedule the defence");
     }
     if (project.state !== "FINAL_SUBMITTED" && project.state !== "DEFENCE_SCHEDULED") {
-      throw new ConflictError("A defence can be scheduled after the final submission");
+      throw new ConflictError("A defence can be scheduled after the final submission", "NOT_SCHEDULABLE");
     }
-    if (this.sessionOf(project.id)?.closed) throw new ConflictError("The session was already closed");
+    if (this.sessionOf(project.id)?.closed) throw new ConflictError("The session was already closed", "SESSION_CLOSED");
 
     const errors = validateSchedule(input, this.clock.now());
     const professorsOk = input.juryIds.every((id) => this.users.find(id)?.role === "PROFESSOR");
@@ -94,7 +94,7 @@ export class MockDefenceService implements DefenceService {
     requireProfessor(actor);
     const project = this.projects.peek(projectId);
     const defence = this.defences.find((d) => d.projectId === projectId);
-    if (!defence || !SESSION_STATES.includes(project.state)) throw new ConflictError("The defence is not scheduled yet");
+    if (!defence || !SESSION_STATES.includes(project.state)) throw new ConflictError("The defence is not scheduled yet", "DEFENCE_NOT_SCHEDULED");
     const isJury = defence.juryIds.includes(actor.userId);
     if (!isJury && !actor.admin && project.supervisor?.id !== actor.userId) {
       throw new ForbiddenError("Only the jury, the supervisor or an administrator can see the session");
@@ -150,7 +150,7 @@ export class MockDefenceService implements DefenceService {
   private assertOpen(projectId: number): void {
     const project = this.projects.peek(projectId);
     if (project.state !== "DEFENCE_SCHEDULED" || this.sessionOf(projectId)?.closed) {
-      throw new ConflictError("The session is not open for changes");
+      throw new ConflictError("The session is not open for changes", "SESSION_CLOSED");
     }
   }
 

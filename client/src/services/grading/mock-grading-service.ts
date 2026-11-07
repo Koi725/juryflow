@@ -3,7 +3,7 @@ import type { MockUserStore } from "@/services/common/mock-user-store";
 import { ConflictError, ForbiddenError, ValidationError } from "@/services/common/service-errors";
 import type { MockDefenceService } from "@/services/defence/mock-defence-service";
 import type { EditionService } from "@/services/edition/edition-service";
-import { finalGrades } from "@/services/grading/grade-calculator";
+import { finalGrades, GRADE_SCALE } from "@/services/grading/grade-calculator";
 import type { GradingService } from "@/services/grading/grading-service";
 import { validateScores } from "@/services/grading/grading-validation";
 import type { MockProjectService } from "@/services/project/mock-project-service";
@@ -44,7 +44,7 @@ export class MockGradingService implements GradingService {
       projectTitle: project.theme,
       projectState: project.state,
       criteria: settings.criteria,
-      scale: settings.scale,
+      scale: { ...GRADE_SCALE },
       students: project.members,
       members,
       callerId: actor.userId,
@@ -83,11 +83,11 @@ export class MockGradingService implements GradingService {
     requireProfessor(actor);
     const project = this.gradedProject(projectId);
     if (!this.defences.juryOf(projectId).includes(actor.userId)) throw new ForbiddenError("Only jury members can grade");
-    if (project.state !== "DEFENDED") throw new ConflictError("Grading is not open for this project");
-    if (this.recordOf(projectId, actor.userId)?.submitted) throw new ConflictError("You already submitted your scores");
+    if (project.state !== "DEFENDED") throw new ConflictError("Grading is not open for this project", "GRADING_NOT_OPEN");
+    if (this.recordOf(projectId, actor.userId)?.submitted) throw new ConflictError("You already submitted your scores", "ALREADY_SUBMITTED");
 
     const settings = await this.editions.getSettings(project.editionId);
-    const errors = validateScores(scores, project.members, settings.criteria, settings.scale, submit);
+    const errors = validateScores(scores, project.members, settings.criteria, submit);
     if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 
     this.records = this.records.filter((r) => !(r.projectId === projectId && r.memberId === actor.userId));
@@ -96,7 +96,7 @@ export class MockGradingService implements GradingService {
 
   private gradedProject(projectId: number) {
     const project = this.projects.peek(projectId);
-    if (!GRADING_STATES.includes(project.state)) throw new ConflictError("The defence did not take place yet");
+    if (!GRADING_STATES.includes(project.state)) throw new ConflictError("The defence did not take place yet", "DEFENCE_NOT_HELD");
     return project;
   }
 

@@ -14,10 +14,15 @@ export type Submission = {
   id: number;
   projectId: number;
   milestoneId: number;
+  /** Counts the uploads of this milestone: replacing the file makes a new version (and a new id). */
+  version: number;
   submittedAt: string;
   submittedBy: PersonRef;
   fileName: string;
   fileSizeKb: number;
+  sizeBytes: number;
+  contentType: string;
+  sha256: string;
   notes: string;
   status: SubmissionStatus;
   late: boolean;
@@ -33,8 +38,8 @@ export type DeliverableRow = {
 export type SubmitDeliverableInput = {
   projectId: number;
   milestoneId: number;
-  fileName: string;
-  fileSizeKb: number;
+  /** The real file (.pdf or .zip), uploaded as multipart. */
+  file: File;
   notes: string;
 };
 
@@ -44,8 +49,12 @@ export type SubmissionRecord = {
   milestoneId: number;
   submittedAt: string;
   submittedById: number;
+  version: number;
   fileName: string;
   fileSizeKb: number;
+  sizeBytes: number;
+  contentType: string;
+  sha256: string;
   notes: string;
   status: SubmissionStatus;
   late: boolean;

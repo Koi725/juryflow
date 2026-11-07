@@ -22,7 +22,8 @@ export const deliverableSubmissionContent = {
   cancel: "Cancel",
   success: "Deliverable submitted.",
   previous: "Current submission",
-  previousColumns: ["File", "Size", "Submitted", "State"],
+  previousColumns: ["File", "Version", "Size", "Submitted", "State"],
+  version: (version: number) => `v${version}`,
   rules: "The final submission is refused after its deadline. Intermediate deliverables can be replaced until the supervisor acknowledges them.",
   blocked: {
     STATE: "This project is not open for submissions.",

@@ -6,7 +6,7 @@ import type { DeliverableService, ReviewItem } from "@/services/deliverable/deli
 import { validateComment, validateSubmission } from "@/services/deliverable/deliverable-validation";
 import type { EditionService } from "@/services/edition/edition-service";
 import type { MockProjectService } from "@/services/project/mock-project-service";
-import type { Actor } from "@/types/common/common-types";
+import type { Actor, DownloadedFile } from "@/types/common/common-types";
 import type { DeliverableRow, Submission, SubmissionRecord, SubmitDeliverableInput } from "@/types/deliverable/deliverable-types";
 import type { Milestone } from "@/types/edition/edition-types";
 
@@ -14,6 +14,11 @@ const OPEN_STATES = ["SUPERVISOR_ASSIGNED", "IN_PROGRESS"];
 
 export class MockDeliverableService implements DeliverableService {
   private submissions: SubmissionRecord[];
+  /** Ids of replaced versions: the server answers 409 SUPERSEDED when you act on one. */
+  private superseded = new Set<number>();
+  private nextId: number;
+  /** The uploaded bytes by version id (seeded submissions get a placeholder on download). */
+  private files = new Map<number, Blob>();
 
   constructor(
     seed: SubmissionRecord[],
@@ -23,6 +28,12 @@ export class MockDeliverableService implements DeliverableService {
     private readonly clock: Clock,
   ) {
     this.submissions = seed.map((s) => ({ ...s, comments: s.comments.map((c) => ({ ...c })) }));
+    this.nextId = Math.max(0, ...seed.map((s) => s.id)) + 1;
+  }
+
+  /** True when the project has a current submission its supervisor has not acknowledged yet. */
+  hasUnacknowledged(projectId: number): boolean {
+    return this.submissions.some((s) => s.projectId === projectId && s.status === "SUBMITTED");
   }
 
   async listForProject(actor: Actor, projectId: number): Promise<DeliverableRow[]> {
@@ -42,36 +53,52 @@ export class MockDeliverableService implements DeliverableService {
     const project = this.projects.peek(input.projectId);
     if (!project.members.some((m) => m.id === actor.userId)) throw new ForbiddenError("You are not a member of this project");
 
-    const errors = validateSubmission(input);
+    const errors = validateSubmission({ fileName: input.file?.name ?? "", fileSizeKb: (input.file?.size ?? 0) / 1024, notes: input.notes });
     if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 
     const milestone = await this.milestoneOf(project.editionId, input.milestoneId);
-    if (!OPEN_STATES.includes(project.state)) throw new ConflictError("This project is not open for submissions");
+    if (!OPEN_STATES.includes(project.state)) throw new ConflictError("This project is not open for submissions", "PROJECT_NOT_OPEN");
 
     const now = this.clock.now();
     const afterDeadline = now.getTime() > new Date(milestone.deadline).getTime();
-    if (milestone.type === "FINAL" && afterDeadline) throw new ConflictError("The deadline for the final submission has passed");
+    if (milestone.type === "FINAL" && afterDeadline) throw new ConflictError("The deadline for the final submission has passed", "FINAL_DEADLINE_PASSED");
 
     const existing = this.submissions.find((s) => s.projectId === project.id && s.milestoneId === milestone.id);
-    if (existing?.status === "ACKNOWLEDGED") throw new ConflictError("This deliverable was already acknowledged");
+    if (existing?.status === "ACKNOWLEDGED") throw new ConflictError("This deliverable was already acknowledged", "ALREADY_ACKNOWLEDGED");
 
+    if (existing) this.superseded.add(existing.id);
     const record: SubmissionRecord = {
-      id: existing?.id ?? Math.max(0, ...this.submissions.map((s) => s.id)) + 1,
+      id: this.nextId++,
       projectId: project.id,
       milestoneId: milestone.id,
       submittedAt: now.toISOString(),
       submittedById: actor.userId,
-      fileName: input.fileName.trim(),
-      fileSizeKb: input.fileSizeKb,
+      version: (existing?.version ?? 0) + 1,
+      fileName: input.file.name,
+      fileSizeKb: Math.max(1, Math.ceil(input.file.size / 1024)),
+      sizeBytes: input.file.size,
+      contentType: input.file.type || (input.file.name.toLowerCase().endsWith(".zip") ? "application/zip" : "application/pdf"),
+      sha256: "0".repeat(64),
       notes: input.notes.trim(),
       status: "SUBMITTED",
       late: afterDeadline,
       comments: existing?.comments ?? [],
     };
     this.submissions = [...this.submissions.filter((s) => s !== existing), record];
+    this.files.set(record.id, input.file);
 
     this.advanceProject(actor, project.state, project.id, milestone, existing !== undefined);
     return this.toSubmission(record);
+  }
+
+  async download(actor: Actor, submissionId: number): Promise<DownloadedFile> {
+    const record = this.submissions.find((s) => s.id === submissionId);
+    if (!record) throw new NotFoundError("Submission not found");
+    const project = this.projects.peek(record.projectId);
+    const allowed = actor.role === "STUDENT" ? project.members.some((m) => m.id === actor.userId) : true;
+    if (!allowed) throw new ForbiddenError("You are not a member of this project");
+    const blob = this.files.get(record.id) ?? new Blob([`Demo file ${record.fileName}`], { type: record.contentType });
+    return { blob, fileName: record.fileName };
   }
 
   async listAwaitingReview(actor: Actor): Promise<ReviewItem[]> {
@@ -90,7 +117,7 @@ export class MockDeliverableService implements DeliverableService {
 
   async acknowledge(actor: Actor, submissionId: number): Promise<Submission> {
     const record = this.supervisedRecord(actor, submissionId);
-    if (record.status === "ACKNOWLEDGED") throw new ConflictError("This deliverable was already acknowledged");
+    if (record.status === "ACKNOWLEDGED") throw new ConflictError("This deliverable was already acknowledged", "ALREADY_ACKNOWLEDGED");
 
     const milestone = await this.milestoneOf(this.projects.peek(record.projectId).editionId, record.milestoneId);
     record.status = "ACKNOWLEDGED";
@@ -132,6 +159,7 @@ export class MockDeliverableService implements DeliverableService {
 
   private supervisedRecord(actor: Actor, submissionId: number): SubmissionRecord {
     requireProfessor(actor);
+    if (this.superseded.has(submissionId)) throw new ConflictError("The file was replaced by a newer version", "SUPERSEDED");
     const record = this.submissions.find((s) => s.id === submissionId);
     if (!record) throw new NotFoundError("Submission not found");
     if (this.projects.peek(record.projectId).supervisor?.id !== actor.userId) {
@@ -156,10 +184,14 @@ export class MockDeliverableService implements DeliverableService {
       id: record.id,
       projectId: record.projectId,
       milestoneId: record.milestoneId,
+      version: record.version,
       submittedAt: record.submittedAt,
       submittedBy: this.users.personRef(record.submittedById),
       fileName: record.fileName,
       fileSizeKb: record.fileSizeKb,
+      sizeBytes: record.sizeBytes,
+      contentType: record.contentType,
+      sha256: record.sha256,
       notes: record.notes,
       status: record.status,
       late: record.late,

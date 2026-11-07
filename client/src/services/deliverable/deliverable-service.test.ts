@@ -21,6 +21,8 @@ const carlos: Actor = { userId: 2, role: "PROFESSOR", admin: false };
 const rui: Actor = { userId: 3, role: "PROFESSOR", admin: false };
 
 const file = { fileName: "report.pdf", fileSizeKb: 1200, notes: "Second milestone" };
+/** A real File for the service calls (the validator works from name and size). */
+const upload = (name = "report.pdf", notes = "Second milestone") => ({ file: new File(["demo"], name, { type: "application/pdf" }), notes });
 
 describe("submission validation", () => {
   it("accepts pdf and zip files within the size limit", () => {
@@ -71,7 +73,7 @@ describe("MockDeliverableService", () => {
   });
 
   it("submits an intermediate deliverable and logs it", async () => {
-    const submission = await service.submit(ana, { projectId: 1, milestoneId: 2, ...file });
+    const submission = await service.submit(ana, { projectId: 1, milestoneId: 2, ...upload() });
 
     expect(submission.status).toBe("SUBMITTED");
     expect(submission.late).toBe(false);
@@ -80,14 +82,14 @@ describe("MockDeliverableService", () => {
   });
 
   it("replaces a deliverable until it is acknowledged", async () => {
-    await service.submit(ines, { projectId: 4, milestoneId: 1, ...file });
+    await service.submit(ines, { projectId: 4, milestoneId: 1, ...upload() });
     expect((await service.listForProject(ines, 4))[0].submission?.fileName).toBe("report.pdf");
 
-    await expect(service.submit(ana, { projectId: 1, milestoneId: 1, ...file })).rejects.toBeInstanceOf(ConflictError);
+    await expect(service.submit(ana, { projectId: 1, milestoneId: 1, ...upload() })).rejects.toBeInstanceOf(ConflictError);
   });
 
   it("moves the project to FINAL_SUBMITTED with a final submission before the deadline", async () => {
-    await service.submit(ana, { projectId: 1, milestoneId: 3, fileName: "final.zip", fileSizeKb: 5000, notes: "" });
+    await service.submit(ana, { projectId: 1, milestoneId: 3, ...upload("final.zip", "") });
 
     expect(projects.peek(1).state).toBe("FINAL_SUBMITTED");
   });
@@ -95,18 +97,18 @@ describe("MockDeliverableService", () => {
   it("enforces the final deadline", async () => {
     clock.set("2027-06-01T08:00:00Z");
 
-    await expect(service.submit(ana, { projectId: 1, milestoneId: 3, fileName: "final.zip", fileSizeKb: 5000, notes: "" })).rejects.toThrow(/deadline/);
+    await expect(service.submit(ana, { projectId: 1, milestoneId: 3, ...upload("final.zip", "") })).rejects.toThrow(/deadline/);
     expect(projects.peek(1).state).toBe("IN_PROGRESS");
   });
 
   it("flags a late intermediate deliverable but accepts it", async () => {
     clock.set("2027-05-26T08:00:00Z");
 
-    expect((await service.submit(ana, { projectId: 1, milestoneId: 2, ...file })).late).toBe(true);
+    expect((await service.submit(ana, { projectId: 1, milestoneId: 2, ...upload() })).late).toBe(true);
   });
 
   it("refuses submissions once the project is past the work phase", async () => {
-    await expect(service.submit(kate, { projectId: 5, milestoneId: 2, ...file })).rejects.toBeInstanceOf(ConflictError);
+    await expect(service.submit(kate, { projectId: 5, milestoneId: 2, ...upload() })).rejects.toBeInstanceOf(ConflictError);
   });
 
   it("lets only the supervisor review", async () => {
@@ -131,6 +133,34 @@ describe("MockDeliverableService", () => {
   it("rejects a too-short comment", async () => {
     await expect(service.comment(carlos, 2, "ok")).rejects.toBeInstanceOf(ValidationError);
   });
+  it("replacing a file makes version 2 with a new id; the old id is superseded", async () => {
+    const first = await service.submit(ines, { projectId: 4, milestoneId: 2, ...upload("first.pdf") });
+    const second = await service.submit(ines, { projectId: 4, milestoneId: 2, ...upload("second.pdf") });
+
+    expect(first.version).toBe(1);
+    expect(second.version).toBe(2);
+    expect(second.id).not.toBe(first.id);
+    await expect(service.acknowledge(carlos, first.id)).rejects.toMatchObject({ code: "SUPERSEDED" });
+    expect((await service.acknowledge(carlos, second.id)).status).toBe("ACKNOWLEDGED");
+  });
+
+  it("keeps the uploaded file and gives it back on download", async () => {
+    const submission = await service.submit(ines, { projectId: 4, milestoneId: 2, file: new File(["%PDF-1.4 ines"], "ines.pdf", { type: "application/pdf" }), notes: "" });
+
+    const downloaded = await service.download(ines, submission.id);
+
+    expect(downloaded.fileName).toBe("ines.pdf");
+    expect(await downloaded.blob.text()).toBe("%PDF-1.4 ines");
+    await expect(service.download(ana, submission.id)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("uses the server's error codes for state and acknowledgement conflicts", async () => {
+    await expect(service.submit(kate, { projectId: 5, milestoneId: 2, ...upload() })).rejects.toMatchObject({ code: "PROJECT_NOT_OPEN" });
+    await expect(service.submit(ana, { projectId: 1, milestoneId: 1, ...upload() })).rejects.toMatchObject({ code: "ALREADY_ACKNOWLEDGED" });
+    clock.set("2027-06-01T08:00:00Z");
+    await expect(service.submit(ana, { projectId: 1, milestoneId: 3, ...upload("final.zip", "") })).rejects.toMatchObject({ code: "FINAL_DEADLINE_PASSED" });
+  });
+
 });
 
 describe("deliverable status helpers", () => {

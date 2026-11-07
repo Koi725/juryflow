@@ -19,6 +19,7 @@ const carlos: Actor = { userId: 2, role: "PROFESSOR", admin: false };
 const marta: Actor = { userId: 1, role: "PROFESSOR", admin: true };
 
 const proposal: ProposalInput = {
+  editionId: 2,
   theme: "Smart irrigation controller",
   summary: "A controller that waters the campus gardens using soil sensors and the weather forecast.",
   memberIds: [12, 27],
@@ -61,7 +62,7 @@ describe("proposal validation", () => {
   });
 
   it("checks theme, summary and group size", () => {
-    const errors = validateProposal({ theme: "ab", summary: "short", memberIds: [12] });
+    const errors = validateProposal({ ...proposal, theme: "ab", summary: "short", memberIds: [12] });
 
     expect(Object.keys(errors).sort()).toEqual(["members", "summary", "theme"]);
   });
@@ -106,7 +107,7 @@ describe("MockProjectService", () => {
   });
 
   it("lists candidate members without students of other projects", async () => {
-    const ids = (await service.listCandidateMembers(bruno)).map((s) => s.id);
+    const ids = (await service.listCandidateMembers(bruno, 2)).map((s) => s.id);
 
     expect(ids).toEqual([12, 27, 28]);
   });
@@ -137,6 +138,7 @@ describe("MockProjectService", () => {
     const gina: Actor = { userId: 17, role: "STUDENT", admin: false };
 
     const resubmitted = await service.resubmitProposal(gina, 3, {
+      editionId: 2,
       theme: "Student wellbeing check-in",
       summary: "Anonymous weekly check-in form with a clear privacy policy and aggregated reports only.",
       memberIds: [17, 18],
@@ -170,13 +172,36 @@ describe("MockProjectService", () => {
     const eva: Actor = { userId: 15, role: "STUDENT", admin: false };
 
     expect(await service.getMyProject(eva)).toBeNull();
-    expect((await service.listCandidateMembers(eva)).map((s) => s.id)).toContain(15);
+    expect((await service.listCandidateMembers(eva, 2)).map((s) => s.id)).toContain(15);
   });
 
   it("lists projects by state and by supervisor", async () => {
     expect((await service.listByStates(carlos, ["PROPOSED", "UNDER_EVALUATION"])).map((p) => p.id)).toEqual([2, 3]);
-    expect((await service.listSupervisedBy(carlos)).map((p) => p.id)).toEqual([1, 4, 5]);
+    expect((await service.listSupervised(carlos)).map((item) => item.project.id)).toEqual([1, 4, 5]);
   });
+  it("keeps a rejected project in the list but not as the current one", async () => {
+    await service.startEvaluation(carlos, 2);
+    await service.decideProposal(carlos, 2, { decision: "REJECT", comment: "Not feasible in a semester." });
+    const eva: Actor = { userId: 15, role: "STUDENT", admin: false };
+
+    expect((await service.listMyProjects(eva)).map((p) => p.state)).toEqual(["REJECTED"]);
+    expect(await service.getMyProject(eva)).toBeNull();
+  });
+
+  it("needs a known edition and uses the server's codes", async () => {
+    await expect(service.createProposal(bruno, { ...proposal, editionId: 99 })).rejects.toBeInstanceOf(ValidationError);
+    await service.createProposal(bruno, proposal);
+    await expect(service.createProposal(bruno, proposal)).rejects.toMatchObject({ code: "ALREADY_IN_PROJECT" });
+    await expect(service.startEvaluation(carlos, 1)).rejects.toMatchObject({ code: "ILLEGAL_TRANSITION" });
+  });
+
+  it("tells the supervisor which projects wait for a review or a defence", async () => {
+    const items = await service.listSupervised(carlos);
+
+    expect(items.every((item) => typeof item.awaitingReview === "boolean")).toBe(true);
+    expect(items.find((item) => item.project.state === "FINAL_SUBMITTED")?.needsDefence).toBe(true);
+  });
+
 });
 
 describe("timeline steps", () => {

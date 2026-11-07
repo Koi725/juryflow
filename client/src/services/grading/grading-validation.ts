@@ -1,16 +1,15 @@
 import type { PersonRef } from "@/types/common/common-types";
-import type { Criterion, GradingScale } from "@/types/edition/edition-types";
+import type { Criterion } from "@/types/edition/edition-types";
 import type { FieldErrors } from "@/types/common/common-types";
 import type { ScoreMatrix } from "@/types/grading/grading-types";
 
 export const cellKey = (studentId: number, criterionId: number) => `${studentId}-${criterionId}`;
 
-/** Every filled score must be inside the scale; a complete sheet is required to submit. */
+/** Every filled score must be inside its criterion's scale; a complete sheet is required to submit. */
 export function validateScores(
   scores: ScoreMatrix,
   students: PersonRef[],
   criteria: Criterion[],
-  scale: GradingScale,
   requireComplete: boolean,
 ): FieldErrors {
   const errors: FieldErrors = {};
@@ -20,8 +19,8 @@ export function validateScores(
       const key = cellKey(student.id, criterion.id);
       if (value === null || value === undefined) {
         if (requireComplete) errors[key] = "Required";
-      } else if (!Number.isFinite(value) || value < scale.min || value > scale.max) {
-        errors[key] = `Between ${scale.min} and ${scale.max}`;
+      } else if (!Number.isFinite(value) || value < criterion.scaleMin || value > criterion.scaleMax) {
+        errors[key] = `Between ${criterion.scaleMin} and ${criterion.scaleMax}`;
       }
     }
   }

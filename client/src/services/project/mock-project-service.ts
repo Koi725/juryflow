@@ -13,6 +13,7 @@ import type {
   ProjectRecord,
   ProposalDecision,
   ProposalInput,
+  SupervisedProject,
   WorkflowState,
 } from "@/types/project/project-types";
 import type { Student } from "@/types/student/student-types";
@@ -20,6 +21,7 @@ import type { Student } from "@/types/student/student-types";
 export class MockProjectService implements ProjectService {
   private projects: ProjectRecord[];
   private events: ProjectEventRecord[];
+  private awaitingReviewProbe: (projectId: number) => boolean = () => false;
 
   constructor(
     seedProjects: ProjectRecord[],
@@ -34,10 +36,17 @@ export class MockProjectService implements ProjectService {
 
   // ---- public API -------------------------------------------------------------------------
 
-  async getMyProject(actor: Actor): Promise<ProjectDetail | null> {
+  async listMyProjects(actor: Actor): Promise<ProjectDetail[]> {
     requireStudent(actor);
-    const mine = this.projects.find((p) => p.memberIds.includes(actor.userId) && occupiesStudents(p.state));
-    return mine ? this.toDetail(mine) : null;
+    return this.projects
+      .filter((p) => p.memberIds.includes(actor.userId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
+      .map((p) => this.toDetail(p));
+  }
+
+  async getMyProject(actor: Actor): Promise<ProjectDetail | null> {
+    const mine = await this.listMyProjects(actor);
+    return mine.find((p) => p.state !== "REJECTED") ?? null;
   }
 
   async getProject(actor: Actor, projectId: number): Promise<ProjectDetail> {
@@ -66,13 +75,20 @@ export class MockProjectService implements ProjectService {
     return this.projects.filter((p) => states.includes(p.state)).map((p) => this.toDetail(p));
   }
 
-  async listSupervisedBy(actor: Actor): Promise<ProjectDetail[]> {
+  async listSupervised(actor: Actor): Promise<SupervisedProject[]> {
     requireProfessor(actor);
-    return this.projects.filter((p) => p.supervisorId === actor.userId).map((p) => this.toDetail(p));
+    return this.projects
+      .filter((p) => p.supervisorId === actor.userId)
+      .map((p) => ({
+        project: this.toDetail(p),
+        awaitingReview: this.awaitingReviewProbe(p.id),
+        needsDefence: p.state === "FINAL_SUBMITTED",
+      }));
   }
 
-  async listCandidateMembers(actor: Actor): Promise<Student[]> {
+  async listCandidateMembers(actor: Actor, editionId: number): Promise<Student[]> {
     requireStudent(actor);
+    if (editionId !== this.editionId) return [];
     const busy = new Set(this.projects.filter((p) => occupiesStudents(p.state)).flatMap((p) => p.memberIds));
     const own = this.projects.find((p) => p.memberIds.includes(actor.userId) && p.state === "CHANGES_REQUESTED");
     own?.memberIds.forEach((id) => busy.delete(id));
@@ -92,16 +108,17 @@ export class MockProjectService implements ProjectService {
   async createProposal(actor: Actor, input: ProposalInput): Promise<ProjectDetail> {
     requireStudent(actor);
     if (this.projects.some((p) => p.memberIds.includes(actor.userId) && occupiesStudents(p.state))) {
-      throw new ConflictError("You already belong to a project");
+      throw new ConflictError("You already belong to a project in this edition", "ALREADY_IN_PROJECT");
     }
     const memberIds = input.memberIds.includes(actor.userId) ? input.memberIds : [actor.userId, ...input.memberIds];
     const clean = { ...input, memberIds };
+    if (input.editionId !== this.editionId) throw new ValidationError({ editionId: "Unknown edition" });
     this.assertValidProposal(clean, null);
 
     const now = this.clock.now().toISOString();
     const project: ProjectRecord = {
       id: Math.max(0, ...this.projects.map((p) => p.id)) + 1,
-      editionId: this.editionId,
+      editionId: input.editionId,
       theme: clean.theme.trim(),
       summary: clean.summary.trim(),
       state: "PROPOSED",
@@ -170,6 +187,11 @@ export class MockProjectService implements ProjectService {
     return this.toDetail(project);
   }
 
+  /** The deliverable mock tells whether a project has a submission waiting for its supervisor. */
+  setAwaitingReviewProbe(probe: (projectId: number) => boolean): void {
+    this.awaitingReviewProbe = probe;
+  }
+
   // ---- used by the other mock services (not part of the public interface) ----------------
 
   /** Moves a project to another state, refusing anything the state machine does not allow. */
@@ -215,7 +237,7 @@ export class MockProjectService implements ProjectService {
 
   private moveTo(project: ProjectRecord, to: WorkflowState): void {
     if (!canTransition(project.state, to)) {
-      throw new ConflictError(`A project in state ${project.state} cannot move to ${to}`);
+      throw new ConflictError(`A project in state ${project.state} cannot move to ${to}`, "ILLEGAL_TRANSITION");
     }
     project.state = to;
     project.updatedAt = this.clock.now().toISOString();

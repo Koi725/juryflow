@@ -12,6 +12,7 @@ const professor = (id: number, username: string, fullName: string, admin = false
   admin,
   active: true,
   studentNumber: null,
+  mustChangePassword: false,
 });
 
 const student = (id: number, username: string, fullName: string): UserRecord => ({
@@ -24,6 +25,7 @@ const student = (id: number, username: string, fullName: string): UserRecord => 
   admin: false,
   active: true,
   studentNumber: String(id - 10).padStart(6, "0"),
+  mustChangePassword: false,
 });
 
 export const userSeed: UserRecord[] = [

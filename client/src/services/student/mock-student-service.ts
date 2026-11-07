@@ -77,6 +77,7 @@ export class MockStudentService implements StudentService {
         admin: false,
         active: true,
         studentNumber: input.studentNumber.trim(),
+        mustChangePassword: true,
       }),
     );
   }
@@ -109,6 +110,7 @@ export class MockStudentService implements StudentService {
           admin: false,
           active: true,
           studentNumber: row.student_number,
+          mustChangePassword: true,
         });
         enrolled.add(created.id);
       }

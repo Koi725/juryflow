@@ -156,6 +156,7 @@ await expectText("Import Student Three");
 await shoot("students-after-import");
 
 await browser.close();
+await rm(workDir, { recursive: true, force: true });
 if (problems.length > 0) {
   console.error(`problems:\n${problems.join("\n")}`);
   process.exit(1);

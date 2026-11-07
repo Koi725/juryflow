@@ -161,6 +161,9 @@
 .link {
   @apply font-semibold text-accent underline-offset-2 hover:underline;
 }
+.link--button {
+  @apply cursor-pointer border-0 bg-transparent p-0 text-left;
+}
 .stack {
   @apply flex flex-col gap-5;
 }

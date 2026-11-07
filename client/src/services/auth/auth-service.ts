@@ -12,4 +12,6 @@ export interface AuthService {
   changePassword(request: ChangePasswordRequest): Promise<void>;
   /** Called when the server rejects the session (expired or revoked token). */
   onSessionExpired(listener: () => void): () => void;
+  /** Called when the server answers 403 PASSWORD_CHANGE_REQUIRED: the person must change the password first. */
+  onPasswordChangeRequired(listener: () => void): () => void;
 }

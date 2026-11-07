@@ -1,10 +1,14 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/components/auth";
 import { AppShell } from "./app-shell";
 import { shellContent } from "@/data/app-shell/app-shell-content";
 import { routes } from "@/data/app-shell/routes";
+import { forcedPasswordContent as forced } from "@/data/account/forced-password-content";
+import { accountContent } from "@/data/account/account-content";
+import { DEMO_PASSWORD } from "@/data/user/user-data";
+import { getServices } from "@/services";
 import { demoUser, renderAs } from "@/test-utils/render";
 import { withoutTrailingSlash } from "@/test-utils/links";
 import { nav, routerMock } from "@/test-utils/navigation-mock";
@@ -55,5 +59,52 @@ describe("AppShell", () => {
 
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith(routes.login));
     expect(demoUser("carlos").role).toBe("PROFESSOR");
+  });
+
+  describe("forced password change", () => {
+    const newcomer = () => ({ ...demoUser("ana"), mustChangePassword: true });
+
+    it("shows only the password screen while mustChangePassword is set", async () => {
+      render(<AuthProvider initialUser={newcomer()}><AppShell area="student"><p>page body</p></AppShell></AuthProvider>);
+
+      expect(await screen.findByRole("heading", { level: 1, name: forced.title })).toBeInTheDocument();
+      expect(screen.queryByText("page body")).not.toBeInTheDocument();
+      expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
+    });
+
+    it("lets the person in once the password is changed", async () => {
+      await getServices().auth.login({ username: "ana", password: DEMO_PASSWORD });
+      const mustChange = vi.spyOn(getServices().auth, "me");
+      mustChange.mockResolvedValue({ ...demoUser("ana"), mustChangePassword: false });
+      render(<AuthProvider initialUser={newcomer()}><AppShell area="student"><p>page body</p></AppShell></AuthProvider>);
+
+      await userEvent.type(await screen.findByLabelText(new RegExp(accountContent.current)), DEMO_PASSWORD);
+      await userEvent.type(screen.getByLabelText(new RegExp(accountContent.next)), "brand-new-pass");
+      await userEvent.type(screen.getByLabelText(new RegExp(accountContent.confirmation)), "brand-new-pass");
+      await userEvent.click(screen.getByRole("button", { name: accountContent.submit }));
+
+      expect(await screen.findByText("page body")).toBeInTheDocument();
+    });
+
+    it("switches to the password screen when the server answers PASSWORD_CHANGE_REQUIRED", async () => {
+      let notify: () => void = () => undefined;
+      vi.spyOn(getServices().auth, "onPasswordChangeRequired").mockImplementation((listener) => {
+        notify = listener;
+        return () => undefined;
+      });
+      renderAs("ana", <AppShell area="student"><p>page body</p></AppShell>);
+      expect(await screen.findByText("page body")).toBeInTheDocument();
+
+      act(() => notify());
+
+      expect(await screen.findByRole("heading", { level: 1, name: forced.title })).toBeInTheDocument();
+    });
+  });
+
+  it("shows the mock notice only with mock data", async () => {
+    renderAs("ana", <AppShell area="student"><p>page body</p></AppShell>);
+
+    expect(await screen.findByText(shellContent.mockNotice)).toBeInTheDocument();
+    expect(screen.queryByText(/still mock data/)).not.toBeInTheDocument();
   });
 });

@@ -22,3 +22,9 @@ export type Page<T> = {
   totalElements: number;
   totalPages: number;
 };
+
+/** A file received from the server (a deliverable or the minutes PDF). */
+export type DownloadedFile = {
+  blob: Blob;
+  fileName: string;
+};

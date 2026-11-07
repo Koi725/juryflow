@@ -1,12 +1,14 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/components/auth";
 import { Login } from "./login";
 import { demoAccounts } from "@/data/auth/auth-content";
 import { loginContent as c } from "@/data/login/login-content";
 import { routes } from "@/data/app-shell/routes";
 import { routerMock } from "@/test-utils/navigation-mock";
+import { getServices } from "@/services";
+import { TooManyAttemptsError } from "@/services/common/service-errors";
 
 const renderLogin = () => render(<AuthProvider><Login /></AuthProvider>);
 
@@ -58,5 +60,17 @@ describe("Login", () => {
     await userEvent.click(screen.getByRole("button", { name: c.submit }));
 
     await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith(routes.studentDashboard));
+  });
+
+  it("explains a lockout with the Retry-After time and waits before another attempt", async () => {
+    vi.spyOn(getServices().auth, "login").mockRejectedValue(new TooManyAttemptsError("Too many failed sign-in attempts", 90));
+    renderLogin();
+
+    await userEvent.type(screen.getByLabelText(c.usernameLabel), "ana");
+    await userEvent.type(screen.getByLabelText(c.passwordLabel), "wrong-password");
+    await userEvent.click(screen.getByRole("button", { name: c.submit }));
+
+    expect(await screen.findByText(/Too many failed sign-in attempts. Try again in 2 minutes./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: c.waitFor(90) })).toBeDisabled();
   });
 });

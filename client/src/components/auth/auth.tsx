@@ -15,6 +15,8 @@ type AuthContextValue = {
   status: "loading" | "ready";
   login: (username: string, password: string) => Promise<UserResponse>;
   logout: () => Promise<void>;
+  /** Reloads the signed-in user from the server (for example after the password change cleared mustChangePassword). */
+  refresh: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -46,6 +48,13 @@ export function AuthProvider({ initialUser = null, children }: { initialUser?: U
     }
   }, [auth]);
 
+  const refresh = useCallback(async () => {
+    setUser(await auth.me());
+  }, [auth]);
+
+  // The server answered 403 PASSWORD_CHANGE_REQUIRED: whatever the person was doing, the password screen comes first.
+  useEffect(() => auth.onPasswordChangeRequired(() => setUser((current) => (current ? { ...current, mustChangePassword: true } : current))), [auth]);
+
   // The server rejected the session (expired or revoked): the shell then sends the user to the login screen.
   useEffect(() => auth.onSessionExpired(() => setUser(null)), [auth]);
 
@@ -63,8 +72,8 @@ export function AuthProvider({ initialUser = null, children }: { initialUser?: U
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, actor: user ? toActor(user) : null, status, login, logout }),
-    [user, status, login, logout],
+    () => ({ user, actor: user ? toActor(user) : null, status, login, logout, refresh }),
+    [user, status, login, logout, refresh],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

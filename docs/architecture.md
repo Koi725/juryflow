@@ -19,7 +19,10 @@ Screen component ──► service interface ──► mock implementation (data
 ```
 
 - Components never read mock data directly and never call `fetch`; `services/index.ts` is the single switch between mock and HTTP, driven by `DATA_SOURCE` (`mock` | `api`) from the runtime config.
-- In `api` mode auth, students (users admin, enrolment, Excel import) and editions (courses, editions, milestones, criteria) use HTTP. Projects, deliverables, defences, grading and minutes have no endpoints yet and stay on the mock (listed in `services/index.ts`).
+- In `api` mode **every** service is HTTP (`createHttpServices`): auth, users and professors, students, editions, projects, deliverables, defences, grading and minutes. There are no mock fallbacks. Mock mode stays for tests and offline demos, and the mocks follow `docs/api.md` (shapes, error codes, deviations) so both modes behave alike.
+- Differences between the data sources are `capabilities` on the services (no comparison figures from the API, `.xlsx`-only import).
+- The server's `code` on every error is kept on `ServiceError`; the client maps codes to friendly messages (`data/common/error-content.ts`), shows `fieldErrors` inline, treats `403 PASSWORD_CHANGE_REQUIRED` as "go to the password screen" and reads `Retry-After` on `429`.
+- Files: deliverables go up as multipart; deliverables and `minutes.pdf` come down through `http-client.download` and `lib/save-file.ts` (browser download, or the desktop app's Save As dialog through the preload bridge).
 - `services/common/http-client.ts` is the only code that calls `fetch`: base URL from the runtime config, bearer token (kept in memory only), JSON and multipart bodies, timeout. API errors (`ApiError`) become the same `ServiceError` subclasses the mock throws; `401` on an authenticated call clears the session and the app shows the sign-in screen.
 - Services mirror the backend: Promises, `ServiceError` subclasses for 400/401/403/404/409, authorization checks, the project state machine and the grade formula. Types for auth, user, edition, student, import and criteria match the backend DTOs.
 - The client is a static export, so screens read their parameters from the query string.
@@ -28,12 +31,12 @@ Screen component ──► service interface ──► mock implementation (data
 
 ```
 Electron main process ── app://juryflow ──► client static export (resources/client)
-        │   preload: window.juryflow = { appVersion, config }
+        │   preload: window.juryflow = { appVersion, config, saveFile }
         └── CSP: 'self' + the API origin ──► HTTPS ──► Spring Boot API (CORS must allow app://juryflow)
 ```
 
 - The window loads the export through the custom protocol `app://juryflow`, registered as a standard, secure scheme. The origin of the app is therefore exactly `app://juryflow`; the **server must allow that origin with CORS** (the browser sends a preflight for JSON and `Authorization`).
-- Secure defaults: context isolation, no Node integration, sandbox, strict CSP built per launch from the configured API URL (inline scripts of the export are allowed by hash), no remote content, external links open in the system browser, a read-only preload.
+- Secure defaults: context isolation, no Node integration, sandbox, strict CSP built per launch from the configured API URL (inline scripts of the export are allowed by hash), no remote content, external links open in the system browser, a minimal preload (read-only config, and a `saveFile` that opens the native Save As dialog).
 - Runtime config is a JSON file next to the executable, in the user data folder or named by `JURYFLOW_CONFIG`; the preload hands it to the page. One build can therefore point to local, staging or production servers. In development the client dev server proxies `/api` instead, so no CORS is needed.
 - Packaging: `electron-builder`, Windows x64 NSIS installer; CI builds it on `windows-latest`.
 

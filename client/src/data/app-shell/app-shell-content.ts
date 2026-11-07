@@ -4,7 +4,6 @@ import type { NavGroup } from "@/types/app-shell/app-shell-types";
 export const shellContent = {
   appName: "JuryFlow",
   mockNotice: "Mock data - resets on reload",
-  apiNotice: "API connected - projects, grading and minutes are still mock data",
   account: "Change password",
   noEdition: "No edition yet",
   signOut: "Sign out",
