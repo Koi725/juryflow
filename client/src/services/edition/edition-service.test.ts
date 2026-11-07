@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { ForbiddenError, ValidationError } from "@/services/common/service-errors";
+import { MockEditionService } from "@/services/edition/mock-edition-service";
+import { validateCriteria, validateMilestone, validateNewEdition } from "@/services/edition/edition-validation";
+import { archivedComparisons, ACTIVE_EDITION_ID, courseSeed, criterionSeed, editionSeed, milestoneSeed, scaleSeed } from "@/data/edition/edition-data";
+import type { Actor } from "@/types/common/common-types";
+
+const admin: Actor = { userId: 1, role: "PROFESSOR", admin: true };
+const professor: Actor = { userId: 2, role: "PROFESSOR", admin: false };
+
+function createService() {
+  return new MockEditionService(
+    {
+      courses: courseSeed,
+      editions: editionSeed,
+      milestones: milestoneSeed,
+      criteria: criterionSeed,
+      scales: scaleSeed,
+      activeEditionId: ACTIVE_EDITION_ID,
+      archived: archivedComparisons,
+    },
+    () => ({ projects: 7, closed: 0, averageFinalGrade: null }),
+  );
+}
+
+describe("edition validation", () => {
+  const existing = editionSeed;
+
+  it("accepts a following academic year", () => {
+    expect(validateNewEdition({ courseId: 1, academicYear: "2026/2027" }, existing)).toEqual({});
+  });
+
+  it("rejects bad formats, non-consecutive years and duplicates", () => {
+    expect(validateNewEdition({ courseId: 1, academicYear: "2026-27" }, existing).academicYear).toMatch(/format/);
+    expect(validateNewEdition({ courseId: 1, academicYear: "2026/2028" }, existing).academicYear).toMatch(/follow/);
+    expect(validateNewEdition({ courseId: 1, academicYear: "2025/2026" }, existing).academicYear).toMatch(/already/);
+    expect(validateNewEdition({ courseId: 0, academicYear: "2026/2027" }, existing).courseId).toBeDefined();
+  });
+
+  it("allows only one final submission per edition", () => {
+    const others = milestoneSeed.filter((m) => m.editionId === 2);
+
+    expect(validateMilestone({ name: "Another final", type: "FINAL", deadline: "2026-06-01T10:00:00Z" }, others).type).toBeDefined();
+    expect(validateMilestone({ name: "Milestone 3", type: "INTERMEDIATE", deadline: "2026-06-01T10:00:00Z" }, others)).toEqual({});
+  });
+
+  it("requires weights adding up to 100 and a sane scale", () => {
+    const ok = [{ name: "Report", weight: 60 }, { name: "Defence", weight: 40 }];
+
+    expect(validateCriteria(ok, { min: 0, max: 20 })).toEqual({});
+    expect(validateCriteria([{ name: "Report", weight: 60 }, { name: "Defence", weight: 30 }], { min: 0, max: 20 }).criteria).toMatch(/90/);
+    expect(validateCriteria(ok, { min: 5, max: 5 }).scale).toBeDefined();
+    expect(validateCriteria([], { min: 0, max: 20 }).criteria).toBeDefined();
+    expect(validateCriteria([{ name: "Report", weight: 50 }, { name: "report", weight: 50 }], { min: 0, max: 20 })["name-1"]).toMatch(/Duplicate/);
+  });
+});
+
+describe("MockEditionService", () => {
+  let service: MockEditionService;
+  beforeEach(() => {
+    service = createService();
+  });
+
+  it("lists editions newest first and returns the active one", async () => {
+    expect((await service.listEditions()).map((e) => e.academicYear)).toEqual(["2025/2026", "2024/2025"]);
+    expect((await service.getActiveEdition()).id).toBe(ACTIVE_EDITION_ID);
+  });
+
+  it("creates an edition for admins only", async () => {
+    await expect(service.createEdition(professor, { courseId: 1, academicYear: "2026/2027" })).rejects.toBeInstanceOf(ForbiddenError);
+
+    const edition = await service.createEdition(admin, { courseId: 1, academicYear: "2026/2027" });
+
+    expect(edition.academicYear).toBe("2026/2027");
+    expect((await service.getSettings(edition.id)).milestones).toEqual([]);
+  });
+
+  it("keeps editions isolated", async () => {
+    const current = await service.getSettings(2);
+    const previous = await service.getSettings(1);
+
+    expect(current.criteria).toHaveLength(4);
+    expect(previous.criteria).toHaveLength(2);
+    expect(current.milestones.every((m) => m.editionId === 2)).toBe(true);
+  });
+
+  it("saves a milestone and sorts by deadline", async () => {
+    const settings = await service.saveMilestone(admin, 2, { name: "Early check", type: "INTERMEDIATE", deadline: "2026-01-31T23:59:00Z" });
+
+    expect(settings.milestones[0].name).toBe("Early check");
+  });
+
+  it("refuses invalid criteria and saves valid ones", async () => {
+    await expect(service.saveCriteria(admin, 2, [{ name: "Only", weight: 50 }], { min: 0, max: 20 })).rejects.toBeInstanceOf(ValidationError);
+
+    const settings = await service.saveCriteria(admin, 2, [{ name: "Only", weight: 100 }], { min: 0, max: 10 });
+
+    expect(settings.criteria).toHaveLength(1);
+    expect(settings.scale).toEqual({ min: 0, max: 10 });
+  });
+
+  it("compares editions using live figures for the active one", async () => {
+    const rows = await service.compare();
+
+    expect(rows.find((r) => r.edition.id === 2)?.projects).toBe(7);
+    expect(rows.find((r) => r.edition.id === 1)?.averageFinalGrade).toBe(14.6);
+  });
+});
