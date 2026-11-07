@@ -20,6 +20,17 @@ GRADED --> CLOSED : jury or admin closes
 
 REJECTED --> [*]
 CLOSED --> [*]
+note right of CLOSED
+  Students read their own final grade
+  from here on (GET /my-grade).
+end note
+
+note left of IN_PROGRESS
+  Not a transition: an admin may replace the
+  supervisor in SUPERVISOR_ASSIGNED, IN_PROGRESS
+  or FINAL_SUBMITTED. The state stays; a
+  SUPERVISOR_REASSIGNED event is written.
+end note
 
 note right of APPROVED
   Every transition goes through

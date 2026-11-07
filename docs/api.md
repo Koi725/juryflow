@@ -48,6 +48,9 @@ REST over JSON. Base path `/api`. The shapes of the project, deliverable, defenc
 | 409 | `DEFENCE_NOT_HELD` | The defence did not take place yet |
 | 409 | `GRADING_NOT_OPEN` | Scores can only be written in `DEFENDED` |
 | 409 | `CRITERIA_INCOMPLETE` | The edition's criteria weights do not add up to 100 |
+| 409 | `EDITION_NOT_EMPTY` | The edition has enrolments, projects or submitted files and cannot be deleted |
+| 409 | `SUPERVISOR_CHANGE_NOT_ALLOWED` | The supervisor can only change in `SUPERVISOR_ASSIGNED`, `IN_PROGRESS` or `FINAL_SUBMITTED` |
+| 409 | `GRADE_NOT_AVAILABLE` | The final grade is published when the project is `CLOSED` |
 | 409 | `CRITERIA_LOCKED` | A jury sheet of the edition was already submitted, so its criteria cannot be created, changed or deleted any more |
 | 409 | `ALREADY_SUBMITTED` | This jury member's sheet is already submitted |
 | 409 | `MINUTES_NOT_AVAILABLE` | The minutes exist after the defence session |
@@ -64,6 +67,14 @@ REST over JSON. Base path `/api`. The shapes of the project, deliverable, defenc
 | `GET /api/health` | anyone, no token | - | 200 `{status:"UP", database:"UP", version:"1.0.0"}` (`version` is the release in `pom.xml`; `dev` when the build info is missing); 503 `{status:"DOWN", database:"DOWN", version}` when a `select 1` on the database fails. Nothing else is reported (no host or error text). |
 
 No other actuator or management endpoint exists; `/actuator/**` needs a token and is 404 even for admins. Used by the Docker healthchecks and by nginx/monitoring ([deployment.md](deployment.md)).
+
+## Login audit
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `GET /api/admin/audit/logins?page=0&size=20` | admin | `size` 1 to 100 | `{items:[{id, userId\|null, username, success, failureReason\|null, address, at}], page, size, totalElements, totalPages}`, newest first; 400 for bad paging |
+
+Every attempt on `POST /api/auth/login` is recorded: success, wrong password, unknown user, inactive user, and attempts blocked by the rate limiter (`failureReason`: `WRONG_PASSWORD`, `UNKNOWN_USER`, `INACTIVE_USER`, `RATE_LIMITED`). `username` is what was typed (cut at 100 characters); `userId` is null when no such user exists or the attempt was blocked before the lookup. `address` is the client address from the trusted-proxy resolver. Passwords are never stored. Requests that fail validation (blank fields) are not attempts and leave no row.
 
 ## Auth and account
 
@@ -100,6 +111,8 @@ No other actuator or management endpoint exists; `/actuator/**` needs a token an
 | `GET /api/courses/{id}/editions` | admin | - | editions, newest year first |
 | `GET /api/courses/{id}/editions/comparison` | professor (students 403) | - | See [Edition comparison](#edition-comparison); 404 for an unknown course |
 | `GET /api/editions/{id}` | admin | - | edition |
+| `PUT /api/editions/{id}` | admin | `{academicYear: "2025/2026"}` | edition; 400 `VALIDATION_FAILED` for a bad format; 409 when the course already has that year (the edition's own year is fine); 404 |
+| `DELETE /api/editions/{id}` | admin | - | 204 and its (unused) milestones and criteria go with it; 409 `EDITION_NOT_EMPTY` if it has enrolments, projects (rejected ones included) or milestones with submitted files; 404 |
 | `GET /api/editions/mine` | logged in | - | A student's enrolled editions; every edition for a professor |
 | `GET /api/editions/{id}/students` | admin | - | `UserResponse[]` |
 | `POST /api/editions/{id}/students` | admin | `{studentIds: [..]}` | `{enrolled: [ids], alreadyEnrolled: [ids]}`; idempotent; 400 for non-students |
@@ -155,7 +168,11 @@ No other actuator or management endpoint exists; `/actuator/**` needs a token an
 | `GET /api/projects/{id}/events` | member or professor | - | `[{id, projectId, at, actor:{id, fullName}, action, fromState, toState, comment}]`, newest first |
 | `POST /api/projects/{id}/evaluation` | professor | - | `UNDER_EVALUATION`; 409 unless `PROPOSED` |
 | `POST /api/projects/{id}/decision` | professor | `{decision: APPROVE\|REJECT\|REQUEST_CHANGES, comment, supervisorId}`; approve needs `supervisorId`, the others a comment of 5-1000 characters | Approve: `SUPERVISOR_ASSIGNED`; reject: `REJECTED` (students freed); request changes: `CHANGES_REQUESTED`; 409 unless `UNDER_EVALUATION` |
+| `PUT /api/projects/{id}/supervisor` | admin | `{supervisorId}` | `ProjectResponse` with the new supervisor; 400 `VALIDATION_FAILED` (field `supervisorId`) unless the target is an active professor other than the current supervisor; 409 `SUPERVISOR_CHANGE_NOT_ALLOWED` unless the state is `SUPERVISOR_ASSIGNED`, `IN_PROGRESS` or `FINAL_SUBMITTED`; writes a history event, see below |
+| `GET /api/projects/{id}/my-grade` | member (student) | - | `{studentId, finalGrade, scale: 20, closedAt}`: the caller's own grade from the final-grade snapshot, nothing about other students or individual jury members; 409 `GRADE_NOT_AVAILABLE` until `CLOSED` (or if there is no grade for the caller); 403 for everyone who is not a member; 404 |
 | `POST /api/projects/{id}/close` | jury or admin | - | `MinutesResponse`, project `CLOSED`; 409 unless `GRADED` |
+
+A supervisor change adds an event to `GET /api/projects/{id}/events` with `action: "SUPERVISOR_REASSIGNED"`, no states, and `comment: "from <old name> (#<id>) to <new name> (#<id>)"`. Review rights (acknowledge, comment, awaiting-review) follow the new supervisor immediately.
 
 ## Deliverables
 
@@ -218,3 +235,6 @@ No other actuator or management endpoint exists; `/actuator/**` needs a token an
 | Evaluation | any professor | same: any professor starts and decides on a proposal | Kept from the mock |
 | Project / defence reads | professors may read any project; students only their own | same | Kept from the mock |
 | Criteria after grading | criteria can always be edited | locked with 409 `CRITERIA_LOCKED` after the first submitted jury sheet of the edition; the criteria list adds `locked` | Minutes and final grades must stay explainable |
+| Edition update and delete | none | `PUT /api/editions/{id}`, `DELETE /api/editions/{id}` (409 `EDITION_NOT_EMPTY`) | Admin tasks the mock did not model |
+| Own grade | none | `GET /api/projects/{id}/my-grade` | A student's view of the final grade, once the project is closed |
+| Supervisor change | none | `PUT /api/projects/{id}/supervisor` | Admin correction before the defence is scheduled |
