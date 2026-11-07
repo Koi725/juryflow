@@ -24,6 +24,11 @@ public class Course extends AuditedEntity {
         this.name = requireText(name, "name");
     }
 
+    public void update(String code, String name) {
+        this.code = requireText(code, "code");
+        this.name = requireText(name, "name");
+    }
+
     private static String requireText(String value, String field) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " must not be blank");

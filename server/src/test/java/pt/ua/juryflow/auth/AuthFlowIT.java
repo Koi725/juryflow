@@ -129,7 +129,7 @@ class AuthFlowIT extends PostgresIntegrationTest {
         String username = "inactive-student";
         String password = "student-" + UUID.randomUUID();
         User student = userRepository.save(
-                User.student(username, passwordEncoder.encode(password), "Inactive Student", "i@example.com"));
+                User.student(username, passwordEncoder.encode(password), "Inactive Student", "i@example.com", "inactive1"));
         String token = login(username, password);
 
         student.deactivate();

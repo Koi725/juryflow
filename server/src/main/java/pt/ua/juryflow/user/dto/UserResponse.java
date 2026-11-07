@@ -9,7 +9,9 @@ public record UserResponse(
         String fullName,
         String email,
         Role role,
-        boolean admin) {
+        boolean admin,
+        boolean active,
+        String studentNumber) {
 
     public static UserResponse from(User user) {
         return new UserResponse(
@@ -18,6 +20,8 @@ public record UserResponse(
                 user.getFullName(),
                 user.getEmail(),
                 user.getRole(),
-                user.isAdmin());
+                user.isAdmin(),
+                user.isActive(),
+                user.getStudentNumber());
     }
 }
