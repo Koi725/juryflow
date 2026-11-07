@@ -24,9 +24,15 @@ public class JsonErrorWriter {
 
     public void write(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String message)
             throws IOException {
+        write(request, response, status, status.name(), message);
+    }
+
+    public void write(
+            HttpServletRequest request, HttpServletResponse response, HttpStatus status, String code, String message)
+            throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         jsonMapper.writeValue(
-                response.getOutputStream(), ApiError.of(status, message, request.getRequestURI(), clock.instant()));
+                response.getOutputStream(), ApiError.of(status, code, message, request.getRequestURI(), clock.instant()));
     }
 }
