@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.edition.dto.CourseRequest;
 import pt.ua.juryflow.edition.dto.CourseResponse;
+import pt.ua.juryflow.edition.dto.EditionComparisonResponse;
 import pt.ua.juryflow.edition.dto.EditionRequest;
 import pt.ua.juryflow.edition.dto.EditionResponse;
 
@@ -24,10 +25,13 @@ public class CourseController {
 
     private final CourseService courseService;
     private final EditionService editionService;
+    private final EditionComparisonService comparisonService;
 
-    public CourseController(CourseService courseService, EditionService editionService) {
+    public CourseController(
+            CourseService courseService, EditionService editionService, EditionComparisonService comparisonService) {
         this.courseService = courseService;
         this.editionService = editionService;
+        this.comparisonService = comparisonService;
     }
 
     @PostMapping
@@ -68,5 +72,11 @@ public class CourseController {
     public List<EditionResponse> listEditions(
             @AuthenticationPrincipal AuthenticatedUser caller, @PathVariable Long courseId) {
         return editionService.listForCourse(caller, courseId);
+    }
+
+    @GetMapping("/{courseId}/editions/comparison")
+    public List<EditionComparisonResponse> compareEditions(
+            @AuthenticationPrincipal AuthenticatedUser caller, @PathVariable Long courseId) {
+        return comparisonService.compare(caller, courseId);
     }
 }
