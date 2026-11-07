@@ -1,0 +1,32 @@
+@startuml 04-activity-proposal
+!include _style.iuml
+title Proposal to approval
+|Student|
+start
+:Choose 2-5 enrolled students\n(none with another active project\nin this edition);
+:Submit proposal (theme, summary, members);
+:State = PROPOSED;
+|Professor|
+:Start evaluation;
+:State = UNDER_EVALUATION;
+:Decide;
+if (Decision?) then (approve)
+  :State = APPROVED;
+  :Assign supervisor (required);
+  :State = SUPERVISOR_ASSIGNED;
+  |Student|
+  :Work on the project;
+  stop
+elseif (request changes) then
+  :State = CHANGES_REQUESTED\n(comment required, 5+ characters);
+  |Student|
+  :Revise theme, summary or members;
+  :State = PROPOSED;
+  note right: back to the start of the review
+  detach
+else (reject)
+  :State = REJECTED\n(comment required);
+  :Students are free again\nand may join another proposal;
+  stop
+endif
+@enduml

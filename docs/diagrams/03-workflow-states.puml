@@ -1,0 +1,31 @@
+@startuml 03-workflow-states
+!include _style.iuml
+title JuryFlow - project workflow (ProjectWorkflow transition table)
+hide empty description
+
+[*] --> PROPOSED : student proposes
+
+PROPOSED --> UNDER_EVALUATION : professor starts evaluation
+UNDER_EVALUATION --> APPROVED : approve
+UNDER_EVALUATION --> REJECTED : reject (frees the students)
+UNDER_EVALUATION --> CHANGES_REQUESTED : request changes
+CHANGES_REQUESTED --> PROPOSED : student revises
+APPROVED --> SUPERVISOR_ASSIGNED : supervisor assigned\n(same decision)
+SUPERVISOR_ASSIGNED --> IN_PROGRESS : first intermediate deliverable
+IN_PROGRESS --> FINAL_SUBMITTED : final deliverable\n(before the deadline)
+FINAL_SUBMITTED --> DEFENCE_SCHEDULED : supervisor or admin schedules\n(jury of 3, no double-booking)
+DEFENCE_SCHEDULED --> DEFENDED : session closed\n(>= 1 student and >= 1 jury present)
+DEFENDED --> GRADED : last of 3 jury sheets submitted\n(final grades stored)
+GRADED --> CLOSED : jury or admin closes
+
+REJECTED --> [*]
+CLOSED --> [*]
+
+note right of APPROVED
+  Every transition goes through
+  ProjectWorkflowService.transition
+  and writes a project_event row.
+  Anything not drawn here is 409
+  ILLEGAL_TRANSITION.
+end note
+@enduml

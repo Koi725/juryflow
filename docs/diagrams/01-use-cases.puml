@@ -1,0 +1,87 @@
+@startuml 01-use-cases
+!include _style.iuml
+title JuryFlow - use cases
+left to right direction
+
+actor Student
+actor Professor
+actor Supervisor
+actor "Jury Member" as Jury
+actor Admin
+
+Professor <|-- Supervisor
+Professor <|-- Jury
+Professor <|-- Admin
+
+note right of Admin
+  Admin is a professor with the admin flag.
+  Supervisor and Jury Member are roles
+  of a professor in ONE project.
+end note
+
+rectangle "Account" {
+  usecase "Log in" as UC_LOGIN
+  usecase "Change password" as UC_PWD
+}
+rectangle "Administration" {
+  usecase "Manage courses and editions" as UC_ED
+  usecase "Register students" as UC_REG
+  usecase "Import students (Excel)" as UC_IMP
+  usecase "Manage milestones and deadlines" as UC_MS
+  usecase "Manage criteria, weights, scale" as UC_CR
+  usecase "Create professors, set admin" as UC_PROF
+}
+rectangle "Proposal" {
+  usecase "Submit / revise proposal" as UC_PROP
+  usecase "Evaluate proposal\n(approve, reject, request changes)" as UC_EVAL
+  usecase "Assign supervisor" as UC_SUP
+}
+rectangle "Development" {
+  usecase "Submit intermediate deliverable" as UC_DEL
+  usecase "Submit final deliverable\n(deadline enforced)" as UC_FIN
+  usecase "Acknowledge / comment deliverable" as UC_REV
+}
+rectangle "Defence and grading" {
+  usecase "Schedule defence (jury of 3)" as UC_SCH
+  usecase "Record session\n(attendance, times, behaviour)" as UC_SES
+  usecase "Grade students per criterion" as UC_GR
+  usecase "Get minutes PDF" as UC_MIN
+  usecase "Close project" as UC_CLOSE
+}
+rectangle "Follow-up" {
+  usecase "View project and history" as UC_VIEW
+  usecase "Compare editions" as UC_CMP
+}
+
+Student --> UC_LOGIN
+Professor --> UC_LOGIN
+Student --> UC_PWD
+Professor --> UC_PWD
+Student --> UC_PROP
+Student --> UC_DEL
+Student --> UC_FIN
+Student --> UC_VIEW
+
+Professor --> UC_EVAL
+Professor --> UC_CMP
+Professor --> UC_VIEW
+UC_EVAL ..> UC_SUP : <<include>>\non approve
+
+Supervisor --> UC_REV
+Supervisor --> UC_SCH
+Supervisor --> UC_MIN
+
+Jury --> UC_SES
+Jury --> UC_GR
+Jury --> UC_MIN
+Jury --> UC_CLOSE
+
+Admin --> UC_ED
+Admin --> UC_REG
+Admin --> UC_IMP
+Admin --> UC_MS
+Admin --> UC_CR
+Admin --> UC_PROF
+Admin --> UC_SCH
+Admin --> UC_CLOSE
+@enduml

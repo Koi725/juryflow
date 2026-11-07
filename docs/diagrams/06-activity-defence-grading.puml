@@ -1,0 +1,46 @@
+@startuml 06-activity-defence-grading
+!include _style.iuml
+title Defence, grading, minutes and closing
+|Supervisor / Admin|
+start
+:Schedule defence\n(date, time, room, duration);
+:Choose exactly 3 distinct professors;
+|Server|
+if (Any jury professor busy\nat that time?) then (yes)
+  :409 JURY_DOUBLE_BOOKED;
+  stop
+else (no)
+  :State = DEFENCE_SCHEDULED;
+endif
+|Jury|
+:Record session\n(attendance, time per party, behaviour);
+:Close session;
+|Server|
+if (>= 1 student and\n>= 1 jury member present?) then (no)
+  :Refused, session stays open;
+  stop
+else (yes)
+  :State = DEFENDED;
+endif
+|Jury|
+if (Criteria weights add up to 100?) then (no)
+  :409 CRITERIA_INCOMPLETE;
+  stop
+else (yes)
+endif
+repeat
+  :Each jury member scores every student\non every criterion;
+  :Submit own sheet (locks it and the criteria);
+repeat while (All 3 sheets submitted?) is (no)
+|Server|
+:Compute member grades and final grade per student\n(normalised per criterion, weighted, 0-20);
+:Store immutable final-grade snapshot;
+:State = GRADED;
+|Jury|
+:Download minutes PDF, sign it;
+|Jury / Admin|
+:Close project;
+|Server|
+:State = CLOSED;
+stop
+@enduml
