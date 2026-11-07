@@ -4,7 +4,7 @@ REST over JSON. Base path `/api`. The shapes of the project, deliverable, defenc
 
 ## Conventions
 
-- **Authentication.** `POST /api/auth/login` returns a token; send it as `Authorization: Bearer <token>`. Only login needs no token. No token or an invalid, expired or revoked one: 401.
+- **Authentication.** `POST /api/auth/login` returns a token; send it as `Authorization: Bearer <token>`. Only login and `GET /api/health` need no token. No token or an invalid, expired or revoked one: 401.
 - **Forced password change.** While `mustChangePassword` is true, every endpoint except `GET /api/me`, `POST /api/me/password` and `POST /api/auth/logout` answers 403 `PASSWORD_CHANGE_REQUIRED`.
 - **Who** columns use: *admin* = administrator professor, *professor* = any professor (admins included), *student*, *member* = student in the project's group, *supervisor* = supervisor of this project, *jury* = jury member of this project's defence. Role is checked first, then the relationship, in the service layer. A wrong role or relationship is 403, even for ids that do not exist where the role check alone decides.
 - **Dates.** Instants are ISO-8601 UTC strings (`2026-06-18T10:00:00Z`).
@@ -18,6 +18,7 @@ REST over JSON. Base path `/api`. The shapes of the project, deliverable, defenc
 ```
 
 - **Uploads.** `multipart/form-data`. Deliverables: up to 25 MB (configurable with `DELIVERABLE_MAX_SIZE`). The student import: up to 2 MB.
+- **Client address.** Failed-login limits use the socket address. Behind a reverse proxy, `X-Forwarded-For` is read only when the direct peer matches `TRUSTED_PROXIES` (IPs or CIDRs, comma separated, default none); the header is then read from the right and the first address that is not a trusted proxy is the client. See [deployment.md](deployment.md).
 - **CORS.** Origins from `CORS_ALLOWED_ORIGINS` (default `http://localhost:3000,app://juryflow`); the responses expose `Content-Disposition` and `Retry-After`.
 
 ## Error codes
@@ -47,12 +48,22 @@ REST over JSON. Base path `/api`. The shapes of the project, deliverable, defenc
 | 409 | `DEFENCE_NOT_HELD` | The defence did not take place yet |
 | 409 | `GRADING_NOT_OPEN` | Scores can only be written in `DEFENDED` |
 | 409 | `CRITERIA_INCOMPLETE` | The edition's criteria weights do not add up to 100 |
+| 409 | `CRITERIA_LOCKED` | A jury sheet of the edition was already submitted, so its criteria cannot be created, changed or deleted any more |
 | 409 | `ALREADY_SUBMITTED` | This jury member's sheet is already submitted |
 | 409 | `MINUTES_NOT_AVAILABLE` | The minutes exist after the defence session |
 | 409 | `LAST_ADMIN` | The last active administrator cannot be removed |
 | 413 | `PAYLOAD_TOO_LARGE` | File over the limit |
 | 429 | `TOO_MANY_ATTEMPTS` | Too many failed logins; `Retry-After` gives the seconds |
+| 503 | - | `GET /api/health` only: the database does not answer (body `{status:"DOWN", database:"DOWN"}`) |
 | 500 | `INTERNAL_ERROR` | Unexpected; details are only in the server log |
+
+## Health
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `GET /api/health` | anyone, no token | - | 200 `{status:"UP", database:"UP"}`; 503 `{status:"DOWN", database:"DOWN"}` when a `select 1` on the database fails. Nothing else is reported (no version, host or error text). |
+
+No other actuator or management endpoint exists; `/actuator/**` needs a token and is 404 even for admins. Used by the Docker healthchecks and by nginx/monitoring ([deployment.md](deployment.md)).
 
 ## Auth and account
 
@@ -102,11 +113,11 @@ REST over JSON. Base path `/api`. The shapes of the project, deliverable, defenc
 | `POST /api/editions/{id}/milestones` | admin | `{name, description?, deadline, position?, type?: INTERMEDIATE\|FINAL}` | 201 milestone; 409 duplicate name or second `FINAL` |
 | `PUT /api/editions/{id}/milestones/{mid}` | admin | same | milestone |
 | `DELETE /api/editions/{id}/milestones/{mid}` | admin | - | 204 |
-| `GET /api/editions/{id}/criteria` | admin | - | `{criteria:[{id, editionId, name, weight, scaleMin, scaleMax, position}], totalWeight, complete}` |
-| `POST /api/editions/{id}/criteria` | admin | `{name, weight, scaleMin, scaleMax, position?}` | 201 criterion; 400 if the total would exceed 100 |
-| `PUT /api/editions/{id}/criteria/{cid}` | admin | same | criterion |
-| `PUT /api/editions/{id}/criteria` | admin | `{criteria:[...]}` the whole set | same as GET; 400 unless the weights add up to exactly 100 |
-| `DELETE /api/editions/{id}/criteria/{cid}` | admin | - | 204 |
+| `GET /api/editions/{id}/criteria` | admin | - | `{criteria:[{id, editionId, name, weight, scaleMin, scaleMax, position}], totalWeight, complete, locked}`; `locked` is true once a jury sheet of the edition was submitted |
+| `POST /api/editions/{id}/criteria` | admin | `{name, weight, scaleMin, scaleMax, position?}` | 201 criterion; 400 if the total would exceed 100; 409 `CRITERIA_LOCKED` |
+| `PUT /api/editions/{id}/criteria/{cid}` | admin | same | criterion; 409 `CRITERIA_LOCKED` |
+| `PUT /api/editions/{id}/criteria` | admin | `{criteria:[...]}` the whole set | same as GET; 400 unless the weights add up to exactly 100; 409 `CRITERIA_LOCKED` |
+| `DELETE /api/editions/{id}/criteria/{cid}` | admin | - | 204; 409 `CRITERIA_LOCKED` |
 
 ## Projects
 
@@ -186,3 +197,4 @@ REST over JSON. Base path `/api`. The shapes of the project, deliverable, defenc
 | `UserResponse` | `{id, username, fullName, email, role, admin}` | adds `active`, `studentNumber`, `mustChangePassword` | |
 | Evaluation | any professor | same: any professor starts and decides on a proposal | Kept from the mock |
 | Project / defence reads | professors may read any project; students only their own | same | Kept from the mock |
+| Criteria after grading | criteria can always be edited | locked with 409 `CRITERIA_LOCKED` after the first submitted jury sheet of the edition; the criteria list adds `locked` | Minutes and final grades must stay explainable |

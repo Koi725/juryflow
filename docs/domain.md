@@ -65,6 +65,7 @@ All endpoints in this section are admin-only (administrator professor); the chec
   - creating or updating a single criterion is refused when the total would exceed 100;
   - `PUT /api/editions/{id}/criteria` replaces the whole set in one step and is refused unless the weights add up to exactly 100;
   - the list response carries `totalWeight` and `complete` (true only at exactly 100). The grading batch must refuse to start for an edition that is not `complete`.
+- **Locked after grading.** As soon as one jury member of any project in the edition has submitted a sheet, the edition's criteria are frozen: create, update, delete and replace-all answer 409 `CRITERIA_LOCKED`, and the list response carries `locked: true`. Saved but unsubmitted scores do not lock. The lock exists so that the minutes' per-criterion summary (names, weights, scales, averages) and the stored final grades always describe the criteria that were really used. It is enforced twice: in `CriterionService`, and by a database trigger on `criteria` (migration V5) that rejects insert, update and delete once a `jury_submissions` row exists for the edition. To change criteria after that, a new edition is needed.
 
 ### Excel import of students
 
@@ -161,9 +162,10 @@ Rounding: the full precision is kept during the calculation; the member grades a
 ## Security rules
 
 - **Forced password change.** Accounts created by someone else (admin-registered students, admin-created professors, imported students) have `must_change_password`. Login and `GET /api/me` return it. Until the password is changed every request except `GET /api/me`, `POST /api/me/password` and `POST /api/auth/logout` answers 403 with code `PASSWORD_CHANGE_REQUIRED`.
-- **Login rate limiting.** Failed logins are counted per username (5 in 15 minutes) and per client address (20 in 15 minutes, higher because a campus network shares addresses). Beyond that, logins answer 429 `TOO_MANY_ATTEMPTS` with `Retry-After`, even with the right password. A successful login clears the username's counter. The state is in memory (lost on restart, not shared between server instances) and uses the socket address: behind a reverse proxy the proxy address would be counted instead.
+- **Login rate limiting.** Failed logins are counted per username (5 in 15 minutes) and per client address (20 in 15 minutes, higher because a campus network shares addresses). Beyond that, logins answer 429 `TOO_MANY_ATTEMPTS` with `Retry-After`, even with the right password. A successful login clears the username's counter. The state is in memory (lost on restart, not shared between server instances). The address is the socket address, unless the peer is listed in `TRUSTED_PROXIES` (IPs or CIDR ranges, comma separated; default none): then `X-Forwarded-For` is read from the right, skipping trusted proxies, and the first other address is the client. Entries to the left of that are supplied by the client and are ignored, a header from an untrusted peer is ignored, and a malformed header falls back to the socket address. Without this setting behind a proxy, all clients would share the proxy's counter.
 - **Token cleanup.** A scheduled job (daily at 03:17 by default) deletes expired and revoked tokens.
 - **CORS.** Allowed origins come from `CORS_ALLOWED_ORIGINS` (comma separated), default `http://localhost:3000,app://juryflow`. No credentials or cookies are used; the bearer token travels in the `Authorization` header.
+- **Health.** `GET /api/health` is the only public endpoint besides login. It reports `UP`/`DOWN` for the service and the database (a `select 1`) and nothing else; no actuator endpoints are exposed.
 - **Authorization.** Every service method checks the role and then the caller's relationship to the project (member, supervisor, jury member of this defence, admin) before doing any work; `ProjectPolicy` holds these rules in one place.
 - **Errors.** Every error is JSON with a stable `code` (see [api.md](api.md)).
 
