@@ -2,11 +2,12 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, ipcMain, Menu, protocol, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } = require("electron");
 const { APP_ORIGIN, mimeTypeOf, resolveAppFile } = require("./app-protocol.cjs");
 const { buildCsp, inlineScriptHashes } = require("./csp.cjs");
 const { externalTarget, isAppUrl } = require("./navigation.cjs");
 const { loadRuntimeConfig } = require("./runtime-config.cjs");
+const { saveFile } = require("./save-file.cjs");
 
 // app:// behaves like https: a standard, secure origin with fetch support. Must run before "ready".
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -107,12 +108,22 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on("juryflow:runtime", (event) => {
       event.returnValue = isAppUrl(event.senderFrame?.url ?? "", devUrl) ? { appVersion: runtime.appVersion, config: runtime.config } : { appVersion: "", config: {} };
     });
+    ipcMain.handle("juryflow:save-file", (event, fileName, data) => {
+      if (!isAppUrl(event.senderFrame?.url ?? "", devUrl)) throw new Error("Not allowed");
+      const window = BrowserWindow.fromWebContents(event.sender);
+      return saveFile(
+        { dialog, window, defaultDir: app.getPath("downloads"), autoSaveDir: process.env.JURYFLOW_SMOKE || process.env.JURYFLOW_E2E ? process.env.JURYFLOW_SAVE_DIR : undefined },
+        fileName,
+        data,
+      );
+    });
     hardenSession();
     registerAppProtocol();
     if (process.platform === "darwin") Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" }]));
 
     const window = createWindow();
     if (process.env.JURYFLOW_SMOKE) require("./smoke.cjs").run(window, runtime);
+    if (process.env.JURYFLOW_E2E) require("./e2e.cjs").run(window, runtime);
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
