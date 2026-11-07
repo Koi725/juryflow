@@ -6,21 +6,25 @@ A project goes through: proposal, evaluation, supervisor assignment, intermediat
 
 Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor and jury member are assignments on a project, not roles.
 
-## Status
+## What is in the box
 
-Backend: Spring Boot, PostgreSQL, token authentication, courses, editions, enrolment, milestones, criteria, students and Excel import. Client: Next.js static export wired to the whole API (mock services remain for tests and offline demos), wrapped in an Electron shell for Windows. The full lifecycle (proposal to closed minutes) is covered by an end-to-end browser test.
+- **Server**: Spring Boot 4 (Java 21), PostgreSQL, Flyway. Token authentication, rate-limited login, forced password change, courses and editions, enrolment and Excel import, milestones and criteria (locked after the first submitted jury sheet), the project state machine, deliverable uploads with versions, defences and session records, jury grading, minutes as JSON and PDF, edition comparison, `GET /api/health`, demo data.
+- **Client**: Next.js static export. In `api` mode every screen talks to the server; mock services remain for tests and offline demos.
+- **Desktop**: an Electron shell for Windows (`app://juryflow`) with a Windows installer (version 1.0.0, not code-signed).
+- **Production setup**: `deploy/` (compose file, nginx example) and `scripts/db-dump.sh` / `db-restore.sh`, described in [docs/deployment.md](docs/deployment.md).
 
 ## Repository layout
 
 | Path | Content |
 | --- | --- |
 | `server/` | Spring Boot API (Java 21, Maven) |
-| `client/` | Next.js client: mock services, HTTP services for the existing endpoints |
-| `desktop/` | Electron shell for Windows (`app://juryflow`, runtime config, NSIS installer) |
+| `client/` | Next.js client: HTTP services for the whole API, mock services for tests and demos |
+| `desktop/` | Electron shell for Windows (`app://juryflow`, runtime config, save dialog, NSIS installer, icon) |
+| `deploy/` | Production compose file and nginx example |
 | `.github/` | CI workflows |
 | `prototypes/` | Low-fidelity prototype of the main screens |
-| `scripts/` | Dev helpers: `dev-up.sh`, `dev-down.sh`, `test.sh`, `capture-prototype.sh`, `capture-client.sh`, `client-api-smoke.sh`, `client-e2e.sh` |
-| `docs/` | Architecture and domain documentation |
+| `scripts/` | `dev-up.sh`, `dev-down.sh`, `test.sh`, `db-dump.sh`, `db-restore.sh`, `client-e2e.sh`, `client-api-smoke.sh`, `capture-client.sh`, `capture-prototype.sh` |
+| `docs/` | `api.md`, `domain.md`, `architecture.md`, `deployment.md`, `testing.md`, `traceability.md`, `diagrams/` |
 
 ## Quickstart
 
@@ -31,72 +35,73 @@ cp .env.example .env     # fill in POSTGRES_PASSWORD, ADMIN_USERNAME, ADMIN_PASS
 ./scripts/dev-up.sh      # builds the server image and starts PostgreSQL + server
 ```
 
-The server listens on `http://localhost:8080`. On first start, if the `users` table is empty and `ADMIN_USERNAME` / `ADMIN_PASSWORD` are set, an admin professor is created.
+The server listens on `http://localhost:8080`. On first start, if the `users` table is empty and `ADMIN_USERNAME` / `ADMIN_PASSWORD` are set, an admin professor is created. Check it is up:
 
 ```bash
-curl -s -X POST localhost:8080/api/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"<ADMIN_USERNAME>","password":"<ADMIN_PASSWORD>"}'
-
-curl -s localhost:8080/api/me -H 'Authorization: Bearer <token>'
+curl -s localhost:8080/api/health        # {"status":"UP","database":"UP"}, no token needed
 ```
 
 Stop with `./scripts/dev-down.sh` (add `--volumes` to also delete the database).
 
-## API (current)
+### Demo profile
 
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| POST | `/api/auth/login` | none | Returns a bearer token and the user |
-| POST | `/api/auth/logout` | bearer | Revokes the current token |
-| GET | `/api/me` | bearer | Current user |
+For a ready-made course (professors `marta` (admin), `carlos`, `rui`, `sofia`; students `ana`, `bruno`, ... ; one edition with milestones and criteria; three projects at different steps) start the server with the demo profile. Every demo account gets the password from `DEMO_PASSWORD` (there is no default):
 
-Errors are always JSON: `{timestamp, status, error, message, path, fieldErrors}`.
+```bash
+# in .env
+SPRING_PROFILES_ACTIVE=demo
+DEMO_PASSWORD=choose-a-long-password
+```
+
+`docker-compose.yml` passes `SPRING_PROFILES_ACTIVE`, `DEMO_PASSWORD` and `CORS_ALLOWED_ORIGINS` (default `http://localhost:3000,app://juryflow`) through to the server.
+
+## API
+
+[docs/api.md](docs/api.md) is the contract: every endpoint, who may call it, request and response shapes, error codes (`code` on every error), the forced password change and the login rate limit. Rules behind the endpoints: [docs/domain.md](docs/domain.md).
 
 ## Client and desktop app
 
 ```bash
 cd client && npm install
 npm run dev        # http://localhost:3000, mock data, resets on reload
-npm run dev:api    # same, against the real API (backend on :8080, sign in as the admin)
+npm run dev:api    # same, against the real API (backend on :8080; demo accounts if the demo profile is on)
 ```
 
-The client runs on mock services by default and on the real API with `DATA_SOURCE=api` (every feature, no mock fallbacks). `./scripts/client-e2e.sh` runs the whole project lifecycle against a throwaway backend in a real browser. Demo accounts (mock mode, password `demo1234`): `ana`, `bruno`, `carlos`, `marta`. Details: [client/README.md](client/README.md).
+`DATA_SOURCE=api` uses the real server for every feature, with no mock fallbacks. Mock accounts (mock mode, password `demo1234`): `ana`, `bruno`, `carlos`, `marta`. Details: [client/README.md](client/README.md).
 
 The Windows app is an Electron shell that loads the client from `app://juryflow` ([desktop/README.md](desktop/README.md)):
 
 ```bash
 cd desktop && npm install
 npm run dev        # Next dev server + Electron
-npm run dist:win   # dist/JuryFlow-Setup-<version>-x64.exe
+npm run dist:win   # dist/JuryFlow-Setup-1.0.0-x64.exe (NSIS, unsigned)
 ```
 
-CI (`.github/workflows`): `ci.yml` runs the client typecheck/tests/build, the desktop shell tests and the server `./mvnw verify` on every push and pull request; `desktop-windows.yml` builds the Windows installer on `v*` tags and on demand.
+The server address of the installed app is a JSON file next to the executable or in `%APPDATA%\JuryFlow\` (see the desktop README); the server must allow the origin `app://juryflow` (`CORS_ALLOWED_ORIGINS`, allowed by default).
 
 ## Tests
 
+Every suite, what it covers, how to run it and the last real results: [docs/testing.md](docs/testing.md). In short:
+
 ```bash
-./scripts/test.sh
+./scripts/test.sh                       # server: unit + integration (Testcontainers, Docker must run)
+cd client && npm test                   # client: Vitest + React Testing Library
+cd desktop && npm test                  # desktop shell: Node's test runner
+./scripts/client-e2e.sh                 # full lifecycle in a real browser against a throwaway demo backend
+./scripts/client-e2e.sh desktop         # the Electron app against a running backend (see docs/testing.md)
 ```
 
-Runs unit tests (JUnit 5 + Mockito) and integration tests (Testcontainers PostgreSQL). Docker must be running. With a local JDK 21 it uses `server/mvnw`; without one it runs Maven in a container.
-
-Client tests: `cd client && npm test`. Desktop shell tests: `cd desktop && npm test`. Real-API tests of the client (docker, throwaway): `./scripts/client-e2e.sh` (full lifecycle in a browser; `desktop` runs the Electron app against the same backend) and `./scripts/client-api-smoke.sh` (admin screens on an empty server).
-
-Directly with Maven: `cd server && ./mvnw test` (unit only) or `./mvnw verify` (unit + integration).
+CI (`.github/workflows`): `ci.yml` runs the client typecheck, tests and build, the desktop shell tests, the server `./mvnw verify` and a `docker build` of `server/Dockerfile` (no push) on every push and pull request; `desktop-windows.yml` builds the Windows installer on `v*` tags and on demand.
 
 ## Prototypes
 
 `prototypes/low-fidelity/` holds the non-functional, greyscale wireframes of the main screens (Next.js static export). See its [README](prototypes/low-fidelity/README.md).
 
-```bash
-cd prototypes/low-fidelity && npm install && npm run dev   # http://localhost:3000
-./scripts/capture-prototype.sh                              # PNG of every screen in prototypes/low-fidelity/screenshots/
-```
-
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [Domain](docs/domain.md)
-- [Agent / contributor conventions](AGENTS.md)
-- [Contributing](CONTRIBUTING.md)
+- [API](docs/api.md) and [Domain](docs/domain.md)
+- [Architecture](docs/architecture.md) and [diagrams](docs/diagrams/)
+- [Deployment](docs/deployment.md)
+- [Testing](docs/testing.md)
+- [Traceability](docs/traceability.md)
+- [Agent / contributor conventions](AGENTS.md) and [Contributing](CONTRIBUTING.md)
