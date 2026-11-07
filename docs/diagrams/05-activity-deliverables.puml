@@ -1,0 +1,40 @@
+@startuml 05-activity-deliverables
+!include _style.iuml
+title Deliverable submission and review
+|Student|
+start
+:Choose milestone;
+:Upload file (PDF or ZIP, within DELIVERABLE_MAX_SIZE);
+|Server|
+if (State allows\nsubmissions?) then (no)
+  :409 error;
+  stop
+elseif (File type, signature\nand size valid?) then (no)
+  :400 / 413 error;
+  stop
+elseif (Final milestone\nafter its deadline?) then (yes)
+  :409 FINAL_DEADLINE_PASSED;
+  stop
+else (ok)
+endif
+:Store as new version\n(name cleaned, sha256, late flag\nfor intermediates);
+if (Milestone type?) then (INTERMEDIATE)
+  :SUPERVISOR_ASSIGNED -> IN_PROGRESS\n(first one only);
+else (FINAL)
+  :(SUPERVISOR_ASSIGNED -> IN_PROGRESS if still needed)\nIN_PROGRESS -> FINAL_SUBMITTED;
+endif
+|Supervisor|
+:Open "awaiting review";
+if (Review?) then (acknowledge)
+  :Mark version as acknowledged;
+else (comment)
+  :Add comment;
+endif
+|Student|
+if (Replace the file?) then (yes)
+  :Upload again = new version;
+  note right: refused after acknowledgement\n(409 ALREADY_ACKNOWLEDGED)
+else (no)
+endif
+stop
+@enduml

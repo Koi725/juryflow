@@ -1,0 +1,68 @@
+# nginx site for JuryFlow. Copy to /etc/nginx/sites-available/juryflow, replace the placeholders, then:
+#   ln -s /etc/nginx/sites-available/juryflow /etc/nginx/sites-enabled/juryflow
+#   nginx -t && systemctl reload nginx
+# Certificates: see docs/deployment.md (certbot --nginx fills in the ssl_* lines for you).
+#
+# Placeholders: api.juryflow.example.org = your server name.
+
+# Keep the limit in step with DELIVERABLE_MAX_SIZE (25MB) plus multipart overhead.
+# If you raise one, raise the other.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name api.juryflow.example.org;
+
+    # Let's Encrypt HTTP-01 challenge, everything else goes to HTTPS.
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name api.juryflow.example.org;
+
+    # TLS placeholders: certbot writes these paths for you.
+    ssl_certificate     /etc/letsencrypt/live/api.juryflow.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.juryflow.example.org/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    server_tokens off;
+
+    # 25 MB deliverable + multipart overhead (DELIVERABLE_MAX_SIZE=25MB, request limit 26MB).
+    client_max_body_size 27m;
+    client_body_timeout 60s;
+
+    # Only the API is served here. The web client is static files and is hosted elsewhere.
+    location /api/ {
+        proxy_pass http://127.0.0.1:8080;   # = SERVER_PORT in deploy/.env.prod
+        proxy_http_version 1.1;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        # $remote_addr replaces whatever the client sent, so the header cannot be forged through nginx.
+        # The server trusts it only when the connection comes from TRUSTED_PROXIES.
+        proxy_set_header X-Forwarded-For   $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+        # Deliverables are streamed to the server; buffering them to disk first is fine for 25 MB.
+        proxy_request_buffering on;
+    }
+
+    location / {
+        return 404;
+    }
+}

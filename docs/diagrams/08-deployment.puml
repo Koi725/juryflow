@@ -1,0 +1,29 @@
+@startuml 08-deployment
+!include _style.iuml
+title JuryFlow - deployment
+left to right direction
+
+node "Windows PC" {
+  artifact "JuryFlow desktop app\n(NSIS installer, Electron)" as App
+}
+
+node "Linux server (Docker)" {
+  node "Host" {
+    component "nginx\nTLS termination, 27 MB upload limit,\nX-Forwarded-For" as Nginx
+  }
+  node "docker compose (deploy/docker-compose.prod.yml)" {
+    node "server container\n127.0.0.1:8080 only\n768 MB, non-root, read-only" as Server {
+      component "juryflow-server.jar" as Jar
+    }
+    node "db container\nno published port\n384 MB" as DbC {
+      database "PostgreSQL 17" as Pg
+    }
+    storage "named volume\njuryflow-db-data" as Vol
+  }
+}
+
+App --> Nginx : HTTPS 443\n(Origin app://juryflow)
+Nginx --> Jar : HTTP 127.0.0.1:8080
+Jar --> Pg : JDBC, internal network
+Pg --> Vol
+@enduml

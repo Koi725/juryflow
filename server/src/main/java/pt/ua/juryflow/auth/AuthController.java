@@ -17,14 +17,16 @@ import pt.ua.juryflow.auth.dto.LoginResponse;
 public class AuthController {
 
     private final AuthService authService;
+    private final ClientAddressResolver addressResolver;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, ClientAddressResolver addressResolver) {
         this.authService = authService;
+        this.addressResolver = addressResolver;
     }
 
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return authService.login(request, http.getRemoteAddr());
+        return authService.login(request, addressResolver.resolve(http));
     }
 
     @PostMapping("/logout")

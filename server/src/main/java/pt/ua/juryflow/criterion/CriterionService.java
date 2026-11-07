@@ -17,10 +17,12 @@ import pt.ua.juryflow.criterion.dto.CriterionRequest;
 import pt.ua.juryflow.criterion.dto.CriterionResponse;
 import pt.ua.juryflow.edition.Edition;
 import pt.ua.juryflow.edition.EditionRepository;
+import pt.ua.juryflow.grading.JurySubmissionRepository;
 
 /**
  * Weights are percentages and must add up to exactly 100 per edition. Criteria are edited one at a time, so a single
  * create/update only guarantees the total never exceeds 100; {@link #replaceAll} sets the whole set and requires 100.
+ * Once a jury sheet of the edition is submitted, every change is refused with 409 CRITERIA_LOCKED.
  */
 @Service
 public class CriterionService {
@@ -29,10 +31,15 @@ public class CriterionService {
 
     private final EditionRepository editionRepository;
     private final CriterionRepository criterionRepository;
+    private final JurySubmissionRepository submissionRepository;
 
-    public CriterionService(EditionRepository editionRepository, CriterionRepository criterionRepository) {
+    public CriterionService(
+            EditionRepository editionRepository,
+            CriterionRepository criterionRepository,
+            JurySubmissionRepository submissionRepository) {
         this.editionRepository = editionRepository;
         this.criterionRepository = criterionRepository;
+        this.submissionRepository = submissionRepository;
     }
 
     @Transactional(readOnly = true)
@@ -46,6 +53,7 @@ public class CriterionService {
     public CriterionResponse create(AuthenticatedUser caller, Long editionId, CriterionRequest request) {
         AccessGuard.requireAdmin(caller);
         Edition edition = requireEdition(editionId);
+        requireUnlocked(editionId);
         String name = request.name().trim();
         if (criterionRepository.existsByEditionIdAndNameIgnoreCase(editionId, name)) {
             throw new ConflictException("Criterion '" + name + "' already exists in this edition");
@@ -62,6 +70,7 @@ public class CriterionService {
             AuthenticatedUser caller, Long editionId, Long criterionId, CriterionRequest request) {
         AccessGuard.requireAdmin(caller);
         requireEdition(editionId);
+        requireUnlocked(editionId);
         Criterion criterion = find(editionId, criterionId);
         String name = request.name().trim();
         if (criterionRepository.existsByEditionIdAndNameIgnoreCaseAndIdNot(editionId, name, criterionId)) {
@@ -78,6 +87,7 @@ public class CriterionService {
     public void delete(AuthenticatedUser caller, Long editionId, Long criterionId) {
         AccessGuard.requireAdmin(caller);
         requireEdition(editionId);
+        requireUnlocked(editionId);
         criterionRepository.delete(find(editionId, criterionId));
     }
 
@@ -86,6 +96,7 @@ public class CriterionService {
     public CriteriaResponse replaceAll(AuthenticatedUser caller, Long editionId, CriteriaReplaceRequest request) {
         AccessGuard.requireAdmin(caller);
         Edition edition = requireEdition(editionId);
+        requireUnlocked(editionId);
 
         BigDecimal total = BigDecimal.ZERO;
         Set<String> names = new HashSet<>();
@@ -116,7 +127,15 @@ public class CriterionService {
         List<CriterionResponse> criteria = criterionRepository.findByEditionIdOrderByPositionAscIdAsc(editionId).stream()
                 .map(CriterionResponse::from)
                 .toList();
-        return CriteriaResponse.of(criteria, criterionRepository.totalWeight(editionId));
+        return CriteriaResponse.of(criteria, criterionRepository.totalWeight(editionId), submissionRepository.existsForEdition(editionId));
+    }
+
+    /** After the first submitted jury sheet the criteria are part of the graded record and cannot change. */
+    private void requireUnlocked(Long editionId) {
+        if (submissionRepository.existsForEdition(editionId)) {
+            throw new ConflictException("CRITERIA_LOCKED",
+                    "Grades were already submitted in this edition, so its criteria can no longer be changed");
+        }
     }
 
     private static void requireTotalAtMost100(BigDecimal total) {

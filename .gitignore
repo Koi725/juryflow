@@ -22,3 +22,6 @@ dist/
 # Build output
 next-env.d.ts
 *.tsbuildinfo
+
+deploy/.env.prod
+backups/

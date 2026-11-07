@@ -1,0 +1,42 @@
+@startuml 07-architecture
+!include _style.iuml
+title JuryFlow - architecture
+left to right direction
+
+package "Desktop client (Windows)" {
+  component "Electron shell\napp://juryflow" as Electron
+  component "Next.js static export\nscreens" as Screens
+  component "Services\n(HTTP / mock)" as Services
+  Electron --> Screens
+  Screens --> Services
+}
+
+package "API server (Spring Boot, Java 21)" {
+  component "Security filters\nBearerToken, PasswordChangeGate, CORS" as Filters
+  component "Controllers\n(REST, DTO records)" as Controllers
+  component "Services\n(AccessGuard, ProjectPolicy,\nProjectWorkflowService)" as ServicesJava
+  component "Domain\n(entities, ProjectWorkflow,\nGradeCalculator)" as Domain
+  component "Repositories\n(Spring Data JPA, JDBC reports)" as Repos
+  component "PDF minutes\n(OpenPDF)" as Pdf
+  component "Excel import\n(Apache POI)" as Poi
+  component "Flyway\nmigrations" as Flyway
+  Filters --> Controllers
+  Controllers --> ServicesJava
+  ServicesJava --> Domain
+  ServicesJava --> Repos
+  ServicesJava --> Pdf
+  ServicesJava --> Poi
+}
+
+database "PostgreSQL 17\nconstraints, triggers,\nfiles as bytea" as Db
+
+Services --> Filters : HTTPS, JSON\nBearer token
+Repos --> Db : JDBC
+Flyway --> Db : schema V1..V5
+
+note bottom of ServicesJava
+  Authorization is decided here
+  (role, then relationship to the project),
+  never only in the controller or the client.
+end note
+@enduml

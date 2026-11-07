@@ -1,0 +1,139 @@
+@startuml 02-domain-model
+!include _style.iuml
+title JuryFlow - domain model (JPA entities)
+hide methods
+hide empty members
+
+class User {
+  username : unique
+  passwordHash
+  fullName
+  email
+  studentNumber : unique, students only
+  role : STUDENT | PROFESSOR
+  admin : boolean
+  active : boolean
+  mustChangePassword : boolean
+}
+class AuthToken {
+  tokenHash
+  createdAt
+  expiresAt
+  revoked
+}
+class Course {
+  code : unique
+  name
+}
+class Edition {
+  academicYear : YYYY/YYYY
+  (course, academicYear) unique
+}
+class EditionEnrolment <<edition_students>> {
+}
+class Milestone {
+  name
+  description
+  deadline
+  position
+  type : INTERMEDIATE | FINAL
+}
+class Criterion {
+  name
+  weight : percent, sum = 100
+  scaleMin
+  scaleMax
+  position
+}
+class Project {
+  theme
+  summary
+  state : WorkflowState
+  reviewComment
+}
+class ProjectMember {
+  active
+}
+class ProjectEvent <<append-only>> {
+  action
+  fromState
+  toState
+  comment
+  createdAt
+}
+class DeliverableFile {
+  kind : INTERMEDIATE | FINAL
+  version
+  fileName
+  contentType
+  sizeBytes
+  sha256
+  content : bytea
+  late
+  submittedAt
+}
+class DeliverableReview {
+  acknowledged
+  comment
+  createdAt
+}
+class Defence {
+  startsAt
+  durationMin
+  room
+}
+class DefenceJuryMember {
+}
+class DefenceSession {
+  closed
+  closedAt
+  attendance
+  times
+  behaviour
+}
+class Grade {
+  score
+}
+class JurySubmission {
+  submittedAt
+}
+class FinalGrade <<immutable snapshot>> {
+  finalGrade
+  memberGrades : per jury member
+  computedAt
+}
+
+User "1" -- "*" AuthToken
+Course "1" -- "*" Edition
+Edition "1" -- "*" EditionEnrolment
+User "1" -- "*" EditionEnrolment : student
+Edition "1" -- "*" Milestone
+Edition "1" -- "*" Criterion
+Edition "1" -- "*" Project
+User "0..1" -- "*" Project : supervisor
+User "1" -- "*" Project : createdBy
+Project "1" *-- "2..5" ProjectMember
+User "1" -- "*" ProjectMember : student
+note on link
+  at most one active project
+  per student and edition
+  (partial unique index)
+end note
+Project "1" -- "*" ProjectEvent
+User "1" -- "*" ProjectEvent : actor
+Project "1" -- "*" DeliverableFile
+Milestone "1" -- "*" DeliverableFile
+DeliverableFile "1" -- "*" DeliverableReview
+User "1" -- "*" DeliverableReview : author
+Project "1" -- "0..1" Defence
+Defence "1" *-- "3" DefenceJuryMember
+User "1" -- "*" DefenceJuryMember : professor
+Defence "1" -- "0..1" DefenceSession
+Defence "1" -- "*" Grade
+User "1" -- "*" Grade : jury member
+User "1" -- "*" Grade : student
+Criterion "1" -- "*" Grade
+Defence "1" -- "*" JurySubmission
+Project "1" -- "*" FinalGrade
+User "1" -- "*" FinalGrade : student
+@enduml
