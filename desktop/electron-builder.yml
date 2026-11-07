@@ -1,0 +1,24 @@
+# Windows x64 NSIS installer. The client static export (../client/out) ships inside the app as resources/client.
+appId: pt.ua.juryflow.desktop
+productName: JuryFlow
+copyright: JuryFlow
+directories:
+  output: dist
+files:
+  - src/**
+  - package.json
+extraResources:
+  - from: ../client/out
+    to: client
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: JuryFlow-Setup-${version}-x64.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
