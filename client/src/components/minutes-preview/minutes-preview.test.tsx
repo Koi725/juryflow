@@ -73,4 +73,27 @@ describe("MinutesPreview", () => {
 
     expect(await screen.findByText(c.loadError)).toBeInTheDocument();
   });
+
+  it("downloads the minutes PDF through the save bridge and says so", async () => {
+    const bridge = vi.fn(async () => ({ saved: true, path: "C:\\minutes-7.pdf" }));
+    window.juryflow = { appVersion: "0.1.0", config: {}, saveFile: bridge };
+    renderAs("carlos", <MinutesPreview />, "id=7");
+    await screen.findByText(c.draft);
+
+    await userEvent.click(screen.getByRole("button", { name: c.downloadPdf }));
+
+    expect(await screen.findByText(c.pdfSaved)).toBeInTheDocument();
+    expect(bridge).toHaveBeenCalledWith("minutes-7.pdf", expect.any(ArrayBuffer));
+    delete window.juryflow;
+  });
+
+  it("shows the friendly message when the PDF cannot be produced", async () => {
+    renderAs("carlos", <MinutesPreview />, "id=7");
+    await screen.findByText(c.draft);
+    vi.spyOn(getServices().minutes, "downloadPdf").mockRejectedValue(Object.assign(new Error("raw"), { name: "ConflictError" }));
+
+    await userEvent.click(screen.getByRole("button", { name: c.downloadPdf }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
 });

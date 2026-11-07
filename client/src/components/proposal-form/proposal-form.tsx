@@ -16,11 +16,12 @@ import type { Student } from "@/types/student/student-types";
 
 type EditorProps = {
   authorId: number;
+  editionId: number;
   existing: ProjectDetail | null;
   candidates: Student[];
 };
 
-function ProposalEditor({ authorId, existing, candidates }: EditorProps) {
+function ProposalEditor({ authorId, editionId, existing, candidates }: EditorProps) {
   const router = useRouter();
   const actor = useActor();
   const { projects } = useServices();
@@ -39,7 +40,7 @@ function ProposalEditor({ authorId, existing, candidates }: EditorProps) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setFailure(null);
-    const input = { theme, summary, memberIds };
+    const input = { editionId: existing?.editionId ?? editionId, theme, summary, memberIds };
     const found = validateProposal(input);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -136,16 +137,17 @@ function ProposalEditor({ authorId, existing, candidates }: EditorProps) {
 
 export function ProposalForm() {
   const actor = useActor();
-  const { projects } = useServices();
-  const view = useAsync<ProposalFormView>(async () => ({
-    project: await projects.getMyProject(actor),
-    candidates: await projects.listCandidateMembers(actor),
-  }), [actor.userId]);
+  const { projects, editions } = useServices();
+  const view = useAsync<ProposalFormView>(async () => {
+    const [project, edition] = await Promise.all([projects.getMyProject(actor), editions.getActiveEdition()]);
+    const editionId = project?.editionId ?? edition.id;
+    return { project, editionId, candidates: await projects.listCandidateMembers(actor, editionId) };
+  }, [actor.userId]);
 
   if (view.loading) return <Loading />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
-  const { project, candidates } = view.data;
+  const { project, candidates, editionId } = view.data;
   const blocked = project !== null && project.state !== "CHANGES_REQUESTED";
   return (
     <div className="stack">
@@ -156,7 +158,7 @@ export function ProposalForm() {
           <div className="pt-3"><Button variant="primary" href={c.projectHref}>{c.blockedAction}</Button></div>
         </EmptyState>
       ) : (
-        <ProposalEditor authorId={actor.userId} existing={project} candidates={candidates} />
+        <ProposalEditor authorId={actor.userId} editionId={editionId} existing={project} candidates={candidates} />
       )}
     </div>
   );

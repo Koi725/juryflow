@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth";
 import { Alert, Button, Field } from "@/components/ui";
 import { demoAccounts } from "@/data/auth/auth-content";
@@ -9,7 +9,7 @@ import { homeFor } from "@/data/app-shell/routes";
 import { loginContent as c } from "@/data/login/login-content";
 import { useServices } from "@/hooks/use-services";
 import { validateLogin } from "@/services/auth/auth-validation";
-import { ValidationError, errorMessage } from "@/services/common/service-errors";
+import { TooManyAttemptsError, ValidationError, errorMessage } from "@/services/common/service-errors";
 import type { FieldErrors } from "@/types/common/common-types";
 
 export function Login() {
@@ -20,6 +20,14 @@ export function Login() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Seconds left before another attempt is worth trying (from Retry-After after a 429). */
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -33,8 +41,9 @@ export function Login() {
       const user = await login(values.username.trim(), values.password);
       router.replace(homeFor(user.role));
     } catch (error) {
-      if (error instanceof ValidationError) setErrors(error.fieldErrors);
+      if (error instanceof ValidationError && Object.keys(error.fieldErrors).length > 0) setErrors(error.fieldErrors);
       else setFailure(errorMessage(error));
+      if (error instanceof TooManyAttemptsError && error.retryAfterSeconds) setWait(error.retryAfterSeconds);
       setBusy(false);
     }
   };
@@ -73,8 +82,8 @@ export function Login() {
               />
             )}
           </Field>
-          <button type="submit" className="btn btn--primary" disabled={busy}>
-            {busy ? c.submitting : c.submit}
+          <button type="submit" className="btn btn--primary" disabled={busy || wait > 0}>
+            {busy ? c.submitting : wait > 0 ? c.waitFor(wait) : c.submit}
           </button>
         </form>
 

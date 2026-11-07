@@ -28,7 +28,7 @@ function SheetEditor({ sheet, onChanged }: { sheet: GradingSheet; onChanged: (me
   const [busy, setBusy] = useState(false);
 
   const editable = sheet.projectState === "DEFENDED" && mine !== undefined && !mine.submitted;
-  const liveErrors = validateScores(scores, sheet.students, sheet.criteria, sheet.scale, false);
+  const liveErrors = validateScores(scores, sheet.students, sheet.criteria, false);
 
   // Live computation: my draft, plus the scores of members who already submitted.
   const matrices = sheet.members.map((m) => (m.member.id === sheet.callerId ? scores : m.submitted ? m.scores : null));
@@ -40,7 +40,7 @@ function SheetEditor({ sheet, onChanged }: { sheet: GradingSheet; onChanged: (me
 
   const run = async (submit: boolean) => {
     setFailure(null);
-    const found = validateScores(scores, sheet.students, sheet.criteria, sheet.scale, submit);
+    const found = validateScores(scores, sheet.students, sheet.criteria, submit);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     setBusy(true);

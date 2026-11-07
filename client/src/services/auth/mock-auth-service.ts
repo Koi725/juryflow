@@ -64,6 +64,10 @@ export class MockAuthService implements AuthService {
     return () => undefined; // the mock session never expires on its own
   }
 
+  onPasswordChangeRequired(): () => void {
+    return () => undefined; // the mock does not block other calls while a password change is pending
+  }
+
   private requireUser() {
     const session = this.currentToken ? this.sessions.get(this.currentToken) : undefined;
     const user = session && session.expiresAt > this.clock.now().getTime() ? this.users.find(session.userId) : undefined;

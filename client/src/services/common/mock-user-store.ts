@@ -46,12 +46,16 @@ export class MockUserStore {
       admin: user.admin,
       active: user.active,
       studentNumber: user.studentNumber,
+      mustChangePassword: user.mustChangePassword,
     };
   }
 
   setPassword(id: number, password: string): void {
     const user = this.find(id);
-    if (user) user.password = password;
+    if (user) {
+      user.password = password;
+      user.mustChangePassword = false;
+    }
   }
 
   setActive(id: number, active: boolean): UserRecord | undefined {

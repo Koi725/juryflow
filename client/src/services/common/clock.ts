@@ -17,3 +17,10 @@ export class FixedClock implements Clock {
     this.current = new Date(iso);
   }
 }
+
+/** The real time, used when the data comes from the server. */
+export class SystemClock implements Clock {
+  now(): Date {
+    return new Date();
+  }
+}

@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HttpClient } from "@/services/common/http-client";
+import { HttpClient, fileNameFrom } from "@/services/common/http-client";
 import {
   ConflictError,
   ForbiddenError,
   NetworkError,
   NotFoundError,
+  PasswordChangeRequiredError,
   ServiceError,
+  TooManyAttemptsError,
   UnauthorizedError,
   ValidationError,
 } from "@/services/common/service-errors";
@@ -246,5 +248,92 @@ describe("HttpClient errors", () => {
     expect(failure).toBeInstanceOf(NetworkError);
     expect(failure.message).toBe("The server did not answer in time");
     expect(client).toBeDefined();
+  });
+
+  it("keeps the error code of every error", async () => {
+    const { client } = setup(json(409, { status: 409, code: "ILLEGAL_TRANSITION", message: "A project in state PROPOSED cannot move to APPROVED", fieldErrors: [] }));
+
+    const failure = await failureOf(client.post("/api/projects/7/decision"));
+
+    expect(failure).toBeInstanceOf(ConflictError);
+    expect(failure.code).toBe("ILLEGAL_TRANSITION");
+  });
+
+  it("maps 429 to TooManyAttemptsError with the Retry-After seconds", async () => {
+    const response = new Response(JSON.stringify({ status: 429, code: "TOO_MANY_ATTEMPTS", message: "Too many failed sign-in attempts", fieldErrors: [] }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": "120" },
+    });
+    const { client } = setup(response);
+
+    const failure = await failureOf(client.post("/api/auth/login", { authenticated: false }));
+
+    expect(failure).toBeInstanceOf(TooManyAttemptsError);
+    expect((failure as unknown as TooManyAttemptsError).retryAfterSeconds).toBe(120);
+    expect(failure.code).toBe("TOO_MANY_ATTEMPTS");
+  });
+
+  it("copes with a 429 that has no usable Retry-After", async () => {
+    const { client } = setup(json(429, { status: 429, code: "TOO_MANY_ATTEMPTS", message: "Slow down", fieldErrors: [] }));
+
+    expect(((await failureOf(client.get("/api/me"))) as unknown as TooManyAttemptsError).retryAfterSeconds).toBeNull();
+  });
+
+  it("tells the app when the server requires a password change, and keeps the session", async () => {
+    const { client } = setup(json(403, { status: 403, code: "PASSWORD_CHANGE_REQUIRED", message: "Change your password first", fieldErrors: [] }));
+    client.setToken("t0ken");
+    const listener = vi.fn();
+    client.onPasswordChangeRequired(listener);
+
+    const failure = await failureOf(client.get("/api/projects/mine"));
+
+    expect(failure).toBeInstanceOf(PasswordChangeRequiredError);
+    expect(failure).toBeInstanceOf(ForbiddenError);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(client.hasToken()).toBe(true);
+  });
+
+  it("does not treat an ordinary 403 as a password change", async () => {
+    const { client } = setup(json(403, { status: 403, code: "FORBIDDEN", message: "Access denied", fieldErrors: [] }));
+    const listener = vi.fn();
+    client.onPasswordChangeRequired(listener);
+
+    await failureOf(client.get("/api/users"));
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("answers null for a 204 with getOrNull", async () => {
+    const { client } = setup(new Response(null, { status: 204 }));
+
+    expect(await client.getOrNull("/api/projects/7/defence")).toBeNull();
+  });
+
+  it("downloads a file, sends the token, and takes the name from Content-Disposition", async () => {
+    const { client, fetchImpl } = setup(new Response("%PDF-1.4", { status: 200, headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="minutes-7.pdf"' } }));
+    client.setToken("t0ken");
+
+    const file = await client.download("/api/projects/7/minutes.pdf", "fallback.pdf");
+
+    expect(file.fileName).toBe("minutes-7.pdf");
+    expect(await file.blob.text()).toBe("%PDF-1.4");
+    expect(lastCall(fetchImpl).headers.Authorization).toBe("Bearer t0ken");
+  });
+
+  it("uses the fallback name when the header is missing, and maps download errors", async () => {
+    const ok = setup(new Response("zip", { status: 200 }));
+    expect((await ok.client.download("/api/deliverables/1/download", "deliverable-1")).fileName).toBe("deliverable-1");
+
+    const missing = setup(json(404, { status: 404, code: "NOT_FOUND", message: "Deliverable not found", fieldErrors: [] }));
+    expect(await failureOf(missing.client.download("/api/deliverables/9/download", "x"))).toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("fileNameFrom", () => {
+  it("reads quoted, bare and UTF-8 names", () => {
+    expect(fileNameFrom('attachment; filename="report v2.pdf"')).toBe("report v2.pdf");
+    expect(fileNameFrom("attachment; filename=report.pdf")).toBe("report.pdf");
+    expect(fileNameFrom("attachment; filename*=UTF-8''relat%C3%B3rio.pdf")).toBe("relatório.pdf");
+    expect(fileNameFrom(null)).toBeNull();
   });
 });

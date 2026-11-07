@@ -8,7 +8,7 @@ const admin: Actor = { userId: 1, role: "PROFESSOR", admin: true };
 const course = { id: 1, code: "PROJ", name: "Project course" };
 const lab = { id: 2, code: "LAB", name: "Laboratory project" };
 const criteria = { criteria: [dto.criterion, dto.criterion2], totalWeight: 100.5, complete: false };
-const error = (status: number, message: string, fieldErrors: { field: string; message: string }[] = []) => ({ status, body: { status, message, fieldErrors } });
+const error = (status: number, message: string, fieldErrors: { field: string; message: string }[] = [], code = "CONFLICT") => ({ status, body: { status, code, message, fieldErrors } });
 
 const settingsRoutes = {
   "GET /api/editions/2": () => ({ body: dto.edition2027 }),
@@ -20,7 +20,7 @@ describe("HttpEditionService", () => {
   it("does not claim features the API lacks", () => {
     const service = new HttpEditionService(fakeApi({}).client);
 
-    expect(service.capabilities).toEqual({ milestoneType: false, comparison: false });
+    expect(service.capabilities).toEqual({ milestoneType: true, comparison: false });
   });
 
   it("lists courses and creates or renames one", async () => {
@@ -37,6 +37,15 @@ describe("HttpEditionService", () => {
     expect((await service.updateCourse(admin, 1, { code: "PROJ", name: "Renamed" })).name).toBe("Renamed");
   });
 
+  it("lists the caller's own editions for any role, newest first", async () => {
+    const api = fakeApi({ "GET /api/editions/mine": () => ({ body: [dto.edition2026, dto.labEdition, dto.edition2027] }) });
+    const service = new HttpEditionService(api.client);
+
+    expect((await service.listMyEditions()).map((e) => `${e.academicYear} ${e.courseCode}`)).toEqual(["2026/2027 LAB", "2026/2027 PROJ", "2025/2026 PROJ"]);
+    expect((await service.getActiveEdition()).courseCode).toBe("LAB");
+    expect(api.calls.every((c) => c.path === "/api/editions/mine")).toBe(true);
+  });
+
   it("flattens the editions of every course, newest year first and by course code", async () => {
     const api = fakeApi({
       "GET /api/courses": () => ({ body: [course, lab] }),
@@ -46,11 +55,10 @@ describe("HttpEditionService", () => {
     const service = new HttpEditionService(api.client);
 
     expect((await service.listEditions()).map((e) => `${e.academicYear} ${e.courseCode}`)).toEqual(["2026/2027 LAB", "2026/2027 PROJ", "2025/2026 PROJ"]);
-    expect((await service.getActiveEdition()).courseCode).toBe("LAB");
   });
 
-  it("has no active edition on a fresh server", async () => {
-    const service = new HttpEditionService(fakeApi({ "GET /api/courses": () => ({ body: [] }) }).client);
+  it("has no active edition when the caller is not enrolled anywhere", async () => {
+    const service = new HttpEditionService(fakeApi({ "GET /api/editions/mine": () => ({ body: [] }) }).client);
 
     await expect(service.getActiveEdition()).rejects.toBeInstanceOf(NotFoundError);
   });
@@ -70,7 +78,7 @@ describe("HttpEditionService", () => {
     const settings = await service.getSettings(2);
 
     expect(settings.edition).toEqual(dto.edition2027);
-    expect(settings.milestones).toEqual([{ ...dto.milestone, type: "INTERMEDIATE" }]);
+    expect(settings.milestones).toEqual([dto.milestone]);
     expect(settings.criteria).toEqual([dto.criterion, dto.criterion2]);
     expect(settings).toMatchObject({ totalWeight: 100.5, complete: false, scale: { min: 0, max: 20 }, formula: "WEIGHTED_AVERAGE_THEN_MEAN" });
   });
@@ -93,7 +101,7 @@ describe("HttpEditionService", () => {
 
     await service.saveMilestone(admin, 2, { name: " Milestone 1 ", description: "", type: "INTERMEDIATE", deadline: "2027-03-01T23:59:00Z" });
     const create = api.calls.find((c) => c.method === "POST")!;
-    expect(create.json).toEqual({ name: "Milestone 1", description: null, deadline: "2027-03-01T23:59:00.000Z" });
+    expect(create.json).toEqual({ name: "Milestone 1", description: null, deadline: "2027-03-01T23:59:00.000Z", type: "INTERMEDIATE" });
 
     await service.saveMilestone(admin, 2, { id: 5, name: "Milestone 1", description: "First deliverable", type: "INTERMEDIATE", deadline: "2027-03-02T10:00:00Z" });
     const update = api.calls.find((c) => c.method === "PUT")!;

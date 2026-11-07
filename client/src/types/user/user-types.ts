@@ -12,6 +12,8 @@ export type UserResponse = {
   active: boolean;
   /** Only students have one. */
   studentNumber: string | null;
+  /** True after an administrator set the password: every endpoint but the password change answers 403 until it changed. */
+  mustChangePassword: boolean;
 };
 
 /** Account record held by the mock user store (the backend keeps a password hash instead). */

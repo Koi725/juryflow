@@ -22,7 +22,9 @@ export interface EditionService {
 
   /** Every edition of every course, newest academic year first. */
   listEditions(): Promise<Edition[]>;
-  /** The edition the app shows by default: the newest one. */
+  /** The editions the caller works in: a student's enrolled editions, every edition for a professor (any role may call this). */
+  listMyEditions(): Promise<Edition[]>;
+  /** The edition the app shows by default: the caller's newest one. */
   getActiveEdition(): Promise<Edition>;
   createEdition(actor: Actor, input: NewEditionInput): Promise<Edition>;
 

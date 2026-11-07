@@ -70,9 +70,9 @@ describe("grade calculation", () => {
     const students = [{ id: 25, fullName: "Paulo Reis" }];
     const scale = { min: 0, max: 20 };
 
-    expect(validateScores({ 25: { 1: 21, 2: 5, 3: 5, 4: 5 } }, students, criteria, scale, false)["25-1"]).toMatch(/Between/);
-    expect(validateScores({ 25: { 1: 5, 2: null, 3: 5, 4: 5 } }, students, criteria, scale, false)).toEqual({});
-    expect(validateScores({ 25: { 1: 5, 2: null, 3: 5, 4: 5 } }, students, criteria, scale, true).sheet).toBeDefined();
+    expect(validateScores({ 25: { 1: 21, 2: 5, 3: 5, 4: 5 } }, students, criteria, false)["25-1"]).toMatch(/Between/);
+    expect(validateScores({ 25: { 1: 5, 2: null, 3: 5, 4: 5 } }, students, criteria, false)).toEqual({});
+    expect(validateScores({ 25: { 1: 5, 2: null, 3: 5, 4: 5 } }, students, criteria, true).sheet).toBeDefined();
   });
 });
 
@@ -151,4 +151,23 @@ describe("MockGradingService", () => {
   it("only lets jury members write", async () => {
     await expect(service.saveScores(sofia, 7, full)).rejects.toBeInstanceOf(ForbiddenError);
   });
+
+describe("grade scale", () => {
+  const tenPoint: Criterion[] = [
+    { id: 1, editionId: 2, name: "Report", weight: 50, scaleMin: 0, scaleMax: 10, position: 1 },
+    { id: 2, editionId: 2, name: "Defence", weight: 50, scaleMin: 0, scaleMax: 20, position: 2 },
+  ];
+
+  it("normalises every score to the fixed 0-20 scale before weighting", () => {
+    // 8/10 -> 16, 12/20 -> 12; (16 + 12) / 2 = 14
+    expect(weightedAverage(tenPoint, { 1: 8, 2: 12 })).toBeCloseTo(14, 10);
+  });
+
+  it("checks a score against its own criterion's scale", () => {
+    const students = [{ id: 25, fullName: "Paulo Reis" }];
+
+    expect(validateScores({ 25: { 1: 11, 2: 20 } }, students, tenPoint, false)["25-1"]).toBe("Between 0 and 10");
+    expect(validateScores({ 25: { 1: 10, 2: 20 } }, students, tenPoint, true)).toEqual({});
+  });
+});
 });

@@ -43,10 +43,19 @@ export type ProjectEvent = {
 };
 
 export type ProposalInput = {
+  /** The edition the group works in (the server holds many editions). */
+  editionId: number;
   theme: string;
   summary: string;
   /** Student user ids, the author included. */
   memberIds: number[];
+};
+
+/** A project a professor supervises, with the actions waiting for them (GET /api/projects/supervised). */
+export type SupervisedProject = {
+  project: ProjectDetail;
+  awaitingReview: boolean;
+  needsDefence: boolean;
 };
 
 export type ProposalDecisionKind = "APPROVE" | "REJECT" | "REQUEST_CHANGES";

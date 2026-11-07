@@ -1,5 +1,4 @@
 import type { FieldErrors } from "@/types/common/common-types";
-import type { SubmitDeliverableInput } from "@/types/deliverable/deliverable-types";
 
 export const MAX_FILE_KB = 25 * 1024;
 export const ALLOWED_EXTENSIONS = [".pdf", ".zip"];
@@ -7,7 +6,7 @@ export const NOTES_MAX = 500;
 export const COMMENT_MIN = 3;
 export const COMMENT_MAX = 1000;
 
-export function validateSubmission(input: Pick<SubmitDeliverableInput, "fileName" | "fileSizeKb" | "notes">): FieldErrors {
+export function validateSubmission(input: { fileName: string; fileSizeKb: number; notes: string }): FieldErrors {
   const errors: FieldErrors = {};
   const name = input.fileName.trim().toLowerCase();
 

@@ -9,7 +9,7 @@ import { useAsync } from "@/hooks/use-async";
 import { useServices } from "@/hooks/use-services";
 import { formatDateTime } from "@/lib/format";
 import type { ProfessorDashboardView } from "@/types/professor-dashboard/professor-dashboard-types";
-import type { ProjectDetail } from "@/types/project/project-types";
+import type { ProjectDetail, SupervisedProject } from "@/types/project/project-types";
 
 export function ProfessorDashboard() {
   const actor = useActor();
@@ -19,7 +19,7 @@ export function ProfessorDashboard() {
   const view = useAsync<ProfessorDashboardView>(async () => {
     const [pending, supervised, awaiting, juries] = await Promise.all([
       projects.listByStates(actor, ["PROPOSED", "UNDER_EVALUATION"]),
-      projects.listSupervisedBy(actor),
+      projects.listSupervised(actor),
       deliverables.listAwaitingReview(actor),
       defences.listJuriesOf(actor),
     ]);
@@ -32,11 +32,11 @@ export function ProfessorDashboard() {
   const { pending, supervised, awaiting, juries } = view.data;
   const group = (project: ProjectDetail) => project.members.map((m) => m.fullName).join(", ");
 
-  const waitingFor = (project: ProjectDetail) => {
+  const waitingFor = ({ project, needsDefence }: SupervisedProject) => {
     const todo = awaiting
       .filter((a) => a.project.id === project.id)
       .map((a) => ({ text: c.waitingReview(a.milestone.name), href: `${c.deliverableReviewHref}?submission=${a.submission.id}` }));
-    if (project.state === "FINAL_SUBMITTED") todo.push({ text: c.waitingSchedule, href: `${c.schedulingHref}?id=${project.id}` });
+    if (needsDefence) todo.push({ text: c.waitingSchedule, href: `${c.schedulingHref}?id=${project.id}` });
     return todo;
   };
 
@@ -66,8 +66,9 @@ export function ProfessorDashboard() {
           <p>{c.supervisedEmpty}</p>
         ) : (
           <Table head={c.supervisedColumns}>
-            {supervised.map((project) => {
-              const waiting = waitingFor(project);
+            {supervised.map((item) => {
+              const { project } = item;
+              const waiting = waitingFor(item);
               return (
                 <tr key={project.id}>
                   <td>{project.theme}</td>

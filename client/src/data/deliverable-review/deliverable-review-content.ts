@@ -22,6 +22,8 @@ export const deliverableReviewContent = {
   back: "Back to dashboard",
   commentSent: "Comment sent.",
   acknowledged: "Deliverable acknowledged.",
+  download: "Download file",
+  downloaded: "File downloaded.",
   closedNote: "This deliverable was acknowledged and is read-only.",
   loadError: "The submission could not be loaded",
   dashboardHref: routes.professorDashboard,

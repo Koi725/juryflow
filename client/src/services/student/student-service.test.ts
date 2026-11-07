@@ -251,4 +251,15 @@ describe("MockStudentService", () => {
     await expect(service.enrol(admin, 2, [1])).rejects.toThrow(/not a student/);
     await expect(service.enrol(admin, 2, [999])).rejects.toBeInstanceOf(NotFoundError);
   });
+
+  it("registers a student who must change the password at the first login", async () => {
+    const store = new MockUserStore(userSeed);
+    const service = new MockStudentService(store, { 2: [] });
+
+    const student = await service.register(admin, valid);
+
+    expect(store.toResponse(store.find(student.id)!).mustChangePassword).toBe(true);
+    store.setPassword(student.id, "something-new-1");
+    expect(store.toResponse(store.find(student.id)!).mustChangePassword).toBe(false);
+  });
 });

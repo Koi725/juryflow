@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DeliverableSubmission } from "./deliverable-submission";
 import { deliverableSubmissionContent as c } from "@/data/deliverable-submission/deliverable-submission-content";
 import { getServices } from "@/services";
@@ -59,5 +59,16 @@ describe("DeliverableSubmission", () => {
     renderAs("ana", <DeliverableSubmission />, "milestone=1");
 
     expect(await screen.findByText("Please detail the data model.")).toBeInTheDocument();
+  });
+
+  it("downloads the current file of the submission", async () => {
+    const bridge = vi.fn(async () => ({ saved: true, path: "C:\\file.pdf" }));
+    window.juryflow = { appVersion: "0.1.0", config: {}, saveFile: bridge };
+    renderAs("ana", <DeliverableSubmission />, "milestone=1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "milestone-1.pdf" }));
+
+    await vi.waitFor(() => expect(bridge).toHaveBeenCalledWith("milestone-1.pdf", expect.any(ArrayBuffer)));
+    delete window.juryflow;
   });
 });
