@@ -5,13 +5,18 @@ import java.time.Clock;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -54,6 +59,29 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ApiError> handleNotFound(NoResourceFoundException ex, HttpServletRequest request) {
         return respond(ApiError.of(HttpStatus.NOT_FOUND, "Resource not found", request.getRequestURI(), clock.instant()));
+    }
+
+    @ExceptionHandler({
+            MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class,
+            MissingServletRequestPartException.class})
+    ResponseEntity<ApiError> handleBadParameter(Exception ex, HttpServletRequest request) {
+        return respond(ApiError.of(
+                HttpStatus.BAD_REQUEST, "Invalid or missing request parameter", request.getRequestURI(), clock.instant()));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiError> handleTooLarge(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        return respond(ApiError.of(
+                HttpStatus.PAYLOAD_TOO_LARGE, "Uploaded file is too large", request.getRequestURI(), clock.instant()));
+    }
+
+    /** Last line of defence for races on unique constraints; services check first for friendly messages. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ApiError> handleIntegrity(DataIntegrityViolationException ex, HttpServletRequest request) {
+        log.warn("Data integrity violation on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        return respond(ApiError.of(
+                HttpStatus.CONFLICT, "The request conflicts with existing data", request.getRequestURI(), clock.instant()));
     }
 
     @ExceptionHandler(Exception.class)
