@@ -1,0 +1,58 @@
+import type { ProjectEventRecord, ProjectRecord } from "@/types/project/project-types";
+
+export const projectSeed: ProjectRecord[] = [
+  { id: 1, editionId: 2, theme: "Smart campus occupancy monitor", summary: "Sensors and a dashboard that show how full each study room is, to help students find a free space.", state: "IN_PROGRESS", memberIds: [11, 13, 14], supervisorId: 2, reviewComment: null, createdAt: "2026-01-10T10:00:00Z", updatedAt: "2026-03-05T11:00:00Z" },
+  { id: 2, editionId: 2, theme: "Library seat booking app", summary: "A mobile-friendly web app to reserve seats in the library with check-in by QR code and automatic release.", state: "PROPOSED", memberIds: [15, 16], supervisorId: null, reviewComment: null, createdAt: "2026-01-11T09:30:00Z", updatedAt: "2026-01-11T09:30:00Z" },
+  { id: 3, editionId: 2, theme: "Student wellbeing check-in", summary: "Anonymous weekly check-in form for students with aggregated reports for the course coordination.", state: "UNDER_EVALUATION", memberIds: [17, 18], supervisorId: null, reviewComment: null, createdAt: "2026-01-12T14:00:00Z", updatedAt: "2026-01-14T08:45:00Z" },
+  { id: 4, editionId: 2, theme: "Campus energy dashboard", summary: "Collects energy readings from the buildings and shows consumption trends and anomalies per day.", state: "IN_PROGRESS", memberIds: [19, 20], supervisorId: 2, reviewComment: null, createdAt: "2026-01-09T10:00:00Z", updatedAt: "2026-02-28T20:00:00Z" },
+  { id: 5, editionId: 2, theme: "Lab inventory tracker", summary: "Tracks equipment and consumables in the laboratories, with loans, returns and low-stock alerts.", state: "FINAL_SUBMITTED", memberIds: [21, 22], supervisorId: 2, reviewComment: null, createdAt: "2026-01-08T10:00:00Z", updatedAt: "2026-05-18T17:00:00Z" },
+  { id: 6, editionId: 2, theme: "Parking guidance system", summary: "Detects free parking spots with cameras and guides drivers to the nearest free spot through a web map.", state: "DEFENCE_SCHEDULED", memberIds: [23, 24], supervisorId: 3, reviewComment: null, createdAt: "2026-01-07T10:00:00Z", updatedAt: "2026-05-15T12:00:00Z" },
+  { id: 7, editionId: 2, theme: "Remote lab access portal", summary: "Lets students book and operate laboratory equipment remotely, with a live video feed and safety interlocks.", state: "DEFENDED", memberIds: [25, 26], supervisorId: 4, reviewComment: null, createdAt: "2026-01-06T10:00:00Z", updatedAt: "2026-05-12T16:30:00Z" },
+];
+
+const event = (
+  id: number,
+  projectId: number,
+  at: string,
+  actorId: number,
+  action: string,
+  fromState: ProjectEventRecord["fromState"],
+  toState: ProjectEventRecord["toState"],
+  comment: string | null = null,
+): ProjectEventRecord => ({ id, projectId, at, actorId, action, fromState, toState, comment });
+
+export const eventSeed: ProjectEventRecord[] = [
+  event(1, 1, "2026-01-10T10:00:00Z", 11, "Submitted proposal", null, "PROPOSED"),
+  event(2, 1, "2026-01-12T09:00:00Z", 1, "Started evaluation", "PROPOSED", "UNDER_EVALUATION"),
+  event(3, 1, "2026-01-20T09:00:00Z", 1, "Approved proposal", "UNDER_EVALUATION", "APPROVED", "Good scope for the semester."),
+  event(4, 1, "2026-01-22T09:00:00Z", 1, "Assigned supervisor Carlos Mendes", "APPROVED", "SUPERVISOR_ASSIGNED"),
+  event(5, 1, "2026-02-27T18:10:00Z", 11, "Submitted Milestone 1", "SUPERVISOR_ASSIGNED", "IN_PROGRESS"),
+  event(6, 1, "2026-03-05T11:00:00Z", 2, "Commented on Milestone 1", null, null, "Please detail the data model."),
+  event(7, 1, "2026-03-05T11:05:00Z", 2, "Acknowledged Milestone 1", null, null),
+  event(8, 2, "2026-01-11T09:30:00Z", 15, "Submitted proposal", null, "PROPOSED"),
+  event(9, 3, "2026-01-12T14:00:00Z", 17, "Submitted proposal", null, "PROPOSED"),
+  event(10, 3, "2026-01-14T08:45:00Z", 1, "Started evaluation", "PROPOSED", "UNDER_EVALUATION"),
+  event(11, 4, "2026-01-09T10:00:00Z", 19, "Submitted proposal", null, "PROPOSED"),
+  event(12, 4, "2026-01-13T09:00:00Z", 3, "Started evaluation", "PROPOSED", "UNDER_EVALUATION"),
+  event(13, 4, "2026-01-18T09:00:00Z", 3, "Approved proposal", "UNDER_EVALUATION", "APPROVED"),
+  event(14, 4, "2026-01-19T09:00:00Z", 1, "Assigned supervisor Carlos Mendes", "APPROVED", "SUPERVISOR_ASSIGNED"),
+  event(15, 4, "2026-02-28T20:00:00Z", 19, "Submitted Milestone 1", "SUPERVISOR_ASSIGNED", "IN_PROGRESS"),
+  event(16, 5, "2026-01-08T10:00:00Z", 21, "Submitted proposal", null, "PROPOSED"),
+  event(17, 5, "2026-01-12T10:00:00Z", 1, "Started evaluation", "PROPOSED", "UNDER_EVALUATION"),
+  event(18, 5, "2026-01-15T10:00:00Z", 1, "Approved proposal", "UNDER_EVALUATION", "APPROVED"),
+  event(19, 5, "2026-01-16T10:00:00Z", 1, "Assigned supervisor Carlos Mendes", "APPROVED", "SUPERVISOR_ASSIGNED"),
+  event(20, 5, "2026-05-18T17:00:00Z", 21, "Submitted Final submission", "SUPERVISOR_ASSIGNED", "FINAL_SUBMITTED"),
+  event(21, 6, "2026-01-07T10:00:00Z", 23, "Submitted proposal", null, "PROPOSED"),
+  event(22, 6, "2026-01-11T10:00:00Z", 1, "Started evaluation", "PROPOSED", "UNDER_EVALUATION"),
+  event(23, 6, "2026-01-14T10:00:00Z", 1, "Approved proposal", "UNDER_EVALUATION", "APPROVED"),
+  event(24, 6, "2026-01-15T10:00:00Z", 1, "Assigned supervisor Rui Alves", "APPROVED", "SUPERVISOR_ASSIGNED"),
+  event(25, 6, "2026-05-14T10:00:00Z", 23, "Submitted Final submission", "SUPERVISOR_ASSIGNED", "FINAL_SUBMITTED"),
+  event(26, 6, "2026-05-15T12:00:00Z", 3, "Scheduled defence", "FINAL_SUBMITTED", "DEFENCE_SCHEDULED"),
+  event(27, 7, "2026-01-06T10:00:00Z", 25, "Submitted proposal", null, "PROPOSED"),
+  event(28, 7, "2026-01-09T10:00:00Z", 1, "Started evaluation", "PROPOSED", "UNDER_EVALUATION"),
+  event(29, 7, "2026-01-12T10:00:00Z", 1, "Approved proposal", "UNDER_EVALUATION", "APPROVED"),
+  event(30, 7, "2026-01-13T10:00:00Z", 1, "Assigned supervisor Sofia Lima", "APPROVED", "SUPERVISOR_ASSIGNED"),
+  event(31, 7, "2026-04-30T10:00:00Z", 25, "Submitted Final submission", "SUPERVISOR_ASSIGNED", "FINAL_SUBMITTED"),
+  event(32, 7, "2026-05-02T10:00:00Z", 4, "Scheduled defence", "FINAL_SUBMITTED", "DEFENCE_SCHEDULED"),
+  event(33, 7, "2026-05-12T16:30:00Z", 1, "Closed defence session", "DEFENCE_SCHEDULED", "DEFENDED"),
+];

@@ -1,0 +1,36 @@
+import { routes } from "@/data/app-shell/routes";
+import type { SubmitBlock } from "@/services/deliverable/deliverable-status";
+
+export const deliverableSubmissionContent = {
+  title: "Submit deliverable",
+  noProjectTitle: "You do not have a project yet",
+  milestoneCard: "Milestone",
+  milestoneSelect: "Milestone",
+  fields: { name: "Name", type: "Type", deadline: "Deadline", timeLeft: "Time left", status: "Status" },
+  timeLeft: (days: number) => (days >= 0 ? `${days} ${days === 1 ? "day" : "days"}` : `Passed ${-days} ${days === -1 ? "day" : "days"} ago`),
+  comments: "Supervisor comments",
+  noComments: "No comments yet.",
+  formCard: "Your submission",
+  file: "File",
+  fileHint: "PDF or ZIP, up to 25 MB",
+  fileChosen: (name: string, size: string) => `${name} (${size})`,
+  notes: "Notes for the supervisor",
+  notesHint: "What changed since the last milestone? (optional)",
+  submit: "Submit deliverable",
+  replace: "Replace submission",
+  submitting: "Submitting...",
+  cancel: "Cancel",
+  success: "Deliverable submitted.",
+  previous: "Current submission",
+  previousColumns: ["File", "Size", "Submitted", "State"],
+  rules: "The final submission is refused after its deadline. Intermediate deliverables can be replaced until the supervisor acknowledges them.",
+  blocked: {
+    STATE: "This project is not open for submissions.",
+    ACKNOWLEDGED: "This deliverable was acknowledged by the supervisor and can no longer be replaced.",
+    DEADLINE: "The deadline for the final submission has passed.",
+  } satisfies Record<SubmitBlock, string>,
+  loadError: "The page could not be loaded",
+  backHref: routes.projectDetail,
+  proposalHref: routes.proposalForm,
+  noProjectAction: "Submit a proposal",
+};

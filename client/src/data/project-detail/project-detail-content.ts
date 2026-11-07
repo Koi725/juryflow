@@ -1,0 +1,28 @@
+import { routes } from "@/data/app-shell/routes";
+
+export const projectDetailContent = {
+  title: "Project detail",
+  noProjectTitle: "You do not have a project yet",
+  noProjectAction: "Submit a proposal",
+  status: "Status",
+  summary: "Summary",
+  fields: { theme: "Theme", edition: "Edition", supervisor: "Supervisor", group: "Group", summary: "Summary" },
+  noSupervisor: "Not assigned yet",
+  deliverables: "Deliverables",
+  deliverableColumns: ["Milestone", "Deadline", "Submitted", "Supervisor", ""],
+  notSubmitted: "-",
+  late: "late",
+  submit: "Submit",
+  view: "View",
+  history: "Action history",
+  historyColumns: ["Date", "Who", "Action", "Change"],
+  historyNote: "Every action is kept in the audit history.",
+  noChange: "-",
+  changeText: (from: string | null, to: string | null) => (from && to ? `${from} to ${to}` : to ?? ""),
+  changesTitle: "Changes requested",
+  changesAction: "Edit and resubmit",
+  rejectedTitle: "Proposal rejected",
+  loadError: "The project could not be loaded",
+  proposalHref: routes.proposalForm,
+  deliverableHref: routes.deliverableSubmission,
+};
