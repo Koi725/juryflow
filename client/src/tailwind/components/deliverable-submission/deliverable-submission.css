@@ -1,0 +1,9 @@
+.comments {
+  @apply flex flex-col gap-3;
+}
+.comments__item {
+  @apply rounded-md bg-surface-alt px-3 py-2 text-sm;
+}
+.comments__meta {
+  @apply text-xs text-ink-muted;
+}

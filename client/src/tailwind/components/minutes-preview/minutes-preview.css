@@ -1,0 +1,84 @@
+.minutes__paper {
+  @apply mx-auto flex w-full max-w-3xl flex-col gap-5 border border-line-strong bg-surface p-12 shadow-card;
+}
+.minutes__draft {
+  @apply rounded-md border border-warning bg-warning-soft px-3 py-2 text-center text-xs font-bold uppercase tracking-wide text-warning;
+}
+.minutes__institution {
+  @apply text-center text-xs uppercase tracking-widest text-ink-faint;
+}
+.minutes__heading {
+  @apply border-b-2 border-ink pb-2 text-center text-xl font-bold text-ink;
+}
+.minutes__meta {
+  @apply flex flex-col gap-1 text-sm;
+}
+.minutes__meta-row {
+  @apply grid grid-cols-[10rem_1fr] gap-2;
+}
+.minutes__meta-row dt {
+  @apply font-semibold text-ink-muted;
+}
+.minutes__section {
+  @apply flex flex-col gap-2;
+}
+.minutes__section-title {
+  @apply text-xs font-bold uppercase tracking-wide text-ink-muted;
+}
+.minutes__note {
+  @apply text-sm;
+}
+.minutes__provisional {
+  @apply text-xs font-normal text-ink-muted;
+}
+.minutes__signatures {
+  @apply grid grid-cols-3 gap-8 pt-10;
+}
+.minutes__signature {
+  @apply flex flex-col text-xs text-ink;
+}
+.minutes__line {
+  @apply mb-1 border-b border-ink;
+}
+.minutes__role {
+  @apply text-ink-muted;
+}
+.minutes__footer {
+  @apply border-t border-line pt-2 text-center text-xs text-ink-faint;
+}
+
+/* Printing shows the minutes page only. */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+  html,
+  body {
+    min-width: 0;
+    background: white;
+  }
+  .shell__sidebar,
+  .shell__topbar,
+  .minutes__toolbar {
+    display: none;
+  }
+  .shell,
+  .shell__column {
+    display: block;
+  }
+  .shell__main {
+    max-width: none;
+    padding: 0;
+  }
+  .minutes__paper {
+    max-width: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .minutes__section,
+  .minutes__signatures {
+    break-inside: avoid;
+  }
+}
