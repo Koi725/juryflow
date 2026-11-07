@@ -1,0 +1,172 @@
+.btn {
+  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold no-underline transition-colors;
+}
+.btn:disabled {
+  @apply cursor-not-allowed opacity-50;
+}
+.btn--primary {
+  @apply border-accent bg-accent text-on-accent hover:bg-accent-strong;
+}
+.btn--secondary {
+  @apply border-line-strong bg-surface text-ink hover:bg-surface-alt;
+}
+.btn--ghost {
+  @apply border-transparent bg-transparent text-accent hover:bg-accent-soft;
+}
+.btn--danger {
+  @apply border-danger bg-surface text-danger hover:bg-danger-soft;
+}
+
+.badge {
+  @apply inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold;
+}
+.badge--neutral {
+  @apply bg-surface-alt text-ink-muted ring-1 ring-line ring-inset;
+}
+.badge--accent {
+  @apply bg-accent-soft text-accent-strong;
+}
+.badge--success {
+  @apply bg-success-soft text-success;
+}
+.badge--warning {
+  @apply bg-warning-soft text-warning;
+}
+.badge--danger {
+  @apply bg-danger-soft text-danger;
+}
+
+.card {
+  @apply rounded-lg border border-line bg-surface shadow-card;
+}
+.card__header {
+  @apply flex items-center justify-between gap-4 border-b border-line px-5 py-3;
+}
+.card__title {
+  @apply text-sm font-bold text-ink;
+}
+.card__actions {
+  @apply flex items-center gap-2;
+}
+.card__body {
+  @apply flex flex-col gap-4 p-5;
+}
+
+.page-header {
+  @apply flex items-start justify-between gap-6;
+}
+.page-header__title {
+  @apply text-2xl font-bold tracking-tight text-ink;
+}
+.page-header__subtitle {
+  @apply mt-1 text-sm text-ink-muted;
+}
+.page-header__actions {
+  @apply flex items-center gap-2;
+}
+
+.field {
+  @apply flex flex-col gap-1.5;
+}
+.field__label {
+  @apply text-sm font-semibold text-ink;
+}
+.field__required {
+  @apply text-danger;
+}
+.field__hint {
+  @apply text-xs text-ink-faint;
+}
+.field__error {
+  @apply text-xs font-medium text-danger;
+}
+.input {
+  @apply w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-faint;
+}
+.input:disabled {
+  @apply bg-surface-alt text-ink-faint;
+}
+.input--invalid {
+  @apply border-danger;
+}
+.input--area {
+  @apply min-h-28 resize-y;
+}
+.input--small {
+  @apply w-20 px-2 py-1 text-center;
+}
+
+.alert {
+  @apply flex flex-col gap-1 rounded-md border px-4 py-3 text-sm;
+}
+.alert__title {
+  @apply font-semibold;
+}
+.alert--accent,
+.alert--neutral {
+  @apply border-accent-soft bg-accent-soft text-accent-strong;
+}
+.alert--success {
+  @apply border-success-soft bg-success-soft text-success;
+}
+.alert--warning {
+  @apply border-warning-soft bg-warning-soft text-warning;
+}
+.alert--danger {
+  @apply border-danger-soft bg-danger-soft text-danger;
+}
+
+.empty {
+  @apply flex flex-col items-center gap-2 rounded-md border border-dashed border-line-strong bg-surface-alt px-6 py-10 text-center;
+}
+.empty__title {
+  @apply font-semibold text-ink;
+}
+.empty__body {
+  @apply text-sm text-ink-muted;
+}
+.loading {
+  @apply p-6 text-sm text-ink-muted;
+}
+
+.table-wrap {
+  @apply overflow-x-auto;
+}
+.table {
+  @apply w-full border-collapse text-sm;
+}
+.table th {
+  @apply border-b border-line-strong px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-ink-muted;
+}
+.table td {
+  @apply border-b border-line px-3 py-2.5 align-middle text-ink;
+}
+.table tbody tr:last-child td {
+  @apply border-b-0;
+}
+
+.kv {
+  @apply flex flex-col gap-2 text-sm;
+}
+.kv__row {
+  @apply grid grid-cols-[9rem_1fr] gap-3;
+}
+.kv dt {
+  @apply font-semibold text-ink-muted;
+}
+.kv dd {
+  @apply text-ink;
+}
+
+.link {
+  @apply font-semibold text-accent underline-offset-2 hover:underline;
+}
+.stack {
+  @apply flex flex-col gap-5;
+}
+.row {
+  @apply grid grid-cols-2 gap-5;
+}
+.form-actions {
+  @apply flex flex-wrap items-center gap-3 pt-1;
+}

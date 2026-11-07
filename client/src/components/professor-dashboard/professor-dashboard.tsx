@@ -1,0 +1,115 @@
+"use client";
+
+import Link from "next/link";
+import { useActor, useAuth } from "@/components/auth";
+import { StatusBadge } from "@/components/status-badge";
+import { Alert, Card, Loading, PageHeader, Table } from "@/components/ui";
+import { professorDashboardContent as c } from "@/data/professor-dashboard/professor-dashboard-content";
+import { useAsync } from "@/hooks/use-async";
+import { useServices } from "@/hooks/use-services";
+import { formatDateTime } from "@/lib/format";
+import type { ProfessorDashboardView } from "@/types/professor-dashboard/professor-dashboard-types";
+import type { ProjectDetail } from "@/types/project/project-types";
+
+export function ProfessorDashboard() {
+  const actor = useActor();
+  const { user } = useAuth();
+  const { projects, deliverables, defences } = useServices();
+
+  const view = useAsync<ProfessorDashboardView>(async () => {
+    const [pending, supervised, awaiting, juries] = await Promise.all([
+      projects.listByStates(actor, ["PROPOSED", "UNDER_EVALUATION"]),
+      projects.listSupervisedBy(actor),
+      deliverables.listAwaitingReview(actor),
+      defences.listJuriesOf(actor),
+    ]);
+    return { pending, supervised, awaiting, juries };
+  }, [actor.userId]);
+
+  if (view.loading) return <Loading />;
+  if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
+
+  const { pending, supervised, awaiting, juries } = view.data;
+  const group = (project: ProjectDetail) => project.members.map((m) => m.fullName).join(", ");
+
+  const waitingFor = (project: ProjectDetail) => {
+    const todo = awaiting
+      .filter((a) => a.project.id === project.id)
+      .map((a) => ({ text: c.waitingReview(a.milestone.name), href: `${c.deliverableReviewHref}?submission=${a.submission.id}` }));
+    if (project.state === "FINAL_SUBMITTED") todo.push({ text: c.waitingSchedule, href: `${c.schedulingHref}?id=${project.id}` });
+    return todo;
+  };
+
+  return (
+    <div className="stack">
+      <PageHeader title={c.title} subtitle={c.welcome(user?.fullName ?? "")} />
+
+      <Card title={c.pendingCard}>
+        {pending.length === 0 ? (
+          <p>{c.pendingEmpty}</p>
+        ) : (
+          <Table head={c.pendingColumns}>
+            {pending.map((project) => (
+              <tr key={project.id}>
+                <td>{project.theme}</td>
+                <td>{group(project)}</td>
+                <td><StatusBadge state={project.state} /></td>
+                <td><Link className="link" href={`${c.proposalReviewHref}?id=${project.id}`}>{c.review}</Link></td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      <Card title={c.supervisedCard}>
+        {supervised.length === 0 ? (
+          <p>{c.supervisedEmpty}</p>
+        ) : (
+          <Table head={c.supervisedColumns}>
+            {supervised.map((project) => {
+              const waiting = waitingFor(project);
+              return (
+                <tr key={project.id}>
+                  <td>{project.theme}</td>
+                  <td><StatusBadge state={project.state} /></td>
+                  <td>
+                    {waiting.length === 0
+                      ? c.waitingNothing
+                      : waiting.map((todo) => (
+                          <div key={todo.href}><Link className="link" href={todo.href}>{todo.text}</Link></div>
+                        ))}
+                  </td>
+                </tr>
+              );
+            })}
+          </Table>
+        )}
+      </Card>
+
+      <Card title={c.juriesCard}>
+        {juries.length === 0 ? (
+          <p>{c.juriesEmpty}</p>
+        ) : (
+          <Table head={c.juriesColumns}>
+            {juries.map(({ defence, project }) => {
+              const action =
+                project.state === "DEFENCE_SCHEDULED" ? { label: c.openSession, href: c.sessionHref }
+                : project.state === "DEFENDED" ? { label: c.grade, href: c.gradingHref }
+                : project.state === "GRADED" || project.state === "CLOSED" ? { label: c.minutes, href: c.minutesHref }
+                : null;
+              return (
+                <tr key={project.id}>
+                  <td>{project.theme}</td>
+                  <td>{formatDateTime(defence.startsAt)}</td>
+                  <td>{defence.room}</td>
+                  <td><StatusBadge state={project.state} /></td>
+                  <td>{action && <Link className="link" href={`${action.href}?id=${project.id}`}>{action.label}</Link>}</td>
+                </tr>
+              );
+            })}
+          </Table>
+        )}
+      </Card>
+    </div>
+  );
+}

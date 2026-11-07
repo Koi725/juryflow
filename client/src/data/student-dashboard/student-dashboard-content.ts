@@ -1,0 +1,28 @@
+import { routes } from "@/data/app-shell/routes";
+
+export const studentDashboardContent = {
+  title: "Student dashboard",
+  welcome: (name: string) => `Welcome, ${name}`,
+  projectCard: "My project",
+  openProject: "Open project",
+  fields: { theme: "Theme", status: "Status", supervisor: "Supervisor", group: "Group", nextDeadline: "Next deadline" },
+  noSupervisor: "Not assigned yet",
+  noDeadline: "No open deadline",
+  nextDeadline: (name: string, date: string, days: number) => `${name}, ${date} (${days} ${days === 1 ? "day" : "days"} left)`,
+  emptyTitle: "You do not have a project yet",
+  emptyBody: "Submit a proposal with your group to start.",
+  newProposal: "Submit a proposal",
+  proposalHref: routes.proposalForm,
+  changesTitle: "Changes requested on your proposal",
+  changesAction: "Edit and resubmit",
+  rejectedTitle: "Your proposal was rejected",
+  deadlines: "Milestones and deadlines",
+  deadlineColumns: ["Milestone", "Type", "Deadline", "Status", ""],
+  submit: "Submit",
+  view: "View",
+  activity: "Recent activity",
+  noActivity: "No activity yet.",
+  loadError: "The dashboard could not be loaded",
+  deliverableHref: routes.deliverableSubmission,
+  projectHref: routes.projectDetail,
+};

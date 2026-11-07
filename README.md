@@ -8,16 +8,16 @@ Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor
 
 ## Status
 
-Backend foundation: Spring Boot server, PostgreSQL schema, token authentication, error handling, tests. The client (Next.js in Electron) is not started yet.
+Backend foundation (Spring Boot, PostgreSQL, token authentication) and a client (Next.js static export, to be wrapped in Electron) that runs on mock services for now. The client is wired to the API in a later batch.
 
 ## Repository layout
 
 | Path | Content |
 | --- | --- |
 | `server/` | Spring Boot API (Java 21, Maven) |
-| `client/` | Reserved for the Next.js + Electron client |
+| `client/` | Next.js client on mock services (Electron wrapper later) |
 | `prototypes/` | Low-fidelity prototype of the main screens |
-| `scripts/` | Dev helpers: `dev-up.sh`, `dev-down.sh`, `test.sh`, `capture-prototype.sh` |
+| `scripts/` | Dev helpers: `dev-up.sh`, `dev-down.sh`, `test.sh`, `capture-prototype.sh`, `capture-client.sh` |
 | `docs/` | Architecture and domain documentation |
 
 ## Quickstart
@@ -51,6 +51,14 @@ Stop with `./scripts/dev-down.sh` (add `--volumes` to also delete the database).
 
 Errors are always JSON: `{timestamp, status, error, message, path, fieldErrors}`.
 
+## Client
+
+```bash
+cd client && npm install && npm run dev      # http://localhost:3000, mock data, resets on reload
+```
+
+Demo accounts (password `demo1234`): `ana` (student with a project), `bruno` (student without), `carlos` (professor), `marta` (professor admin). See [client/README.md](client/README.md).
+
 ## Tests
 
 ```bash
@@ -58,6 +66,8 @@ Errors are always JSON: `{timestamp, status, error, message, path, fieldErrors}`
 ```
 
 Runs unit tests (JUnit 5 + Mockito) and integration tests (Testcontainers PostgreSQL). Docker must be running. With a local JDK 21 it uses `server/mvnw`; without one it runs Maven in a container.
+
+Client tests: `cd client && npm test`.
 
 Directly with Maven: `cd server && ./mvnw test` (unit only) or `./mvnw verify` (unit + integration).
 

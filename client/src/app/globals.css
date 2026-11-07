@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@import "../tailwind/tokens.css";
+@import "../tailwind/components.css";
+
+html,
+body {
+  min-width: 1200px; /* desktop app: no mobile layout */
+}
+
+body {
+  font-family: var(--font-sans);
+  @apply bg-canvas text-ink antialiased;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-accent;
+}

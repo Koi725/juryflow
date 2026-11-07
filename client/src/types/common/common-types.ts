@@ -1,0 +1,15 @@
+/** Field name -> message, used by client-side and service validation. */
+export type FieldErrors = Record<string, string>;
+
+/** Reference to a person shown by name in lists and headers. */
+export type PersonRef = {
+  id: number;
+  fullName: string;
+};
+
+/** The caller as seen by services (mirrors the backend AuthenticatedUser). */
+export type Actor = {
+  userId: number;
+  role: "STUDENT" | "PROFESSOR";
+  admin: boolean;
+};

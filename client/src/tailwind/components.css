@@ -1,0 +1,17 @@
+/* Imports every component stylesheet under tailwind/components/. */
+@import "./components/ui/ui.css";
+@import "./components/app-shell/app-shell.css";
+@import "./components/login/login.css";
+@import "./components/student-dashboard/student-dashboard.css";
+@import "./components/proposal-form/proposal-form.css";
+@import "./components/project-detail/project-detail.css";
+@import "./components/deliverable-submission/deliverable-submission.css";
+@import "./components/professor-dashboard/professor-dashboard.css";
+@import "./components/proposal-review/proposal-review.css";
+@import "./components/edition-admin/edition-admin.css";
+@import "./components/students-admin/students-admin.css";
+@import "./components/defence-scheduling/defence-scheduling.css";
+@import "./components/defence-session/defence-session.css";
+@import "./components/grading-sheet/grading-sheet.css";
+@import "./components/minutes-preview/minutes-preview.css";
+@import "./components/dev-screens/dev-screens.css";

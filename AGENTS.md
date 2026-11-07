@@ -11,7 +11,8 @@ JuryFlow manages university group projects per course edition, from proposal to 
 ```
 juryflow/
   server/      Spring Boot API (Java 21, Maven)
-  client/      Next.js (static export) inside Electron for Windows - not scaffolded yet
+  client/      Next.js (static export) inside Electron for Windows - runs on mock services
+  prototypes/  low-fidelity wireframes (spec for the client screens)
   scripts/     dev-up.sh, dev-down.sh, test.sh
   docs/        architecture.md, domain.md
   docker-compose.yml  .env.example  README.md  AGENTS.md  CONTRIBUTING.md
@@ -51,21 +52,32 @@ Tests mirror the same feature folders under `server/src/test/java`. Unit tests a
 - Integration tests: extend `PostgresIntegrationTest` (Testcontainers PostgreSQL, full context).
 - Run everything with `./scripts/test.sh`.
 
-## Client conventions (enforced once the client exists)
+## Client conventions
+
+The client lives in `client/` (Next.js static export, wrapped in Electron for Windows later). Static export means no API routes, no server actions and no SSR-only code; pages are opened with query parameters (`?id=3`), never dynamic route segments.
 
 ```
 client/src/
   components/<feature>/   index.ts, <feature>.tsx, <feature>.test.tsx     e.g. components/home/
-  data/<feature>/         <feature>-data.ts                                e.g. data/home/home-data.ts, data/navbar/navbar-data.ts
-  types/<feature>/        <feature>-types.ts
+  data/<feature>/         <feature>-data.ts      mock records only (used by the mock services)
+                          <feature>-content.ts   static UI copy (labels, messages, nav)
+  services/<feature>/     <feature>-service.ts (interface), mock-<feature>-service.ts, tests
+  services/index.ts       the ONE place that picks the service implementations
+  types/<feature>/        <feature>-types.ts     (auth, user, edition match the backend DTO shapes)
+  hooks/                  use-async, use-services, use-query-param
+  tailwind/tokens.css     design tokens (colours, radius, shadow, font) - the only place for them
   tailwind/components.css imports every file under tailwind/components/
   tailwind/components/<feature>/<feature>.css                              e.g. tailwind/components/navbar/navbar.css
-  app/globals.css         imports tailwind/components.css
+  app/globals.css         imports tailwind/tokens.css and tailwind/components.css
 ```
 
-- No styles inside `.tsx` files beyond class names; component styles live in `tailwind/components/<feature>/`.
-- No hardcoded content in components; it lives in `data/`.
+- Components talk to the backend only through services (`useServices()`), never to `data/<feature>/<feature>-data.ts`. Swapping the mock for the HTTP implementation is a change in `services/index.ts` only.
+- Static UI copy is not mock data: it lives in `data/<feature>/<feature>-content.ts` and components import it from there. No hardcoded text in components.
+- No styles inside `.tsx` files beyond class names; component styles live in `tailwind/components/<feature>/` and use the tokens.
+- Services return Promises, throw `ServiceError` subclasses (400/401/403/404/409 like the backend) and check authorization themselves; the UI also hides what a role may not do.
+- Validation functions are pure and live next to the service; screens call them for instant feedback and the service calls them again.
 - Each feature folder exposes its component through `index.ts`.
+- Tests: Vitest + React Testing Library. Services have unit tests (state transitions, grade calculation, validation); every screen has render and interaction tests. `next/navigation` is mocked globally in `vitest.setup.ts`.
 
 ## Git
 

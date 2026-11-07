@@ -1,0 +1,9 @@
+.grading__average td {
+  @apply bg-surface-alt;
+}
+.grading__pending {
+  @apply text-xs font-medium text-ink-faint;
+}
+.grading__note {
+  @apply text-xs text-ink-muted;
+}

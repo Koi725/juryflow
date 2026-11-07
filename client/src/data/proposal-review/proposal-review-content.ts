@@ -1,0 +1,35 @@
+import { routes } from "@/data/app-shell/routes";
+import type { ProposalDecisionKind } from "@/types/project/project-types";
+
+export const proposalReviewContent = {
+  title: "Proposal review",
+  pickLabel: "Proposal",
+  emptyTitle: "No proposal is waiting for evaluation",
+  proposalCard: "Proposal",
+  fields: { theme: "Theme", group: "Group", summary: "Summary", state: "State" },
+  historyCard: "History",
+  historyColumns: ["Date", "Who", "Action"],
+  startTitle: "This proposal has not been opened yet",
+  startBody: "Start the evaluation to take a decision. The group sees that it is under evaluation.",
+  start: "Start evaluation",
+  decisionCard: "Decision",
+  decisions: {
+    APPROVE: { label: "Approve", hint: "A supervisor is assigned and the project can start" },
+    REJECT: { label: "Reject", hint: "The proposal is closed and the students are freed" },
+    REQUEST_CHANGES: { label: "Request changes", hint: "The group edits and resubmits the proposal" },
+  } satisfies Record<ProposalDecisionKind, { label: string; hint: string }>,
+  decisionError: "Choose a decision",
+  commentLabel: "Comment",
+  commentHint: "Visible to the group. Required to reject or request changes.",
+  supervisorLabel: "Supervisor",
+  supervisorPlaceholder: "Select a professor",
+  submit: "Submit decision",
+  submitting: "Saving...",
+  cancel: "Back to dashboard",
+  readOnlyTitle: "No decision can be taken now",
+  readOnlyBody: (state: string) => `The proposal is in state "${state}".`,
+  done: "Decision saved. The project history was updated.",
+  startedDone: "Evaluation started.",
+  loadError: "The proposal could not be loaded",
+  dashboardHref: routes.professorDashboard,
+};

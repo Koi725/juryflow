@@ -1,0 +1,28 @@
+import { routes } from "@/data/app-shell/routes";
+
+export const deliverableReviewContent = {
+  title: "Deliverable review",
+  pickLabel: "Submission awaiting review",
+  pickOption: (project: string, milestone: string) => `${project} - ${milestone}`,
+  emptyTitle: "Nothing is waiting for your review",
+  submissionCard: "Submission",
+  fields: { group: "Group", milestone: "Milestone", deadline: "Deadline", submitted: "Submitted", file: "File", status: "Status" },
+  onTime: "on time",
+  late: "late",
+  fileText: (name: string, size: string) => `${name} (${size})`,
+  notesCard: "Notes from the students",
+  noNotes: "The students left no notes.",
+  commentsCard: "Comments",
+  noComments: "No comments yet.",
+  feedbackCard: "Your feedback",
+  commentLabel: "Comment",
+  commentHint: "Shown to the group in their project",
+  acknowledge: "Acknowledge",
+  sendComment: "Send comment",
+  back: "Back to dashboard",
+  commentSent: "Comment sent.",
+  acknowledged: "Deliverable acknowledged.",
+  closedNote: "This deliverable was acknowledged and is read-only.",
+  loadError: "The submission could not be loaded",
+  dashboardHref: routes.professorDashboard,
+};

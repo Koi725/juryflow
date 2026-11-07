@@ -11,6 +11,18 @@ Electron app (Windows)                    Docker Compose
 - The server owns all rules and all authorization. The client never decides who may do what.
 - PostgreSQL is the only state. The schema is managed by Flyway.
 
+## Client layers
+
+```
+Screen component ──► service interface ──► mock implementation (data/ records, in memory)
+                                      └──► HTTP implementation (later, same interface)
+```
+
+- Components never read mock data directly; `services/index.ts` is the single switch between mock and HTTP.
+- Services mirror the backend: Promises, `ServiceError` subclasses for 400/401/403/404/409, authorization checks, the project state machine and the grade formula.
+- Types for auth, user and edition match the backend DTO shapes; the rest are the shapes the backend is expected to expose.
+- The client is a static export, so screens read their parameters from the query string.
+
 ## Server layers
 
 Each feature package contains its own layers:

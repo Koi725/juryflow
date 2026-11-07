@@ -1,0 +1,39 @@
+/*
+ * Design tokens: the single place for colours, radius, shadow and typography.
+ * Tailwind turns every --color-* into utilities (bg-accent, text-ink, border-line ...).
+ * One accent colour; the other colours are semantic (success, warning, danger).
+ */
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-canvas: #f3f5f9;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f8f9fc;
+  --color-line: #dde2ec;
+  --color-line-strong: #bcc4d4;
+
+  --color-ink: #1a2132;
+  --color-ink-muted: #556074;
+  --color-ink-faint: #6b7589;
+
+  --color-accent: #2c59df;
+  --color-accent-strong: #2147b8;
+  --color-accent-soft: #e7edfc;
+  --color-on-accent: #ffffff;
+
+  --color-success: #17724a;
+  --color-success-soft: #e0f3e9;
+  --color-warning: #8a5a05;
+  --color-warning-soft: #fcf0d4;
+  --color-danger: #b0231a;
+  --color-danger-soft: #fce6e3;
+
+  --color-sidebar: #151c2c;
+  --color-sidebar-ink: #c9d1e2;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-card: 0 1px 2px rgb(21 28 44 / 0.06), 0 1px 3px rgb(21 28 44 / 0.04);
+}

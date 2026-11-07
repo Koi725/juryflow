@@ -1,0 +1,30 @@
+import { routes } from "@/data/app-shell/routes";
+import type { ParticipantRole } from "@/types/defence/defence-types";
+
+export const defenceSessionContent = {
+  title: "Defence session record",
+  emptyTitle: "You have no defence session to record",
+  emptyBody: "Sessions appear here when you are on the jury of a scheduled defence.",
+  pickLabel: "Defence",
+  participantsCard: "Participants",
+  participantColumns: ["Name", "Role", "Present"],
+  roles: { STUDENT: "Student", JURY: "Jury member", SUPERVISOR: "Supervisor" } satisfies Record<ParticipantRole, string>,
+  timesCard: "Time used per party",
+  timeColumns: ["Party", "Planned (min)", "Used (min)"],
+  usedLabel: (party: string) => `Minutes used by ${party}`,
+  totals: (planned: number, used: number) => `Total planned ${planned} min, total used ${used} min.`,
+  behaviourCard: "Student behaviour",
+  behaviourLabel: (name: string) => name,
+  behaviourPlaceholder: "Notes on conduct and participation",
+  save: "Save record",
+  saved: "Record saved.",
+  close: "Close session",
+  closing: "Closing...",
+  closed: "Session closed. The project is now defended and ready for grading.",
+  closedNote: "This session is closed and cannot be changed.",
+  continueToGrading: "Continue to grading",
+  back: "Back to dashboard",
+  loadError: "The session could not be loaded",
+  dashboardHref: routes.professorDashboard,
+  gradingHref: routes.gradingSheet,
+};

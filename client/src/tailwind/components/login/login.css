@@ -1,0 +1,39 @@
+.login {
+  @apply mx-auto flex min-h-screen max-w-5xl flex-col justify-center gap-8 px-8 py-12;
+}
+.login__brand {
+  @apply text-4xl font-bold tracking-tight text-ink;
+}
+.login__tagline {
+  @apply mt-1 text-base text-ink-muted;
+}
+.login__panel {
+  @apply grid grid-cols-[22rem_1fr] gap-6;
+}
+.login__form {
+  @apply flex flex-col gap-4 rounded-lg border border-line bg-surface p-6 shadow-card;
+}
+.login__form-title {
+  @apply text-lg font-bold;
+}
+.login__demo {
+  @apply flex flex-col gap-3 rounded-lg border border-line bg-surface-alt p-6;
+}
+.login__demo-title {
+  @apply text-sm font-bold uppercase tracking-wide text-ink-muted;
+}
+.login__demo-hint {
+  @apply text-sm text-ink-muted;
+}
+.login__accounts {
+  @apply grid grid-cols-2 gap-3;
+}
+.login__accounts .btn {
+  @apply h-full w-full justify-start text-left;
+}
+.login__account {
+  @apply flex flex-col gap-0.5;
+}
+.login__account span {
+  @apply text-xs font-normal text-ink-muted;
+}

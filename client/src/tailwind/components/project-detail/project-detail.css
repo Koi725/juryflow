@@ -1,0 +1,27 @@
+.timeline {
+  @apply flex flex-col gap-2.5;
+}
+.timeline__step {
+  @apply flex items-center gap-3 text-sm text-ink-faint;
+}
+.timeline__dot {
+  @apply h-3 w-3 shrink-0 rounded-full border-2 border-line-strong bg-surface;
+}
+.timeline__step--done {
+  @apply text-ink-muted;
+}
+.timeline__step--done .timeline__dot {
+  @apply border-success bg-success;
+}
+.timeline__step--current {
+  @apply font-bold text-ink;
+}
+.timeline__step--current .timeline__dot {
+  @apply border-accent bg-accent-soft ring-2 ring-accent ring-offset-2;
+}
+.history__comment {
+  @apply mt-0.5 text-xs italic text-ink-muted;
+}
+.history__note {
+  @apply text-xs text-ink-muted;
+}
