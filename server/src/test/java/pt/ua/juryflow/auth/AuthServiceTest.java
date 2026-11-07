@@ -50,7 +50,8 @@ class AuthServiceTest {
                 passwordEncoder,
                 tokenFactory,
                 new AuthProperties(TTL),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                new LoginRateLimiter(new RateLimitProperties(5, 20, Duration.ofMinutes(15)), Clock.fixed(NOW, ZoneOffset.UTC)));
     }
 
     @Test
@@ -59,7 +60,7 @@ class AuthServiceTest {
         when(userRepository.findByUsername("prof")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("secret-pass", "stored-hash")).thenReturn(true);
 
-        LoginResponse response = service.login(new LoginRequest("prof", "secret-pass"));
+        LoginResponse response = service.login(new LoginRequest("prof", "secret-pass"), "127.0.0.1");
 
         ArgumentCaptor<AuthToken> saved = ArgumentCaptor.forClass(AuthToken.class);
         verify(authTokenRepository).save(saved.capture());
@@ -76,7 +77,7 @@ class AuthServiceTest {
         when(userRepository.findByUsername("ana")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("pw", "h")).thenReturn(true);
 
-        assertThat(service.login(new LoginRequest("  ana ", "pw")).user().username()).isEqualTo("ana");
+        assertThat(service.login(new LoginRequest("  ana ", "pw"), "127.0.0.1").user().username()).isEqualTo("ana");
     }
 
     @Test
@@ -85,7 +86,7 @@ class AuthServiceTest {
         when(userRepository.findByUsername("ana")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong", "h")).thenReturn(false);
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("ana", "wrong")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("ana", "wrong"), "127.0.0.1"))
                 .isInstanceOf(UnauthorizedException.class);
         verify(authTokenRepository, never()).save(any());
     }
@@ -94,7 +95,7 @@ class AuthServiceTest {
     void loginRejectsUnknownUserWithSameMessage() {
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("ghost", "pw")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("ghost", "pw"), "127.0.0.1"))
                 .isInstanceOf(UnauthorizedException.class)
                 .hasMessage("Invalid username or password");
     }
@@ -105,7 +106,7 @@ class AuthServiceTest {
         user.deactivate();
         when(userRepository.findByUsername("ana")).thenReturn(Optional.of(user));
 
-        assertThatThrownBy(() -> service.login(new LoginRequest("ana", "pw")))
+        assertThatThrownBy(() -> service.login(new LoginRequest("ana", "pw"), "127.0.0.1"))
                 .isInstanceOf(UnauthorizedException.class);
         verify(passwordEncoder, never()).matches(any(), any());
     }

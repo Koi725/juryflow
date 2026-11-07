@@ -46,7 +46,7 @@ class MilestoneServiceTest {
         when(milestoneRepository.maxPosition(5L)).thenReturn(2);
         when(milestoneRepository.save(any(Milestone.class))).thenAnswer(call -> call.getArgument(0));
 
-        var response = service.create(admin, 5L, new MilestoneRequest(" Final ", null, deadline, null));
+        var response = service.create(admin, 5L, new MilestoneRequest(" Final ", null, deadline, null, null));
 
         assertThat(response.position()).isEqualTo(3);
         assertThat(response.name()).isEqualTo("Final");
@@ -57,7 +57,7 @@ class MilestoneServiceTest {
         when(editionRepository.findById(5L)).thenReturn(Optional.of(edition));
         when(milestoneRepository.save(any(Milestone.class))).thenAnswer(call -> call.getArgument(0));
 
-        assertThat(service.create(admin, 5L, new MilestoneRequest("Final", "d", deadline, 7)).position()).isEqualTo(7);
+        assertThat(service.create(admin, 5L, new MilestoneRequest("Final", "d", deadline, 7, null)).position()).isEqualTo(7);
         verify(milestoneRepository, never()).maxPosition(5L);
     }
 
@@ -66,23 +66,23 @@ class MilestoneServiceTest {
         when(editionRepository.findById(5L)).thenReturn(Optional.of(edition));
         when(milestoneRepository.existsByEditionIdAndNameIgnoreCase(5L, "Final")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(admin, 5L, new MilestoneRequest("Final", "d", deadline, null)))
+        assertThatThrownBy(() -> service.create(admin, 5L, new MilestoneRequest("Final", "d", deadline, null, null)))
                 .isInstanceOf(ConflictException.class);
         verify(milestoneRepository, never()).save(any());
     }
 
     @Test
     void updateKeepsPositionWhenOmittedAndRejectsNameOfAnotherMilestone() {
-        Milestone milestone = new Milestone(edition, "Old", "d", deadline, 4);
+        Milestone milestone = new Milestone(edition, "Old", "d", deadline, 4, MilestoneType.INTERMEDIATE);
         when(editionRepository.findById(5L)).thenReturn(Optional.of(edition));
         when(milestoneRepository.findByIdAndEditionId(9L, 5L)).thenReturn(Optional.of(milestone));
 
-        service.update(admin, 5L, 9L, new MilestoneRequest("New", "d", deadline, null));
+        service.update(admin, 5L, 9L, new MilestoneRequest("New", "d", deadline, null, null));
         assertThat(milestone.getPosition()).isEqualTo(4);
         assertThat(milestone.getName()).isEqualTo("New");
 
         when(milestoneRepository.existsByEditionIdAndNameIgnoreCaseAndIdNot(5L, "Taken", 9L)).thenReturn(true);
-        assertThatThrownBy(() -> service.update(admin, 5L, 9L, new MilestoneRequest("Taken", "d", deadline, null)))
+        assertThatThrownBy(() -> service.update(admin, 5L, 9L, new MilestoneRequest("Taken", "d", deadline, null, null)))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -97,7 +97,7 @@ class MilestoneServiceTest {
 
     @Test
     void nonAdminsAreRefused() {
-        var request = new MilestoneRequest("x", "d", deadline, null);
+        var request = new MilestoneRequest("x", "d", deadline, null, null);
         assertThatThrownBy(() -> service.list(student, 5L)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.create(student, 5L, request)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.update(student, 5L, 9L, request)).isInstanceOf(ForbiddenException.class);
