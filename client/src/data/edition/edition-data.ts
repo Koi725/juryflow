@@ -1,4 +1,4 @@
-import type { Course, Criterion, Edition, EditionComparison, EditionSettings, Milestone } from "@/types/edition/edition-types";
+import type { Course, Criterion, Edition, EditionComparisonRow, EditionSettings, Milestone } from "@/types/edition/edition-types";
 
 export const courseSeed: Course[] = [
   { id: 1, code: "PROJ", name: "Project course" },
@@ -35,7 +35,25 @@ export const scaleSeed: Record<number, EditionSettings["scale"]> = {
   2: { min: 0, max: 20 },
 };
 
-/** Figures of past editions whose projects are not part of the mock data. */
-export const archivedComparisons: Record<number, Pick<EditionComparison, "projects" | "closed" | "averageFinalGrade">> = {
-  1: { projects: 12, closed: 12, averageFinalGrade: 14.6 },
+const buckets = (a: number, b: number, c: number, d: number) => [
+  { label: "0-9.4", count: a },
+  { label: "9.5-13.4", count: b },
+  { label: "13.5-16.4", count: c },
+  { label: "16.5-20", count: d },
+];
+
+/** Demo figures for the comparison screen, by course id. */
+export const comparisonSeed: Record<number, EditionComparisonRow[]> = {
+  1: [
+    {
+      editionId: 2, academicYear: "2026/2027", students: 24,
+      projects: { total: 7, byState: { PROPOSED: 1, UNDER_EVALUATION: 1, CHANGES_REQUESTED: 1, SUPERVISOR_ASSIGNED: 1, IN_PROGRESS: 2, FINAL_SUBMITTED: 1 } },
+      approvalRate: 0.71, averageDaysToApproval: 4.5, averageFinalGrade: null, gradeDistribution: buckets(0, 0, 0, 0),
+    },
+    {
+      editionId: 1, academicYear: "2025/2026", students: 26,
+      projects: { total: 12, byState: { REJECTED: 2, CLOSED: 10 } },
+      approvalRate: 0.83, averageDaysToApproval: 6.2, averageFinalGrade: 14.6, gradeDistribution: buckets(1, 4, 13, 8),
+    },
+  ],
 };

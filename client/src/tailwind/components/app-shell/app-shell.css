@@ -43,3 +43,18 @@
 .shell__main {
   @apply mx-auto flex w-full max-w-6xl flex-col gap-6 px-8 py-8;
 }
+.connection {
+  @apply inline-flex items-center gap-2 text-xs font-medium text-ink-muted;
+}
+.connection__dot {
+  @apply h-2 w-2 rounded-full bg-ink-faint;
+}
+.connection--up .connection__dot {
+  @apply bg-success;
+}
+.connection--down {
+  @apply text-danger;
+}
+.connection--down .connection__dot {
+  @apply bg-danger;
+}

@@ -24,7 +24,7 @@ describe("DevScreens", () => {
     }
   });
 
-  it("covers the 14 screens of the low-fidelity prototype", () => {
-    expect(c.screens.map((s) => s.number)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+  it("covers the 14 screens of the low-fidelity prototype and the edition comparison", () => {
+    expect(c.screens.map((s) => s.number)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
   });
 });

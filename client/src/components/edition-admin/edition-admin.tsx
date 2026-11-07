@@ -9,7 +9,6 @@ import { useServices } from "@/hooks/use-services";
 import { formatDateTime, fromInputValue, toInputValue } from "@/lib/format";
 import { errorMessage, fieldErrorsOf } from "@/services/common/service-errors";
 import { validateCourse, validateCriteria, validateMilestone, validateNewEdition, WEIGHT_TOTAL } from "@/services/edition/edition-validation";
-import { formatGrade } from "@/services/grading/grade-calculator";
 import type { Actor, FieldErrors } from "@/types/common/common-types";
 import type { CriterionInput, EditionSettings, Milestone, MilestoneType } from "@/types/edition/edition-types";
 import type { EditionAdminView } from "@/types/edition-admin/edition-admin-types";
@@ -134,7 +133,10 @@ function CriteriaEditor({ settings, actor, notify, onSaved }: EditorProps) {
   const total = Math.round(criteria.reduce((sum, item) => sum + (Number.isFinite(item.weight) ? item.weight : 0), 0) * 100) / 100;
   const update = (index: number, patch: Partial<CriterionInput>) => setCriteria(criteria.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
+  const locked = settings.locked;
+
   const save = async () => {
+    if (locked) return;
     const found = validateCriteria(criteria, scale);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -151,18 +153,19 @@ function CriteriaEditor({ settings, actor, notify, onSaved }: EditorProps) {
 
   return (
     <Card title={c.criteriaCard(`${settings.edition.courseName} ${settings.edition.academicYear}`)}>
+      {locked && <Alert tone="warning" title={c.criteriaLockedTitle}>{c.criteriaLocked}</Alert>}
       <Table head={[c.criterionName, c.criterionWeight, ""]}>
         {criteria.map((item, index) => (
           <tr key={item.id ?? `new-${index}`}>
             <td>
-              <input aria-label={`${c.criterionName} ${index + 1}`} className={errors[`name-${index}`] ? "input input--invalid" : "input"} value={item.name} onChange={(e) => update(index, { name: e.target.value })} />
+              <input aria-label={`${c.criterionName} ${index + 1}`} disabled={locked} className={errors[`name-${index}`] ? "input input--invalid" : "input"} value={item.name} onChange={(e) => update(index, { name: e.target.value })} />
               {errors[`name-${index}`] && <p className="field__error" role="alert">{errors[`name-${index}`]}</p>}
             </td>
             <td>
-              <input aria-label={`${c.criterionWeight} ${index + 1}`} type="number" step="0.01" className={errors[`weight-${index}`] ? "input input--small input--invalid" : "input input--small"} value={Number.isFinite(item.weight) ? item.weight : ""} onChange={(e) => update(index, { weight: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
+              <input aria-label={`${c.criterionWeight} ${index + 1}`} disabled={locked} type="number" step="0.01" className={errors[`weight-${index}`] ? "input input--small input--invalid" : "input input--small"} value={Number.isFinite(item.weight) ? item.weight : ""} onChange={(e) => update(index, { weight: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
               {errors[`weight-${index}`] && <p className="field__error" role="alert">{errors[`weight-${index}`]}</p>}
             </td>
-            <td><Button variant="ghost" onClick={() => setCriteria(criteria.filter((_, i) => i !== index))}>{c.removeCriterion}</Button></td>
+            <td><Button variant="ghost" disabled={locked} onClick={() => setCriteria(criteria.filter((_, i) => i !== index))}>{c.removeCriterion}</Button></td>
           </tr>
         ))}
         <tr>
@@ -175,17 +178,17 @@ function CriteriaEditor({ settings, actor, notify, onSaved }: EditorProps) {
 
       <div className="edition__scale">
         <Field label={c.scaleMin}>
-          {({ id }) => <input id={id} type="number" className="input input--small" value={scale.min} onChange={(e) => setScale({ ...scale, min: Number(e.target.value) })} />}
+          {({ id }) => <input id={id} type="number" disabled={locked} className="input input--small" value={scale.min} onChange={(e) => setScale({ ...scale, min: Number(e.target.value) })} />}
         </Field>
         <Field label={c.scaleMax} error={errors.scale}>
-          {({ id }) => <input id={id} type="number" className="input input--small" value={scale.max} onChange={(e) => setScale({ ...scale, max: Number(e.target.value) })} />}
+          {({ id }) => <input id={id} type="number" disabled={locked} className="input input--small" value={scale.max} onChange={(e) => setScale({ ...scale, max: Number(e.target.value) })} />}
         </Field>
       </div>
       <p className="edition__formula"><strong>{c.formula}.</strong> {c.formulaText}</p>
 
       <div className="form-actions">
-        <Button onClick={() => setCriteria([...criteria, { name: "", weight: 0 }])}>{c.addCriterion}</Button>
-        <Button variant="primary" onClick={save}>{c.saveCriteria}</Button>
+        <Button disabled={locked} onClick={() => setCriteria([...criteria, { name: "", weight: 0 }])}>{c.addCriterion}</Button>
+        <Button variant="primary" disabled={locked} onClick={save}>{c.saveCriteria}</Button>
       </div>
     </Card>
   );
@@ -194,7 +197,6 @@ function CriteriaEditor({ settings, actor, notify, onSaved }: EditorProps) {
 export function EditionAdmin() {
   const actor = useActor();
   const { editions } = useServices();
-  const showFigures = editions.capabilities.comparison;
   const [selected, setSelected] = useState<number | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -207,18 +209,17 @@ export function EditionAdmin() {
   const view = useAsync<EditionAdminView>(async () => {
     const all = await editions.listEditions();
     const editionId = selected ?? all[0]?.id ?? null;
-    const [courses, comparison, settings] = await Promise.all([
+    const [courses, settings] = await Promise.all([
       editions.listCourses(),
-      editions.compare(),
       editionId === null ? Promise.resolve(null) : editions.getSettings(editionId),
     ]);
-    return { courses, comparison, settings };
+    return { courses, editions: all, settings };
   }, [selected]);
 
   if (view.loading && !view.data) return <Loading />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
-  const { courses, comparison: rows, settings } = view.data;
+  const { courses, editions: rows, settings } = view.data;
   const notify: Notify = {
     success: (text) => { setFailure(null); setSuccess(text); },
     failure: (text) => { setSuccess(null); setFailure(text); },
@@ -242,7 +243,7 @@ export function EditionAdmin() {
 
   const createEdition = async () => {
     const input = { courseId: Number(courseId), academicYear: year };
-    const found = validateNewEdition(input, rows.map((row) => row.edition));
+    const found = validateNewEdition(input, rows);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     try {
@@ -265,16 +266,13 @@ export function EditionAdmin() {
       {failure && <Alert tone="danger">{failure}</Alert>}
 
       <Card title={c.editionsCard}>
-        <Table head={showFigures ? c.editionColumns : c.editionColumnsBasic}>
-          {rows.map((row) => (
-            <tr key={row.edition.id}>
-              <td>{row.edition.courseName}</td>
-              <td>{row.edition.academicYear}</td>
-              {showFigures && <td>{row.projects}</td>}
-              {showFigures && <td>{row.closed}</td>}
-              {showFigures && <td>{row.averageFinalGrade === null ? c.noGrade : formatGrade(row.averageFinalGrade)}</td>}
+        <Table head={c.editionColumns}>
+          {rows.map((edition) => (
+            <tr key={edition.id}>
+              <td>{edition.courseName}</td>
+              <td>{edition.academicYear}</td>
               <td>
-                {row.edition.id === settings?.edition.id ? <Badge tone="accent">{c.managing}</Badge> : <Button variant="ghost" onClick={() => setSelected(row.edition.id)}>{c.manage}</Button>}
+                {edition.id === settings?.edition.id ? <Badge tone="accent">{c.managing}</Badge> : <Button variant="ghost" onClick={() => setSelected(edition.id)}>{c.manage}</Button>}
               </td>
             </tr>
           ))}

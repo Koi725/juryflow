@@ -5,7 +5,7 @@ import type {
   CriterionInput,
   Edition,
   EditionCapabilities,
-  EditionComparison,
+  EditionComparisonRow,
   EditionSettings,
   GradingScale,
   MilestoneInput,
@@ -35,6 +35,6 @@ export interface EditionService {
   /** Replaces the whole criteria set. Weights must add up to 100. */
   saveCriteria(actor: Actor, editionId: number, criteria: CriterionInput[], scale: GradingScale): Promise<EditionSettings>;
 
-  /** Editions are isolated but comparable (not available from the API yet). */
-  compare(): Promise<EditionComparison[]>;
+  /** The editions of one course side by side (any professor). Figures come from the server. */
+  compareEditions(courseId: number): Promise<EditionComparisonRow[]>;
 }

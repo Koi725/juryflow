@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/services/common/access";
-import { NotFoundError, ValidationError } from "@/services/common/service-errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/services/common/service-errors";
 import type { EditionService } from "@/services/edition/edition-service";
 import { validateCourse, validateCriteria, validateMilestone, validateNewEdition } from "@/services/edition/edition-validation";
 import type { Actor } from "@/types/common/common-types";
@@ -10,7 +10,7 @@ import type {
   CriterionInput,
   Edition,
   EditionCapabilities,
-  EditionComparison,
+  EditionComparisonRow,
   EditionSettings,
   GradingScale,
   Milestone,
@@ -25,18 +25,15 @@ export type EditionSeed = {
   criteria: Criterion[];
   scales: Record<number, GradingScale>;
   activeEditionId: number;
-  archived: Record<number, Pick<EditionComparison, "projects" | "closed" | "averageFinalGrade">>;
+  /** Comparison figures by course id (static demo data). */
+  comparisons: Record<number, EditionComparisonRow[]>;
 };
-
-type Figures = Pick<EditionComparison, "projects" | "closed" | "averageFinalGrade">;
-
-export type ActiveEditionStats = () => Figures | Promise<Figures>;
 
 const DEFAULT_SCALE: GradingScale = { min: 0, max: 20 };
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 export class MockEditionService implements EditionService {
-  readonly capabilities: EditionCapabilities = { milestoneType: true, comparison: true };
+  readonly capabilities: EditionCapabilities = { milestoneType: true };
 
   private courses: Course[];
   private editions: Edition[];
@@ -45,10 +42,10 @@ export class MockEditionService implements EditionService {
   private scales: Record<number, GradingScale>;
   private nextId = 1000;
 
-  constructor(
-    private readonly seed: EditionSeed,
-    private readonly activeStats: ActiveEditionStats,
-  ) {
+  /** The grading mock tells whether a jury sheet of the edition was submitted (criteria are then locked). */
+  private lockProbe: (editionId: number) => boolean = () => false;
+
+  constructor(private readonly seed: EditionSeed) {
     this.courses = seed.courses.map((c) => ({ ...c }));
     this.editions = seed.editions.map((e) => ({ ...e }));
     this.milestones = seed.milestones.map((m) => ({ ...m }));
@@ -144,6 +141,7 @@ export class MockEditionService implements EditionService {
   async saveCriteria(actor: Actor, editionId: number, criteria: CriterionInput[], scale: GradingScale): Promise<EditionSettings> {
     requireAdmin(actor);
     this.requireEdition(editionId);
+    if (this.lockProbe(editionId)) throw new ConflictError("A jury sheet was already submitted, so the criteria cannot be changed any more", "CRITERIA_LOCKED");
     const errors = validateCriteria(criteria, scale);
     if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 
@@ -163,13 +161,14 @@ export class MockEditionService implements EditionService {
     return this.settingsOf(editionId);
   }
 
-  async compare(): Promise<EditionComparison[]> {
-    const rows: EditionComparison[] = [];
-    for (const edition of await this.listEditions()) {
-      const figures = edition.id === this.seed.activeEditionId ? await this.activeStats() : this.seed.archived[edition.id];
-      rows.push({ edition, ...(figures ?? { projects: 0, closed: 0, averageFinalGrade: null }) });
-    }
-    return rows;
+  async compareEditions(courseId: number): Promise<EditionComparisonRow[]> {
+    if (!this.courses.some((c) => c.id === courseId)) throw new NotFoundError("Course not found");
+    const rows = this.seed.comparisons[courseId] ?? [];
+    return rows.map((row) => ({ ...row, projects: { ...row.projects, byState: { ...row.projects.byState } }, gradeDistribution: row.gradeDistribution.map((b) => ({ ...b })) }));
+  }
+
+  setLockProbe(probe: (editionId: number) => boolean): void {
+    this.lockProbe = probe;
   }
 
   private settingsOf(editionId: number): EditionSettings {
@@ -184,6 +183,7 @@ export class MockEditionService implements EditionService {
       criteria: criteria.map((c) => ({ ...c })),
       totalWeight,
       complete: totalWeight === 100,
+      locked: this.lockProbe(editionId),
       scale: { ...(this.scales[editionId] ?? DEFAULT_SCALE) },
       formula: "WEIGHTED_AVERAGE_THEN_MEAN",
     };

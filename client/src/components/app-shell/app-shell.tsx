@@ -9,6 +9,7 @@ import { Alert, Badge, Button, Loading } from "@/components/ui";
 import { adminNav, professorNav, shellContent, studentNav } from "@/data/app-shell/app-shell-content";
 import { homeFor, routes } from "@/data/app-shell/routes";
 import { useAsync } from "@/hooks/use-async";
+import { useConnection } from "@/hooks/use-health";
 import { useServices } from "@/hooks/use-services";
 import { devPagesEnabled } from "@/lib/dev-flags";
 import type { NavGroup, ShellArea } from "@/types/app-shell/app-shell-types";
@@ -33,6 +34,7 @@ export function AppShell({ area, children }: { area: ShellArea; children: ReactN
   const pathname = normalise(usePathname());
   const { user, status, logout } = useAuth();
   const { editions, dataSource } = useServices();
+  const connection = useConnection();
   const mustChangePassword = user?.mustChangePassword === true;
   // A pending password change blocks every other endpoint, so nothing else is loaded until it is done.
   const edition = useAsync(() => (user && !mustChangePassword ? editions.getActiveEdition() : Promise.resolve(null)), [user?.id, mustChangePassword]);
@@ -92,6 +94,12 @@ export function AppShell({ area, children }: { area: ShellArea; children: ReactN
               </span>
             )}
             {dataSource === "mock" && <Badge tone="warning">{shellContent.mockNotice}</Badge>}
+            {dataSource === "api" && (
+              <span className={`connection connection--${connection}`} role="status" aria-label={shellContent.connection[connection]}>
+                <span className="connection__dot" aria-hidden="true" />
+                {shellContent.connection[connection]}
+              </span>
+            )}
           </div>
           <div className="shell__user">
             <div className="shell__who">

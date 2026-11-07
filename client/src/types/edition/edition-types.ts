@@ -76,16 +76,11 @@ export type EditionSettings = {
   /** Mirrors CriteriaResponse.totalWeight / complete. */
   totalWeight: number;
   complete: boolean;
+  /** True once a jury sheet of the edition was submitted: the criteria can no longer be changed. */
+  locked: boolean;
   scale: GradingScale;
   /** Only one formula exists: weighted average per jury member, then mean across members. */
   formula: "WEIGHTED_AVERAGE_THEN_MEAN";
-};
-
-export type EditionComparison = {
-  edition: Edition;
-  projects: number;
-  closed: number;
-  averageFinalGrade: number | null;
 };
 
 export type NewEditionInput = {
@@ -93,8 +88,29 @@ export type NewEditionInput = {
   academicYear: string;
 };
 
-/** What the active data source can do. The API has no milestone type and no comparison figures yet. */
+/** What the active data source can do. */
 export type EditionCapabilities = {
   milestoneType: boolean;
-  comparison: boolean;
+};
+
+/** A projects-by-state count: keys are workflow states. */
+export type StateCounts = Record<string, number>;
+
+export type GradeBucket = {
+  /** For example "13.5-16.4". */
+  label: string;
+  count: number;
+};
+
+/** One edition in a comparison (GET /api/courses/{courseId}/editions/comparison). */
+export type EditionComparisonRow = {
+  editionId: number;
+  academicYear: string;
+  students: number;
+  projects: { total: number; byState: StateCounts };
+  /** 0 to 1. */
+  approvalRate: number;
+  averageDaysToApproval: number | null;
+  averageFinalGrade: number | null;
+  gradeDistribution: GradeBucket[];
 };

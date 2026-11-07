@@ -10,7 +10,7 @@ import { validateScores } from "@/services/grading/grading-validation";
 import { MockProjectService } from "@/services/project/mock-project-service";
 import { DEMO_NOW } from "@/data/common/common-data";
 import { defenceSeed, sessionSeed } from "@/data/defence/defence-data";
-import { ACTIVE_EDITION_ID, archivedComparisons, courseSeed, criterionSeed, editionSeed, milestoneSeed, scaleSeed } from "@/data/edition/edition-data";
+import { ACTIVE_EDITION_ID, comparisonSeed, courseSeed, criterionSeed, editionSeed, milestoneSeed, scaleSeed } from "@/data/edition/edition-data";
 import { scoreSeed } from "@/data/grading/grading-data";
 import { eventSeed, projectSeed } from "@/data/project/project-data";
 import { userSeed } from "@/data/user/user-data";
@@ -87,8 +87,7 @@ describe("MockGradingService", () => {
     projects = new MockProjectService(projectSeed, eventSeed, users, clock, ACTIVE_EDITION_ID);
     defences = new MockDefenceService(defenceSeed, sessionSeed, projects, users, clock);
     const editions = new MockEditionService(
-      { courses: courseSeed, editions: editionSeed, milestones: milestoneSeed, criteria: criterionSeed, scales: scaleSeed, activeEditionId: ACTIVE_EDITION_ID, archived: archivedComparisons },
-      () => ({ projects: 0, closed: 0, averageFinalGrade: null }),
+      { courses: courseSeed, editions: editionSeed, milestones: milestoneSeed, criteria: criterionSeed, scales: scaleSeed, activeEditionId: ACTIVE_EDITION_ID, comparisons: comparisonSeed },
     );
     service = new MockGradingService(scoreSeed, projects, defences, editions, users);
   });

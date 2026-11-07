@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ForbiddenError, ValidationError } from "@/services/common/service-errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/services/common/service-errors";
 import { MockEditionService } from "@/services/edition/mock-edition-service";
 import { validateCriteria, validateMilestone, validateNewEdition } from "@/services/edition/edition-validation";
-import { archivedComparisons, ACTIVE_EDITION_ID, courseSeed, criterionSeed, editionSeed, milestoneSeed, scaleSeed } from "@/data/edition/edition-data";
+import { comparisonSeed, ACTIVE_EDITION_ID, courseSeed, criterionSeed, editionSeed, milestoneSeed, scaleSeed } from "@/data/edition/edition-data";
 import type { Actor } from "@/types/common/common-types";
 
 const admin: Actor = { userId: 1, role: "PROFESSOR", admin: true };
@@ -17,9 +17,8 @@ function createService() {
       criteria: criterionSeed,
       scales: scaleSeed,
       activeEditionId: ACTIVE_EDITION_ID,
-      archived: archivedComparisons,
+      comparisons: comparisonSeed,
     },
-    () => ({ projects: 7, closed: 0, averageFinalGrade: null }),
   );
 }
 
@@ -99,10 +98,19 @@ describe("MockEditionService", () => {
     expect(settings.scale).toEqual({ min: 0, max: 10 });
   });
 
-  it("compares editions using live figures for the active one", async () => {
-    const rows = await service.compare();
+  it("compares the editions of a course side by side", async () => {
+    const rows = await service.compareEditions(1);
 
-    expect(rows.find((r) => r.edition.id === 2)?.projects).toBe(7);
-    expect(rows.find((r) => r.edition.id === 1)?.averageFinalGrade).toBe(14.6);
+    expect(rows.map((r) => r.academicYear)).toEqual(["2026/2027", "2025/2026"]);
+    expect(rows[1]).toMatchObject({ averageFinalGrade: 14.6, projects: { total: 12 } });
+    expect(rows[1].gradeDistribution.map((b) => b.count)).toEqual([1, 4, 13, 8]);
+    await expect(service.compareEditions(99)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("locks the criteria once a jury sheet was submitted", async () => {
+    service.setLockProbe(() => true);
+
+    expect((await service.getSettings(2)).locked).toBe(true);
+    await expect(service.saveCriteria(admin, 2, [{ name: "Only", weight: 100 }], { min: 0, max: 20 })).rejects.toMatchObject({ code: "CRITERIA_LOCKED" });
   });
 });
