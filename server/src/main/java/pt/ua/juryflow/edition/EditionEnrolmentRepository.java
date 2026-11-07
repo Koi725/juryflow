@@ -17,4 +17,6 @@ public interface EditionEnrolmentRepository extends JpaRepository<EditionEnrolme
     List<EditionEnrolment> findByEditionIdWithStudent(@Param("editionId") Long editionId);
 
     long deleteByEditionIdAndStudentId(Long editionId, Long studentId);
+
+    boolean existsByEditionId(Long editionId);
 }

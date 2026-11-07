@@ -21,6 +21,13 @@ class AuthToken {
   expiresAt
   revoked
 }
+class AuthEvent <<append-only>> {
+  username : as typed
+  success
+  failureReason
+  address : client address
+  createdAt
+}
 class Course {
   code : unique
   name
@@ -55,7 +62,7 @@ class ProjectMember {
   active
 }
 class ProjectEvent <<append-only>> {
-  action
+  action : e.g. SUPERVISOR_REASSIGNED
   fromState
   toState
   comment
@@ -104,6 +111,7 @@ class FinalGrade <<immutable snapshot>> {
 }
 
 User "1" -- "*" AuthToken
+User "0..1" -- "*" AuthEvent : login attempts
 Course "1" -- "*" Edition
 Edition "1" -- "*" EditionEnrolment
 User "1" -- "*" EditionEnrolment : student

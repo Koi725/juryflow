@@ -6,8 +6,11 @@ import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.juryflow.audit.FailureReason;
+import pt.ua.juryflow.audit.LoginAuditService;
 import pt.ua.juryflow.auth.dto.LoginRequest;
 import pt.ua.juryflow.auth.dto.LoginResponse;
+import pt.ua.juryflow.common.error.TooManyRequestsException;
 import pt.ua.juryflow.common.error.UnauthorizedException;
 import pt.ua.juryflow.user.User;
 import pt.ua.juryflow.user.UserRepository;
@@ -25,6 +28,7 @@ public class AuthService {
     private final AuthProperties properties;
     private final Clock clock;
     private final LoginRateLimiter rateLimiter;
+    private final LoginAuditService audit;
 
     public AuthService(
             UserRepository userRepository,
@@ -33,7 +37,8 @@ public class AuthService {
             TokenFactory tokenFactory,
             AuthProperties properties,
             Clock clock,
-            LoginRateLimiter rateLimiter) {
+            LoginRateLimiter rateLimiter,
+            LoginAuditService audit) {
         this.userRepository = userRepository;
         this.authTokenRepository = authTokenRepository;
         this.passwordEncoder = passwordEncoder;
@@ -41,22 +46,29 @@ public class AuthService {
         this.properties = properties;
         this.clock = clock;
         this.rateLimiter = rateLimiter;
+        this.audit = audit;
     }
 
     /** Failed attempts are counted per username and per client address; too many in a row answer 429. */
     @Transactional
     public LoginResponse login(LoginRequest request, String clientAddress) {
         String username = request.username().trim();
-        rateLimiter.checkAllowed(username, clientAddress);
-        User user = userRepository.findByUsername(username)
-                .filter(User::isActive)
-                .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
-                .orElse(null);
-        if (user == null) {
+        try {
+            rateLimiter.checkAllowed(username, clientAddress);
+        } catch (TooManyRequestsException e) {
+            audit.recordFailure(null, username, FailureReason.RATE_LIMITED, clientAddress);
+            throw e;
+        }
+        User found = userRepository.findByUsername(username).orElse(null);
+        FailureReason failure = failureOf(found, request.password());
+        if (failure != null) {
             rateLimiter.recordFailure(username, clientAddress);
+            audit.recordFailure(found == null ? null : found.getId(), username, failure, clientAddress);
             throw new UnauthorizedException(INVALID_CREDENTIALS);
         }
+        User user = found;
         rateLimiter.recordSuccess(username);
+        audit.recordSuccess(user.getId(), username, clientAddress);
 
         Instant now = clock.instant();
         Instant expiresAt = now.plus(properties.tokenTtl());
@@ -64,6 +76,16 @@ public class AuthService {
         authTokenRepository.save(new AuthToken(issued.hash(), user, now, expiresAt));
 
         return LoginResponse.bearer(issued.rawValue(), expiresAt, UserResponse.from(user));
+    }
+
+    private FailureReason failureOf(User user, String password) {
+        if (user == null) {
+            return FailureReason.UNKNOWN_USER;
+        }
+        if (!user.isActive()) {
+            return FailureReason.INACTIVE_USER;
+        }
+        return passwordEncoder.matches(password, user.getPasswordHash()) ? null : FailureReason.WRONG_PASSWORD;
     }
 
     /** Resolves a raw bearer token to its caller, or empty if unknown, expired, revoked or the user is inactive. */

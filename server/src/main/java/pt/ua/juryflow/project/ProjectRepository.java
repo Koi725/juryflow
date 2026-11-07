@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ProjectRepository extends JpaRepository<Project, Long> {
 
+    boolean existsByEditionId(Long editionId);
+
     @EntityGraph(attributePaths = {"edition", "edition.course", "supervisor", "members", "members.student"})
     @Query("select p from Project p where p.id = :id")
     Optional<Project> findWithDetailsById(@Param("id") Long id);

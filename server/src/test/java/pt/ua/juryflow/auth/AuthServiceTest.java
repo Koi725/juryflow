@@ -19,8 +19,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import pt.ua.juryflow.audit.FailureReason;
+import pt.ua.juryflow.audit.LoginAuditService;
 import pt.ua.juryflow.auth.dto.LoginRequest;
 import pt.ua.juryflow.auth.dto.LoginResponse;
+import pt.ua.juryflow.common.error.TooManyRequestsException;
 import pt.ua.juryflow.common.error.UnauthorizedException;
 import pt.ua.juryflow.user.Role;
 import pt.ua.juryflow.user.User;
@@ -38,6 +41,8 @@ class AuthServiceTest {
     private AuthTokenRepository authTokenRepository;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private LoginAuditService audit;
 
     private final TokenFactory tokenFactory = new TokenFactory();
     private AuthService service;
@@ -51,7 +56,8 @@ class AuthServiceTest {
                 tokenFactory,
                 new AuthProperties(TTL),
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                new LoginRateLimiter(new RateLimitProperties(5, 20, Duration.ofMinutes(15)), Clock.fixed(NOW, ZoneOffset.UTC)));
+                new LoginRateLimiter(new RateLimitProperties(5, 20, Duration.ofMinutes(15)), Clock.fixed(NOW, ZoneOffset.UTC)),
+                audit);
     }
 
     @Test
@@ -170,5 +176,61 @@ class AuthServiceTest {
         service.logout(new AuthenticatedUser(1L, "ana", Role.STUDENT, false, 7L));
 
         assertThat(token.isRevoked()).isTrue();
+    }
+
+    @Test
+    void aSuccessfulLoginIsAudited() {
+        User user = User.professor("prof", "stored-hash", "Prof One", "prof@example.com");
+        when(userRepository.findByUsername("prof")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("secret-pass", "stored-hash")).thenReturn(true);
+
+        service.login(new LoginRequest(" prof ", "secret-pass"), "10.1.2.3");
+
+        verify(audit).recordSuccess(user.getId(), "prof", "10.1.2.3");
+    }
+
+    @Test
+    void aWrongPasswordIsAuditedWithTheUserId() {
+        User user = User.student("ana", "h", "Ana", "ana@example.com", "100001");
+        when(userRepository.findByUsername("ana")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "h")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("ana", "wrong"), "10.1.2.3"))
+                .isInstanceOf(UnauthorizedException.class);
+
+        verify(audit).recordFailure(user.getId(), "ana", FailureReason.WRONG_PASSWORD, "10.1.2.3");
+    }
+
+    @Test
+    void anUnknownUserAndAnInactiveUserAreAuditedWithTheirReason() {
+        when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
+        User inactive = User.student("old", "h", "Old", "old@example.com", "100002");
+        inactive.deactivate();
+        when(userRepository.findByUsername("old")).thenReturn(Optional.of(inactive));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("ghost", "pw"), "10.1.2.3"))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> service.login(new LoginRequest("old", "pw"), "10.1.2.3"))
+                .isInstanceOf(UnauthorizedException.class);
+
+        verify(audit).recordFailure(null, "ghost", FailureReason.UNKNOWN_USER, "10.1.2.3");
+        verify(audit).recordFailure(inactive.getId(), "old", FailureReason.INACTIVE_USER, "10.1.2.3");
+        verify(audit, never()).recordSuccess(any(), any(), any());
+    }
+
+    @Test
+    void aBlockedAttemptIsAuditedAndNeverReachesThePasswordCheck() {
+        LoginRateLimiter strict = new LoginRateLimiter(
+                new RateLimitProperties(1, 20, Duration.ofMinutes(15)), Clock.fixed(NOW, ZoneOffset.UTC));
+        AuthService blocking = new AuthService(userRepository, authTokenRepository, passwordEncoder, tokenFactory,
+                new AuthProperties(TTL), Clock.fixed(NOW, ZoneOffset.UTC), strict, audit);
+        when(userRepository.findByUsername("ana")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> blocking.login(new LoginRequest("ana", "pw"), "10.1.2.3"))
+                .isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> blocking.login(new LoginRequest("ana", "pw"), "10.1.2.3"))
+                .isInstanceOf(TooManyRequestsException.class);
+
+        verify(audit).recordFailure(null, "ana", FailureReason.RATE_LIMITED, "10.1.2.3");
     }
 }

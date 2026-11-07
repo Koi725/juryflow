@@ -9,6 +9,8 @@ public interface EditionRepository extends JpaRepository<Edition, Long> {
 
     boolean existsByCourseIdAndAcademicYear(Long courseId, String academicYear);
 
+    boolean existsByCourseIdAndAcademicYearAndIdNot(Long courseId, String academicYear, Long id);
+
     List<Edition> findByCourseIdOrderByAcademicYearDesc(Long courseId);
 
     List<Edition> findAllByOrderByAcademicYearDescIdDesc();

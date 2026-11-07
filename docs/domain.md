@@ -8,6 +8,7 @@ Everything below is implemented: accounts, courses and editions, the project wor
 | --- | --- |
 | User | `STUDENT` or `PROFESSOR`; `is_admin` flag only valid on professors; `active` flag; `student_number` (unique, required for students); `must_change_password` |
 | AuthToken | SHA-256 hash of an opaque token, expiry, revoked flag |
+| AuthEvent | Append-only login attempt: user (nullable), username typed, success or failure reason, address, time |
 | Course | Unique `code`, `name` |
 | Edition | A course in an academic year (`2025/2026`); unique per course + year. Isolates all data below |
 | EditionEnrolment | Links a student to an edition (`edition_students`); unique per edition + student |
@@ -43,7 +44,7 @@ All endpoints in this section are admin-only (administrator professor); the chec
 ### Courses and editions
 
 - Course `code` is unique ignoring case; `code` and `name` can be updated.
-- An edition belongs to one course and one academic year (`YYYY/YYYY`); the pair is unique, so "same course, same year" cannot exist twice, while the same year in another course or another year in the same course are separate editions. Editions cannot be updated or deleted yet.
+- An edition belongs to one course and one academic year (`YYYY/YYYY`); the pair is unique, so "same course, same year" cannot exist twice, while the same year in another course or another year in the same course are separate editions. An admin can correct the academic year (`PUT /api/editions/{id}`, same format rule, pair stays unique). An edition can be deleted only while it was never used: no enrolments, no projects (a rejected proposal counts) and no submitted files, otherwise 409 `EDITION_NOT_EMPTY`; its unused milestones and criteria are removed with it.
 - Everything below hangs off an edition and is never shared between editions. Items are always looked up by edition id and item id together, so an item of edition A is a 404 through edition B.
 
 ### Enrolment
@@ -112,6 +113,8 @@ Allowed transitions (12), and what causes each:
 
 `REJECTED` and `CLOSED` are terminal. The state machine is one class (`ProjectWorkflow`: an enum plus the table above). The `Project` entity only changes state through it, and `ProjectWorkflowService.transition` is the single transactional method that validates the move, applies it and writes the `project_event` row. Any other move answers **409** with code `ILLEGAL_TRANSITION`. Actions that do not change the state (a comment, an acknowledgement, a reschedule) also write a `project_event` with no states.
 
+**Supervisor reassignment** is such an action, not a transition. An admin can replace the supervisor (`PUT /api/projects/{id}/supervisor`) while the project is `SUPERVISOR_ASSIGNED`, `IN_PROGRESS` or `FINAL_SUBMITTED`, that is, while a supervisor exists and the defence is not scheduled yet; later it is 409 `SUPERVISOR_CHANGE_NOT_ALLOWED` (a scheduled defence has a jury and a time and the supervisor may have signed up for it). The new supervisor must be an active professor. The history gets a `SUPERVISOR_REASSIGNED` event naming the old and the new supervisor. The supervisor relationship is read from the project, so review rights move at once.
+
 A first submission of the `FINAL` milestone straight from `SUPERVISOR_ASSIGNED` passes through `IN_PROGRESS` (two events).
 
 ### Groups
@@ -145,6 +148,14 @@ A first submission of the `FINAL` milestone straight from `SUPERVISOR_ASSIGNED` 
 
 - Available once the defence took place (`DEFENDED`, `GRADED`, `CLOSED`) to the jury, the supervisor and admins, as JSON and as a PDF (course, edition, project, students with numbers, supervisor, jury, defence data, attendance, time used, behaviour notes, per-criterion averages, final grades and signature lines).
 - They are marked `DRAFT` (`official: false`) until the project is `GRADED`; a draft shows the grades from the sheets submitted so far.
+
+## Final grade for students
+
+A student reads their own final grade with `GET /api/projects/{id}/my-grade` once the project is `CLOSED` (409 `GRADE_NOT_AVAILABLE` before: grades are final only after the minutes were signed off and the jury or an admin closed the project). The value comes from the immutable `final_grades` snapshot, never from live sheets, and the response holds only the caller's own grade, the scale (20) and the time the project was closed: no other student, no per-jury breakdown. Only students who are members of the project may ask (403 otherwise, professors and admins included: they use the grades and minutes endpoints).
+
+## Login audit
+
+Every login attempt writes an `auth_events` row (migration V6): the user (null when the name does not exist), the username as typed, success or failure with a reason, the client address (from the trusted-proxy resolver, see Security rules) and the time. The rows are append-only (database trigger), written in their own transaction so that failed and blocked attempts survive the rollback of the failed request, and a problem writing them is logged and never fails a login. Administrators read them newest first with `GET /api/admin/audit/logins`. There is no retention job yet: the table grows with the number of logins.
 
 ## Edition comparison
 

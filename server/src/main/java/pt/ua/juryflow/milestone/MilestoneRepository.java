@@ -24,4 +24,6 @@ public interface MilestoneRepository extends JpaRepository<Milestone, Long> {
 
     @Query("select coalesce(max(m.position), 0) from Milestone m where m.edition.id = :editionId")
     int maxPosition(@Param("editionId") Long editionId);
+
+    void deleteByEditionId(Long editionId);
 }
