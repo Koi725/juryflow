@@ -37,3 +37,6 @@
 .login__account span {
   @apply text-xs font-normal text-ink-muted;
 }
+.login__panel--single {
+  @apply max-w-sm grid-cols-1;
+}

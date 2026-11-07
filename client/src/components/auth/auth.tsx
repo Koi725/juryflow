@@ -27,13 +27,11 @@ function demoUsernameFromUrl(): string | null {
 export function AuthProvider({ initialUser = null, children }: { initialUser?: UserResponse | null; children: ReactNode }) {
   const { auth } = useServices();
   const [user, setUser] = useState<UserResponse | null>(initialUser);
-  const [token, setToken] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready">(initialUser ? "ready" : "loading");
 
   const login = useCallback(
     async (username: string, password: string) => {
       const response = await auth.login({ username, password });
-      setToken(response.token);
       setUser(response.user);
       return response.user;
     },
@@ -41,10 +39,15 @@ export function AuthProvider({ initialUser = null, children }: { initialUser?: U
   );
 
   const logout = useCallback(async () => {
-    if (token) await auth.logout(token);
-    setToken(null);
-    setUser(null);
-  }, [auth, token]);
+    try {
+      await auth.logout();
+    } finally {
+      setUser(null);
+    }
+  }, [auth]);
+
+  // The server rejected the session (expired or revoked): the shell then sends the user to the login screen.
+  useEffect(() => auth.onSessionExpired(() => setUser(null)), [auth]);
 
   // Dev only: "?demo=<username>" signs in a demo account so every screen can be opened (and captured) directly.
   useEffect(() => {

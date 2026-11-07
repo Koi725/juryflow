@@ -1,0 +1,15 @@
+export const accountContent = {
+  title: "My account",
+  subtitle: "Change your password. Your other sessions are signed out.",
+  profileCard: "Profile",
+  profile: { name: "Name", username: "Username", email: "Email", role: "Role" },
+  roles: { STUDENT: "Student", PROFESSOR: "Professor", ADMIN: "Professor admin" },
+  passwordCard: "Change password",
+  current: "Current password",
+  next: "New password",
+  nextHint: "8 to 72 characters",
+  confirmation: "Repeat the new password",
+  submit: "Change password",
+  submitting: "Saving...",
+  success: "Password changed.",
+};

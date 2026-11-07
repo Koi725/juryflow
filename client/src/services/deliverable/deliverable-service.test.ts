@@ -93,14 +93,14 @@ describe("MockDeliverableService", () => {
   });
 
   it("enforces the final deadline", async () => {
-    clock.set("2026-06-01T08:00:00Z");
+    clock.set("2027-06-01T08:00:00Z");
 
     await expect(service.submit(ana, { projectId: 1, milestoneId: 3, fileName: "final.zip", fileSizeKb: 5000, notes: "" })).rejects.toThrow(/deadline/);
     expect(projects.peek(1).state).toBe("IN_PROGRESS");
   });
 
   it("flags a late intermediate deliverable but accepts it", async () => {
-    clock.set("2026-05-26T08:00:00Z");
+    clock.set("2027-05-26T08:00:00Z");
 
     expect((await service.submit(ana, { projectId: 1, milestoneId: 2, ...file })).late).toBe(true);
   });
@@ -134,25 +134,25 @@ describe("MockDeliverableService", () => {
 });
 
 describe("deliverable status helpers", () => {
-  const now = new Date("2026-05-20T09:00:00Z");
-  const milestone = (type: "INTERMEDIATE" | "FINAL", deadline: string) => ({ id: 1, editionId: 2, name: "M", type, deadline });
+  const now = new Date("2027-05-20T09:00:00Z");
+  const milestone = (type: "INTERMEDIATE" | "FINAL", deadline: string) => ({ id: 1, editionId: 2, name: "M", description: null, position: 1, type, deadline });
   const submission = (status: "SUBMITTED" | "ACKNOWLEDGED", comments: number) =>
     ({ status, comments: Array.from({ length: comments }) } as never);
 
   it("derives the status of a row", () => {
-    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2026-05-25T00:00:00Z"), submission: null }, now)).toBe("NOT_SUBMITTED");
-    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2026-05-01T00:00:00Z"), submission: null }, now)).toBe("OVERDUE");
-    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2026-05-25T00:00:00Z"), submission: submission("SUBMITTED", 0) }, now)).toBe("WAITING");
-    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2026-05-25T00:00:00Z"), submission: submission("SUBMITTED", 1) }, now)).toBe("COMMENTED");
-    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2026-05-25T00:00:00Z"), submission: submission("ACKNOWLEDGED", 1) }, now)).toBe("ACKNOWLEDGED");
+    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2027-05-25T00:00:00Z"), submission: null }, now)).toBe("NOT_SUBMITTED");
+    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2027-05-01T00:00:00Z"), submission: null }, now)).toBe("OVERDUE");
+    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2027-05-25T00:00:00Z"), submission: submission("SUBMITTED", 0) }, now)).toBe("WAITING");
+    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2027-05-25T00:00:00Z"), submission: submission("SUBMITTED", 1) }, now)).toBe("COMMENTED");
+    expect(deliverableStatus({ milestone: milestone("INTERMEDIATE", "2027-05-25T00:00:00Z"), submission: submission("ACKNOWLEDGED", 1) }, now)).toBe("ACKNOWLEDGED");
   });
 
   it("explains why submitting is blocked", () => {
-    const open = { milestone: milestone("INTERMEDIATE", "2026-05-25T00:00:00Z"), submission: null };
+    const open = { milestone: milestone("INTERMEDIATE", "2027-05-25T00:00:00Z"), submission: null };
     expect(submitBlock("IN_PROGRESS", open, now)).toBeNull();
     expect(submitBlock("PROPOSED", open, now)).toBe("STATE");
     expect(submitBlock("IN_PROGRESS", { ...open, submission: submission("ACKNOWLEDGED", 0) }, now)).toBe("ACKNOWLEDGED");
-    expect(submitBlock("IN_PROGRESS", { milestone: milestone("FINAL", "2026-05-01T00:00:00Z"), submission: null }, now)).toBe("DEADLINE");
-    expect(submitBlock("IN_PROGRESS", { milestone: milestone("INTERMEDIATE", "2026-05-01T00:00:00Z"), submission: null }, now)).toBeNull();
+    expect(submitBlock("IN_PROGRESS", { milestone: milestone("FINAL", "2027-05-01T00:00:00Z"), submission: null }, now)).toBe("DEADLINE");
+    expect(submitBlock("IN_PROGRESS", { milestone: milestone("INTERMEDIATE", "2027-05-01T00:00:00Z"), submission: null }, now)).toBeNull();
   });
 });

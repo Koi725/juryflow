@@ -45,6 +45,18 @@ export class ConflictError extends ServiceError {
   }
 }
 
+/** The server could not be reached, or did not answer in time. There is no HTTP status, so it is 0. */
+export class NetworkError extends ServiceError {
+  constructor(message = "The server cannot be reached") {
+    super(message, 0);
+  }
+}
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unexpected error";
+}
+
+/** The field errors of a validation failure, or null when there are none to show next to inputs. */
+export function fieldErrorsOf(error: unknown): FieldErrors | null {
+  return error instanceof ValidationError && Object.keys(error.fieldErrors).length > 0 ? error.fieldErrors : null;
 }

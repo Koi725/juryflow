@@ -16,7 +16,7 @@ describe("DefenceScheduling", () => {
     expect(await screen.findByRole("heading", { level: 1, name: c.title })).toBeInTheDocument();
     const ready = within(await screen.findByRole("heading", { name: c.readyCard }).then((h) => h.closest("section")!));
     expect(ready.getByRole("row", { name: /Lab inventory tracker/ })).toHaveTextContent(c.notScheduled);
-    expect(ready.getByRole("row", { name: /Parking guidance system/ })).toHaveTextContent("2026");
+    expect(ready.getByRole("row", { name: /Parking guidance system/ })).toHaveTextContent("2027");
     expect(screen.getByRole("heading", { name: c.overviewCard })).toBeInTheDocument();
   });
 
@@ -34,7 +34,7 @@ describe("DefenceScheduling", () => {
   it("schedules the defence, moving the project to DEFENCE_SCHEDULED", async () => {
     renderAs("carlos", <DefenceScheduling />, "id=5");
 
-    await userEvent.type(await screen.findByLabelText(new RegExp(c.date)), "2026-06-23");
+    await userEvent.type(await screen.findByLabelText(new RegExp(c.date)), "2027-06-23");
     await userEvent.type(screen.getByLabelText(new RegExp(c.time)), "10:00");
     await userEvent.type(screen.getByLabelText(new RegExp(c.room)), "Room A1.02");
     await userEvent.selectOptions(screen.getByLabelText(new RegExp(c.juryMember(1))), "1");
@@ -49,7 +49,7 @@ describe("DefenceScheduling", () => {
   it("reports a jury member who is double-booked", async () => {
     renderAs("carlos", <DefenceScheduling />, "id=5");
 
-    await userEvent.type(await screen.findByLabelText(new RegExp(c.date)), "2026-06-18");
+    await userEvent.type(await screen.findByLabelText(new RegExp(c.date)), "2027-06-18");
     await userEvent.type(screen.getByLabelText(new RegExp(c.time)), "10:30");
     await userEvent.type(screen.getByLabelText(new RegExp(c.room)), "Room A1.02");
     await userEvent.selectOptions(screen.getByLabelText(new RegExp(c.juryMember(1))), "1");

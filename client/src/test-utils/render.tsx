@@ -8,7 +8,7 @@ import type { UserResponse } from "@/types/user/user-types";
 export function demoUser(username: string): UserResponse {
   const record = userSeed.find((u) => u.username === username);
   if (!record) throw new Error(`Unknown demo user ${username}`);
-  const { password: _password, active: _active, studentNumber: _number, ...user } = record;
+  const { password: _password, ...user } = record;
   return user;
 }
 

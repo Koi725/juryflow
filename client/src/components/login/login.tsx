@@ -7,6 +7,7 @@ import { Alert, Button, Field } from "@/components/ui";
 import { demoAccounts } from "@/data/auth/auth-content";
 import { homeFor } from "@/data/app-shell/routes";
 import { loginContent as c } from "@/data/login/login-content";
+import { useServices } from "@/hooks/use-services";
 import { validateLogin } from "@/services/auth/auth-validation";
 import { ValidationError, errorMessage } from "@/services/common/service-errors";
 import type { FieldErrors } from "@/types/common/common-types";
@@ -14,6 +15,7 @@ import type { FieldErrors } from "@/types/common/common-types";
 export function Login() {
   const router = useRouter();
   const { login } = useAuth();
+  const { dataSource } = useServices();
   const [values, setValues] = useState({ username: "", password: "" });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function Login() {
         <p className="login__tagline">{c.subtitle}</p>
       </div>
 
-      <div className="login__panel">
+      <div className={dataSource === "mock" ? "login__panel" : "login__panel login__panel--single"}>
         <form className="login__form" onSubmit={submit} noValidate>
           <h2 className="login__form-title">{c.formTitle}</h2>
           {failure && <Alert tone="danger" title={c.failureTitle}>{failure}</Alert>}
@@ -76,6 +78,7 @@ export function Login() {
           </button>
         </form>
 
+        {dataSource === "mock" && (
         <div className="login__demo">
           <h2 className="login__demo-title">{c.demoTitle}</h2>
           <p className="login__demo-hint">{c.demoHint}</p>
@@ -92,6 +95,7 @@ export function Login() {
             ))}
           </ul>
         </div>
+        )}
       </div>
     </div>
   );

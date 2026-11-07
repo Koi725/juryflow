@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createServices, type Services } from "@/services";
+import { createMockServices as createServices, type Services } from "@/services";
 import { ConflictError, ForbiddenError } from "@/services/common/service-errors";
 import type { Actor } from "@/types/common/common-types";
 
@@ -55,7 +55,7 @@ describe("MockMinutesService (full workflow)", () => {
     await services.projects.startEvaluation(carlos, created.id);
     await services.projects.decideProposal(marta, created.id, { decision: "APPROVE", comment: "", supervisorId: 3 });
     await services.deliverables.submit(bruno, { projectId: created.id, milestoneId: 3, fileName: "final.zip", fileSizeKb: 4000, notes: "" });
-    await services.defences.schedule(rui, { projectId: created.id, date: "2026-06-24", time: "09:00", room: "Room C1", durationMin: 45, juryIds: [1, 2, 4] });
+    await services.defences.schedule(rui, { projectId: created.id, date: "2027-06-24", time: "09:00", room: "Room C1", durationMin: 45, juryIds: [1, 2, 4] });
     const session = await services.defences.getSession(carlos, created.id);
     await services.defences.closeSession(carlos, { ...session, times: session.times.map((t) => ({ ...t, usedMin: 8 })) });
 

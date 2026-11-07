@@ -13,3 +13,12 @@ export type Actor = {
   role: "STUDENT" | "PROFESSOR";
   admin: boolean;
 };
+
+/** Mirrors the backend PageResponse record. */
+export type Page<T> = {
+  items: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+};

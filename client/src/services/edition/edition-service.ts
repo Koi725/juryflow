@@ -1,8 +1,10 @@
 import type { Actor } from "@/types/common/common-types";
 import type {
   Course,
+  CourseInput,
   CriterionInput,
   Edition,
+  EditionCapabilities,
   EditionComparison,
   EditionSettings,
   GradingScale,
@@ -10,16 +12,27 @@ import type {
   NewEditionInput,
 } from "@/types/edition/edition-types";
 
+/** Mirrors /api/courses, /api/courses/{id}/editions, /api/editions/{id}, milestones and criteria. */
 export interface EditionService {
+  readonly capabilities: EditionCapabilities;
+
   listCourses(): Promise<Course[]>;
+  createCourse(actor: Actor, input: CourseInput): Promise<Course>;
+  updateCourse(actor: Actor, courseId: number, input: CourseInput): Promise<Course>;
+
+  /** Every edition of every course, newest academic year first. */
   listEditions(): Promise<Edition[]>;
-  /** The edition all projects and students currently belong to. */
+  /** The edition the app shows by default: the newest one. */
   getActiveEdition(): Promise<Edition>;
-  getSettings(editionId: number): Promise<EditionSettings>;
   createEdition(actor: Actor, input: NewEditionInput): Promise<Edition>;
+
+  /** The edition with its milestones and criteria. */
+  getSettings(editionId: number): Promise<EditionSettings>;
   saveMilestone(actor: Actor, editionId: number, input: MilestoneInput): Promise<EditionSettings>;
   deleteMilestone(actor: Actor, editionId: number, milestoneId: number): Promise<EditionSettings>;
+  /** Replaces the whole criteria set. Weights must add up to 100. */
   saveCriteria(actor: Actor, editionId: number, criteria: CriterionInput[], scale: GradingScale): Promise<EditionSettings>;
-  /** Editions are isolated but comparable. */
+
+  /** Editions are isolated but comparable (not available from the API yet). */
   compare(): Promise<EditionComparison[]>;
 }

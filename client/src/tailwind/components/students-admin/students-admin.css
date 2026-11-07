@@ -16,3 +16,18 @@
 .students__errors {
   @apply flex flex-col gap-1;
 }
+.students__filters {
+  @apply flex items-end gap-4;
+}
+.students__pager {
+  @apply flex items-center justify-end gap-3;
+}
+.students__enrol {
+  @apply flex items-end gap-3;
+}
+.students__enrol .field {
+  @apply w-96;
+}
+.students__password {
+  @apply rounded bg-surface-alt px-2 py-0.5 font-mono text-sm;
+}
