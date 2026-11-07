@@ -1,6 +1,6 @@
-number,name,email,username
+student_number,full_name,email,username
 000101,Student X,student.x@students.example,student.x
-000102,Student Y,student.y@students.example,
-000001,Student Z,student.z@students.example,student.z
+000102,Student Y,student.y@students.example,student.y
+000001,Ana Silva,ana@students.example,ana
 000104,Student W,not-an-email,student.w
 ,Student V,student.v@students.example,student.v
