@@ -8,16 +8,18 @@ Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor
 
 ## Status
 
-Backend foundation (Spring Boot, PostgreSQL, token authentication) and a client (Next.js static export, to be wrapped in Electron) that runs on mock services for now. The client is wired to the API in a later batch.
+Backend: Spring Boot, PostgreSQL, token authentication, courses, editions, enrolment, milestones, criteria, students and Excel import. Client: Next.js static export on mock services, wired to the API for the endpoints that exist, wrapped in an Electron shell for Windows. The project workflow (proposals, deliverables, defences, grading, minutes) is still mock on the client.
 
 ## Repository layout
 
 | Path | Content |
 | --- | --- |
 | `server/` | Spring Boot API (Java 21, Maven) |
-| `client/` | Next.js client on mock services (Electron wrapper later) |
+| `client/` | Next.js client: mock services, HTTP services for the existing endpoints |
+| `desktop/` | Electron shell for Windows (`app://juryflow`, runtime config, NSIS installer) |
+| `.github/` | CI workflows |
 | `prototypes/` | Low-fidelity prototype of the main screens |
-| `scripts/` | Dev helpers: `dev-up.sh`, `dev-down.sh`, `test.sh`, `capture-prototype.sh`, `capture-client.sh` |
+| `scripts/` | Dev helpers: `dev-up.sh`, `dev-down.sh`, `test.sh`, `capture-prototype.sh`, `capture-client.sh`, `client-api-smoke.sh` |
 | `docs/` | Architecture and domain documentation |
 
 ## Quickstart
@@ -51,13 +53,25 @@ Stop with `./scripts/dev-down.sh` (add `--volumes` to also delete the database).
 
 Errors are always JSON: `{timestamp, status, error, message, path, fieldErrors}`.
 
-## Client
+## Client and desktop app
 
 ```bash
-cd client && npm install && npm run dev      # http://localhost:3000, mock data, resets on reload
+cd client && npm install
+npm run dev        # http://localhost:3000, mock data, resets on reload
+npm run dev:api    # same, against the real API (backend on :8080, sign in as the admin)
 ```
 
-Demo accounts (password `demo1234`): `ana` (student with a project), `bruno` (student without), `carlos` (professor), `marta` (professor admin). See [client/README.md](client/README.md).
+The client runs on mock services; for the endpoints the server already has (auth, students, enrolment, import, courses, editions, milestones, criteria) it can use the real API (`DATA_SOURCE=api`). Projects, deliverables, defences, grading and minutes are still mock. Demo accounts (mock mode, password `demo1234`): `ana`, `bruno`, `carlos`, `marta`. Details: [client/README.md](client/README.md).
+
+The Windows app is an Electron shell that loads the client from `app://juryflow` ([desktop/README.md](desktop/README.md)):
+
+```bash
+cd desktop && npm install
+npm run dev        # Next dev server + Electron
+npm run dist:win   # dist/JuryFlow-Setup-<version>-x64.exe
+```
+
+CI (`.github/workflows`): `ci.yml` runs the client typecheck/tests/build, the desktop shell tests and the server `./mvnw verify` on every push and pull request; `desktop-windows.yml` builds the Windows installer on `v*` tags and on demand.
 
 ## Tests
 
@@ -67,7 +81,7 @@ Demo accounts (password `demo1234`): `ana` (student with a project), `bruno` (st
 
 Runs unit tests (JUnit 5 + Mockito) and integration tests (Testcontainers PostgreSQL). Docker must be running. With a local JDK 21 it uses `server/mvnw`; without one it runs Maven in a container.
 
-Client tests: `cd client && npm test`.
+Client tests: `cd client && npm test`. Desktop shell tests: `cd desktop && npm test`. Real-API smoke test of the client: `./scripts/client-api-smoke.sh`.
 
 Directly with Maven: `cd server && ./mvnw test` (unit only) or `./mvnw verify` (unit + integration).
 

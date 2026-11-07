@@ -11,7 +11,9 @@ JuryFlow manages university group projects per course edition, from proposal to 
 ```
 juryflow/
   server/      Spring Boot API (Java 21, Maven)
-  client/      Next.js (static export) inside Electron for Windows - runs on mock services
+  client/      Next.js static export: mock services, HTTP services for the endpoints that exist
+  desktop/     Electron shell (Windows): app://juryflow, runtime config, NSIS installer
+  .github/     CI: tests on push/PR, Windows installer on tags
   prototypes/  low-fidelity wireframes (spec for the client screens)
   scripts/     dev-up.sh, dev-down.sh, test.sh
   docs/        architecture.md, domain.md
@@ -71,7 +73,10 @@ client/src/
   app/globals.css         imports tailwind/tokens.css and tailwind/components.css
 ```
 
-- Components talk to the backend only through services (`useServices()`), never to `data/<feature>/<feature>-data.ts`. Swapping the mock for the HTTP implementation is a change in `services/index.ts` only.
+- **Components → services → mock or HTTP implementation.** Components talk to the backend only through services (`useServices()`); they never import `data/<feature>/<feature>-data.ts`, never import a concrete service class and **never call `fetch`**. Only `services/common/http-client.ts` calls `fetch`. Which implementation runs is decided in `services/index.ts` from the runtime config (`DATA_SOURCE` = `mock` | `api`).
+- A feature without backend endpoints stays on its mock in `api` mode; the list is in `services/index.ts` (`MOCK_ONLY_FEATURES`). When the server gets the endpoint, add `http-<feature>-service.ts` next to the mock, test it against JSON in the real DTO shape, and switch it in `createServices()`.
+- Client types for auth, user, edition, student, import and criteria mirror the server DTOs (read `server/src/main/java/**/dto`). Errors become the same `ServiceError` subclasses as in the mock (`mapApiError`); a `401` clears the session.
+- Differences between the mock and the API are declared as `capabilities` on the service (for example no milestone type yet), and screens adapt to them instead of assuming.
 - Static UI copy is not mock data: it lives in `data/<feature>/<feature>-content.ts` and components import it from there. No hardcoded text in components.
 - No styles inside `.tsx` files beyond class names; component styles live in `tailwind/components/<feature>/` and use the tokens.
 - Services return Promises, throw `ServiceError` subclasses (400/401/403/404/409 like the backend) and check authorization themselves; the UI also hides what a role may not do.
