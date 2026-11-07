@@ -19,7 +19,13 @@ import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.ConflictException;
 import pt.ua.juryflow.common.error.ForbiddenException;
 import pt.ua.juryflow.common.error.NotFoundException;
+import pt.ua.juryflow.criterion.CriterionRepository;
+import pt.ua.juryflow.deliverable.DeliverableFileRepository;
 import pt.ua.juryflow.edition.dto.EditionRequest;
+import pt.ua.juryflow.milestone.MilestoneRepository;
+import pt.ua.juryflow.project.ProjectRepository;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
 import pt.ua.juryflow.user.Role;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,6 +38,16 @@ class EditionServiceTest {
     private CourseRepository courseRepository;
     @Mock
     private EditionRepository editionRepository;
+    @Mock
+    private EditionEnrolmentRepository enrolmentRepository;
+    @Mock
+    private ProjectRepository projectRepository;
+    @Mock
+    private DeliverableFileRepository deliverableRepository;
+    @Mock
+    private MilestoneRepository milestoneRepository;
+    @Mock
+    private CriterionRepository criterionRepository;
     @InjectMocks
     private EditionService service;
 
@@ -86,5 +102,82 @@ class EditionServiceTest {
         assertThatThrownBy(() -> service.listForCourse(student, 4L)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.get(student, 8L)).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(courseRepository, editionRepository);
+    }
+
+    private Edition edition() {
+        Edition edition = new Edition(course(), "2025/2026");
+        ReflectionTestUtils.setField(edition, "id", 9L);
+        return edition;
+    }
+
+    @Test
+    void updateCorrectsTheAcademicYear() {
+        Edition edition = edition();
+        when(editionRepository.findById(9L)).thenReturn(Optional.of(edition));
+
+        var response = service.update(admin, 9L, new EditionRequest(" 2026/2027 "));
+
+        assertThat(response.academicYear()).isEqualTo("2026/2027");
+        assertThat(edition.getAcademicYear()).isEqualTo("2026/2027");
+    }
+
+    @Test
+    void updateRefusesAYearTheCourseAlreadyHas() {
+        Edition edition = edition();
+        when(editionRepository.findById(9L)).thenReturn(Optional.of(edition));
+        when(editionRepository.existsByCourseIdAndAcademicYearAndIdNot(4L, "2026/2027", 9L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.update(admin, 9L, new EditionRequest("2026/2027")))
+                .isInstanceOf(ConflictException.class);
+        assertThat(edition.getAcademicYear()).isEqualTo("2025/2026");
+    }
+
+    @Test
+    void updateAndDeleteNeedAnAdminAndAnExistingEdition() {
+        assertThatThrownBy(() -> service.update(student, 9L, new EditionRequest("2026/2027")))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.delete(student, 9L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(editionRepository);
+
+        when(editionRepository.findById(9L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.update(admin, 9L, new EditionRequest("2026/2027")))
+                .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> service.delete(admin, 9L)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void deleteRemovesAnUnusedEditionWithItsMilestonesAndCriteria() {
+        Edition edition = edition();
+        when(editionRepository.findById(9L)).thenReturn(Optional.of(edition));
+
+        service.delete(admin, 9L);
+
+        InOrder order = Mockito.inOrder(criterionRepository, milestoneRepository, editionRepository);
+        order.verify(criterionRepository).deleteByEditionId(9L);
+        order.verify(milestoneRepository).deleteByEditionId(9L);
+        order.verify(editionRepository).delete(edition);
+    }
+
+    @Test
+    void deleteIsRefusedWhenTheEditionHasEnrolmentsProjectsOrSubmittedFiles() {
+        when(editionRepository.findById(9L)).thenReturn(Optional.of(edition()));
+
+        when(enrolmentRepository.existsByEditionId(9L)).thenReturn(true);
+        assertNotEmpty();
+        when(enrolmentRepository.existsByEditionId(9L)).thenReturn(false);
+        when(projectRepository.existsByEditionId(9L)).thenReturn(true);
+        assertNotEmpty();
+        when(projectRepository.existsByEditionId(9L)).thenReturn(false);
+        when(deliverableRepository.existsForEdition(9L)).thenReturn(true);
+        assertNotEmpty();
+
+        verify(editionRepository, never()).delete(any());
+        verify(milestoneRepository, never()).deleteByEditionId(any());
+        verify(criterionRepository, never()).deleteByEditionId(any());
+    }
+
+    private void assertNotEmpty() {
+        assertThatThrownBy(() -> service.delete(admin, 9L)).isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("code", "EDITION_NOT_EMPTY");
     }
 }

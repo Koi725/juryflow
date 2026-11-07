@@ -38,6 +38,14 @@ public class Edition extends AuditedEntity {
         this.academicYear = academicYear;
     }
 
+    /** Corrects the academic year (same format rule as at creation). */
+    public void changeAcademicYear(String academicYear) {
+        if (academicYear == null || !ACADEMIC_YEAR.matcher(academicYear).matches()) {
+            throw new IllegalArgumentException("academicYear must look like 2025/2026");
+        }
+        this.academicYear = academicYear;
+    }
+
     public Course getCourse() {
         return course;
     }
