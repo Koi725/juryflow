@@ -2,6 +2,8 @@ package pt.ua.juryflow.milestone;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -31,19 +33,27 @@ public class Milestone extends AuditedEntity {
     @Column(nullable = false)
     private int position;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 12)
+    private MilestoneType type;
+
     protected Milestone() {
         // required by JPA
     }
 
-    public Milestone(Edition edition, String name, String description, Instant deadline, int position) {
+    public Milestone(
+            Edition edition, String name, String description, Instant deadline, int position, MilestoneType type) {
         if (edition == null) {
             throw new IllegalArgumentException("edition must not be null");
         }
         this.edition = edition;
-        update(name, description, deadline, position);
+        update(name, description, deadline, position, type);
     }
 
-    public void update(String name, String description, Instant deadline, int position) {
+    public void update(String name, String description, Instant deadline, int position, MilestoneType type) {
+        if (type == null) {
+            throw new IllegalArgumentException("type must not be null");
+        }
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("name must not be blank");
         }
@@ -57,6 +67,7 @@ public class Milestone extends AuditedEntity {
         this.description = description == null ? "" : description.trim();
         this.deadline = deadline;
         this.position = position;
+        this.type = type;
     }
 
     public Edition getEdition() {
@@ -77,5 +88,13 @@ public class Milestone extends AuditedEntity {
 
     public int getPosition() {
         return position;
+    }
+
+    public MilestoneType getType() {
+        return type;
+    }
+
+    public boolean isFinal() {
+        return type == MilestoneType.FINAL;
     }
 }

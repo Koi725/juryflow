@@ -12,6 +12,12 @@ public interface MilestoneRepository extends JpaRepository<Milestone, Long> {
 
     Optional<Milestone> findByIdAndEditionId(Long id, Long editionId);
 
+    boolean existsByEditionIdAndType(Long editionId, MilestoneType type);
+
+    boolean existsByEditionIdAndTypeAndIdNot(Long editionId, MilestoneType type, Long id);
+
+    List<Milestone> findByEditionIdAndType(Long editionId, MilestoneType type);
+
     boolean existsByEditionIdAndNameIgnoreCase(Long editionId, String name);
 
     boolean existsByEditionIdAndNameIgnoreCaseAndIdNot(Long editionId, String name, Long id);

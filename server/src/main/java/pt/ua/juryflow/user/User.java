@@ -36,6 +36,9 @@ public class User extends AuditedEntity {
     @Column(nullable = false)
     private boolean active;
 
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword;
+
     protected User() {
         // required by JPA
     }
@@ -80,8 +83,27 @@ public class User extends AuditedEntity {
         this.active = true;
     }
 
+    /** Sets a new password the user chose themselves, which also ends any "must change password" requirement. */
     public void changePasswordHash(String newPasswordHash) {
         this.passwordHash = requireText(newPasswordHash, "passwordHash");
+        this.mustChangePassword = false;
+    }
+
+    /** For accounts created by someone else: the user must pick their own password before doing anything else. */
+    public void requirePasswordChange() {
+        this.mustChangePassword = true;
+    }
+
+    /** Admin is a flag on a professor. */
+    public void grantAdmin() {
+        if (role != Role.PROFESSOR) {
+            throw new IllegalStateException("Only a professor can be an administrator");
+        }
+        this.admin = true;
+    }
+
+    public void revokeAdmin() {
+        this.admin = false;
     }
 
     private static String requireText(String value, String field) {
@@ -121,5 +143,9 @@ public class User extends AuditedEntity {
 
     public boolean isActive() {
         return active;
+    }
+
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
     }
 }

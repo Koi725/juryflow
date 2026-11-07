@@ -4,13 +4,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/** Creates the first admin professor on startup, only when no users exist yet. */
+/**
+ * Creates the first admin professor on startup, only when no users exist yet.
+ * Runs before other startup runners (such as the demo seeder), which would otherwise make the table non-empty first.
+ */
 @Component
+@Order(AdminBootstrap.ORDER)
 public class AdminBootstrap implements ApplicationRunner {
 
+    public static final int ORDER = 0;
     static final int MIN_PASSWORD_LENGTH = 8;
     static final String DEFAULT_EMAIL = "admin@juryflow.local";
     static final String DEFAULT_FULL_NAME = "Administrator";

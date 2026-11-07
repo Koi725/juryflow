@@ -45,6 +45,15 @@ public class EditionService {
                 .toList();
     }
 
+    /** Editions the caller takes part in: a student's enrolments, or every edition for a professor. */
+    @Transactional(readOnly = true)
+    public List<EditionResponse> listMine(AuthenticatedUser caller) {
+        List<Edition> editions = caller.isProfessor()
+                ? editionRepository.findAllByOrderByAcademicYearDescIdDesc()
+                : editionRepository.findOfStudent(caller.userId());
+        return editions.stream().map(EditionResponse::from).toList();
+    }
+
     @Transactional(readOnly = true)
     public EditionResponse get(AuthenticatedUser caller, Long editionId) {
         AccessGuard.requireAdmin(caller);

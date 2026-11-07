@@ -18,6 +18,7 @@ import pt.ua.juryflow.auth.AccessGuard;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.BadRequestException;
 import pt.ua.juryflow.common.error.NotFoundException;
+import pt.ua.juryflow.common.error.PayloadTooLargeException;
 import pt.ua.juryflow.edition.Edition;
 import pt.ua.juryflow.edition.EditionEnrolment;
 import pt.ua.juryflow.edition.EditionEnrolmentRepository;
@@ -34,6 +35,9 @@ import pt.ua.juryflow.user.UserRepository;
  */
 @Service
 public class StudentImportService {
+
+    /** The import endpoint accepts small spreadsheets only, even though deliverables may be much larger. */
+    static final long MAX_FILE_BYTES = 2L * 1024 * 1024;
 
     private final EditionRepository editionRepository;
     private final EditionEnrolmentRepository enrolmentRepository;
@@ -73,6 +77,9 @@ public class StudentImportService {
     private List<ImportRow> readRows(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("No file uploaded");
+        }
+        if (file.getSize() > MAX_FILE_BYTES) {
+            throw new PayloadTooLargeException("The spreadsheet is larger than 2 MB");
         }
         String name = file.getOriginalFilename();
         if (name == null || !name.toLowerCase().endsWith(".xlsx")) {
@@ -153,8 +160,10 @@ public class StudentImportService {
             if (planned.status() == ImportRowStatus.CREATED) {
                 String password = passwordGenerator.generate();
                 ImportRow row = planned.row();
-                User student = userRepository.save(User.student(
-                        row.username(), passwordEncoder.encode(password), row.fullName(), row.email(), row.studentNumber()));
+                User newStudent = User.student(
+                        row.username(), passwordEncoder.encode(password), row.fullName(), row.email(), row.studentNumber());
+                newStudent.requirePasswordChange();
+                User student = userRepository.save(newStudent);
                 enrolmentRepository.save(new EditionEnrolment(edition, student));
                 results.add(planned.toResult(password));
             } else {

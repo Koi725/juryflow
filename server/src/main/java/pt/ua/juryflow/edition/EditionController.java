@@ -30,6 +30,11 @@ public class EditionController {
         this.enrolmentService = enrolmentService;
     }
 
+    @GetMapping("/mine")
+    public List<EditionResponse> mine(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return editionService.listMine(caller);
+    }
+
     @GetMapping("/{editionId}")
     public EditionResponse get(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable Long editionId) {
         return editionService.get(caller, editionId);
