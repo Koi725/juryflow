@@ -72,7 +72,7 @@ class AuthServiceTest {
 
     @Test
     void loginTrimsUsername() {
-        User user = User.student("ana", "h", "Ana", "ana@example.com");
+        User user = User.student("ana", "h", "Ana", "ana@example.com", "100001");
         when(userRepository.findByUsername("ana")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("pw", "h")).thenReturn(true);
 
@@ -81,7 +81,7 @@ class AuthServiceTest {
 
     @Test
     void loginRejectsWrongPassword() {
-        User user = User.student("ana", "h", "Ana", "ana@example.com");
+        User user = User.student("ana", "h", "Ana", "ana@example.com", "100001");
         when(userRepository.findByUsername("ana")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong", "h")).thenReturn(false);
 
@@ -101,7 +101,7 @@ class AuthServiceTest {
 
     @Test
     void loginRejectsInactiveUserWithoutCheckingPassword() {
-        User user = User.student("ana", "h", "Ana", "ana@example.com");
+        User user = User.student("ana", "h", "Ana", "ana@example.com", "100001");
         user.deactivate();
         when(userRepository.findByUsername("ana")).thenReturn(Optional.of(user));
 
@@ -133,7 +133,7 @@ class AuthServiceTest {
 
     @Test
     void authenticateRejectsExpiredToken() {
-        User user = User.student("ana", "h", "Ana", "ana@example.com");
+        User user = User.student("ana", "h", "Ana", "ana@example.com", "100001");
         AuthToken token = new AuthToken(tokenFactory.hash("raw"), user, NOW.minusSeconds(120), NOW.minusSeconds(1));
         when(authTokenRepository.findByTokenHashWithUser(tokenFactory.hash("raw"))).thenReturn(Optional.of(token));
 
@@ -142,7 +142,7 @@ class AuthServiceTest {
 
     @Test
     void authenticateRejectsRevokedToken() {
-        User user = User.student("ana", "h", "Ana", "ana@example.com");
+        User user = User.student("ana", "h", "Ana", "ana@example.com", "100001");
         AuthToken token = new AuthToken(tokenFactory.hash("raw"), user, NOW.minusSeconds(60), NOW.plusSeconds(60));
         token.revoke();
         when(authTokenRepository.findByTokenHashWithUser(tokenFactory.hash("raw"))).thenReturn(Optional.of(token));
@@ -152,7 +152,7 @@ class AuthServiceTest {
 
     @Test
     void authenticateRejectsInactiveUser() {
-        User user = User.student("ana", "h", "Ana", "ana@example.com");
+        User user = User.student("ana", "h", "Ana", "ana@example.com", "100001");
         user.deactivate();
         AuthToken token = new AuthToken(tokenFactory.hash("raw"), user, NOW.minusSeconds(60), NOW.plusSeconds(60));
         when(authTokenRepository.findByTokenHashWithUser(tokenFactory.hash("raw"))).thenReturn(Optional.of(token));
@@ -162,7 +162,7 @@ class AuthServiceTest {
 
     @Test
     void logoutRevokesTheCallersToken() {
-        User user = User.student("ana", "h", "Ana", "ana@example.com");
+        User user = User.student("ana", "h", "Ana", "ana@example.com", "100001");
         AuthToken token = new AuthToken("h", user, NOW.minusSeconds(60), NOW.plusSeconds(60));
         when(authTokenRepository.findById(7L)).thenReturn(Optional.of(token));
 

@@ -12,7 +12,7 @@ class AuthTokenTest {
     private static final Instant CREATED = Instant.parse("2026-01-01T10:00:00Z");
     private static final Instant EXPIRES = Instant.parse("2026-01-01T18:00:00Z");
 
-    private final User user = User.student("ana", "hash", "Ana Silva", "ana@example.com");
+    private final User user = User.student("ana", "hash", "Ana Silva", "ana@example.com", "100001");
 
     @Test
     void isUsableBeforeExpiry() {
