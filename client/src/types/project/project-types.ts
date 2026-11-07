@@ -81,3 +81,12 @@ export type ProjectRecord = {
 };
 
 export type ProjectEventRecord = Omit<ProjectEvent, "actor"> & { actorId: number };
+
+/** GET /api/projects/{id}/my-grade: the caller's own final grade, available once the project is closed. */
+export type MyGrade = {
+  studentId: number;
+  finalGrade: number | null;
+  /** The top of the grade scale (20). */
+  scale: number;
+  closedAt: string;
+};

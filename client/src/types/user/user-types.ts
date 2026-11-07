@@ -16,6 +16,15 @@ export type UserResponse = {
   mustChangePassword: boolean;
 };
 
+/** Mirrors POST /api/users/professors. */
+export type NewProfessorInput = {
+  username: string;
+  password: string;
+  fullName: string;
+  email: string;
+  admin: boolean;
+};
+
 /** Account record held by the mock user store (the backend keeps a password hash instead). */
 export type UserRecord = UserResponse & {
   password: string;

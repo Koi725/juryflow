@@ -1,6 +1,7 @@
 import type { Actor } from "@/types/common/common-types";
 import type {
   ProjectDetail,
+  MyGrade,
   ProjectEvent,
   ProposalDecision,
   ProposalInput,
@@ -29,5 +30,10 @@ export interface ProjectService {
   resubmitProposal(actor: Actor, projectId: number, input: ProposalInput): Promise<ProjectDetail>;
 
   startEvaluation(actor: Actor, projectId: number): Promise<ProjectDetail>;
+  /** A student member's own final grade. Answers 409 GRADE_NOT_AVAILABLE until the project is closed. */
+  getMyGrade(actor: Actor, projectId: number): Promise<MyGrade>;
+  /** Admin: change the supervisor, only before the defence is scheduled (409 SUPERVISOR_CHANGE_NOT_ALLOWED after). */
+  reassignSupervisor(actor: Actor, projectId: number, supervisorId: number): Promise<ProjectDetail>;
+
   decideProposal(actor: Actor, projectId: number, decision: ProposalDecision): Promise<ProjectDetail>;
 }

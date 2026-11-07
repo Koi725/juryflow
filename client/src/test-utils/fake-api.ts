@@ -131,3 +131,16 @@ export const dtoWorkflow = {
     finals: [{ student: ana, memberGrades: [15.5, 14.5, 14], finalGrade: 14.67 }], scaleMax: 20, official: true,
   },
 };
+
+/** JSON of the polish endpoints exactly as the contract describes them. */
+export const dtoPolish = {
+  myGrade: { studentId: 11, finalGrade: 16.25, scale: 20, closedAt: "2027-06-20T10:00:00Z" },
+  professor: { id: 3, username: "rui", fullName: "Rui Alves", email: "rui@university.example", role: "PROFESSOR", admin: false, active: true, studentNumber: null, mustChangePassword: false },
+  loginPage: {
+    items: [
+      { username: "marta", success: true, address: "10.0.0.12", at: "2027-05-20T08:12:00Z" },
+      { username: "admin", success: false, address: "203.0.113.9", at: "2027-05-18T03:15:00Z" },
+    ],
+    page: 0, size: 20, totalElements: 2, totalPages: 1,
+  },
+};

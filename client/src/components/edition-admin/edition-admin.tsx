@@ -205,6 +205,8 @@ export function EditionAdmin() {
   const [courseId, setCourseId] = useState("");
   const [year, setYear] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [editing, setEditing] = useState<{ id: number; year: string; error?: string } | null>(null);
+  const [deleting, setDeleting] = useState<number | null>(null);
 
   const view = useAsync<EditionAdminView>(async () => {
     const all = await editions.listEditions();
@@ -241,6 +243,39 @@ export function EditionAdmin() {
     }
   };
 
+  const saveYear = async () => {
+    if (!editing) return;
+    const edition = rows.find((row) => row.id === editing.id);
+    const found = validateNewEdition({ courseId: edition?.courseId ?? 0, academicYear: editing.year }, rows.filter((row) => row.id !== editing.id));
+    if (found.academicYear) {
+      setEditing({ ...editing, error: found.academicYear });
+      return;
+    }
+    try {
+      await editions.updateEdition(actor, editing.id, editing.year);
+      notify.success(c.yearChanged);
+      setEditing(null);
+      view.reload();
+    } catch (error) {
+      const fields = fieldErrorsOf(error);
+      if (fields?.academicYear) setEditing({ ...editing, error: fields.academicYear });
+      else notify.failure(errorMessage(error));
+    }
+  };
+
+  const confirmDelete = async (id: number) => {
+    try {
+      await editions.deleteEdition(actor, id);
+      notify.success(c.editionDeleted);
+      setDeleting(null);
+      if (selected === id) setSelected(null);
+      view.reload();
+    } catch (error) {
+      setDeleting(null);
+      notify.failure(errorMessage(error));
+    }
+  };
+
   const createEdition = async () => {
     const input = { courseId: Number(courseId), academicYear: year };
     const found = validateNewEdition(input, rows);
@@ -270,9 +305,33 @@ export function EditionAdmin() {
           {rows.map((edition) => (
             <tr key={edition.id}>
               <td>{edition.courseName}</td>
-              <td>{edition.academicYear}</td>
               <td>
-                {edition.id === settings?.edition.id ? <Badge tone="accent">{c.managing}</Badge> : <Button variant="ghost" onClick={() => setSelected(edition.id)}>{c.manage}</Button>}
+                {editing?.id === edition.id ? (
+                  <div>
+                    <input aria-label={c.academicYear} className={editing.error ? "input input--small input--invalid" : "input input--small"} value={editing.year} onChange={(e) => setEditing({ ...editing, year: e.target.value, error: undefined })} />
+                    {editing.error && <p className="field__error" role="alert">{editing.error}</p>}
+                  </div>
+                ) : edition.academicYear}
+              </td>
+              <td>
+                {deleting === edition.id ? (
+                  <div className="edition__confirm" role="alertdialog" aria-label={c.deleteQuestion(edition.courseName, edition.academicYear)}>
+                    <span>{c.deleteQuestion(edition.courseName, edition.academicYear)}</span>
+                    <Button variant="danger" onClick={() => confirmDelete(edition.id)}>{c.confirmDelete}</Button>
+                    <Button variant="ghost" onClick={() => setDeleting(null)}>{c.cancel}</Button>
+                  </div>
+                ) : editing?.id === edition.id ? (
+                  <div className="edition__row-actions">
+                    <Button variant="primary" onClick={saveYear}>{c.saveYear}</Button>
+                    <Button variant="ghost" onClick={() => setEditing(null)}>{c.cancel}</Button>
+                  </div>
+                ) : (
+                  <div className="edition__row-actions">
+                    {edition.id === settings?.edition.id ? <Badge tone="accent">{c.managing}</Badge> : <Button variant="ghost" onClick={() => setSelected(edition.id)}>{c.manage}</Button>}
+                    <Button variant="ghost" onClick={() => setEditing({ id: edition.id, year: edition.academicYear })}>{c.editYear}</Button>
+                    <Button variant="ghost" onClick={() => setDeleting(edition.id)}>{c.deleteEdition}</Button>
+                  </div>
+                )}
               </td>
             </tr>
           ))}

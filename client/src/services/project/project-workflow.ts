@@ -60,6 +60,11 @@ const MAIN_PATH: readonly WorkflowState[] = [
   "CLOSED",
 ];
 
+/** The admin may reassign the supervisor until the defence is scheduled (the server enforces it). */
+export function canReassignSupervisor(state: WorkflowState): boolean {
+  return state === "SUPERVISOR_ASSIGNED" || state === "IN_PROGRESS" || state === "FINAL_SUBMITTED";
+}
+
 export type TimelineStep = { state: WorkflowState; status: "done" | "current" | "todo" };
 
 /**

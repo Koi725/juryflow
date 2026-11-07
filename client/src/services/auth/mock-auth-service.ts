@@ -4,6 +4,7 @@ import type { Clock } from "@/services/common/clock";
 import type { MockUserStore } from "@/services/common/mock-user-store";
 import { UnauthorizedError, ValidationError } from "@/services/common/service-errors";
 import type { ChangePasswordRequest, LoginRequest, LoginResponse } from "@/types/auth/auth-types";
+import type { LoginAttempt } from "@/types/audit/audit-types";
 import type { UserResponse } from "@/types/user/user-types";
 
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
@@ -17,6 +18,7 @@ export class MockAuthService implements AuthService {
   constructor(
     private readonly users: MockUserStore,
     private readonly clock: Clock,
+    private readonly onAttempt: (attempt: LoginAttempt) => void = () => undefined,
   ) {}
 
   async login(request: LoginRequest): Promise<LoginResponse> {
@@ -24,9 +26,12 @@ export class MockAuthService implements AuthService {
     if (Object.keys(errors).length > 0) throw new ValidationError(errors);
 
     const user = this.users.findByUsername(request.username.trim());
+    const attempt = { username: request.username.trim(), address: "127.0.0.1", at: this.clock.now().toISOString() };
     if (!user || !user.active || user.password !== request.password) {
+      this.onAttempt({ ...attempt, success: false, failureReason: !user ? "UNKNOWN_USER" : !user.active ? "INACTIVE_USER" : "WRONG_PASSWORD" });
       throw new UnauthorizedError(INVALID_CREDENTIALS);
     }
+    this.onAttempt({ ...attempt, success: true });
 
     const expiresAt = this.clock.now().getTime() + TOKEN_TTL_MS;
     this.counter += 1;

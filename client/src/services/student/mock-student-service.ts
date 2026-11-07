@@ -36,6 +36,11 @@ export class MockStudentService implements StudentService {
     this.enrolments = new Map(Object.entries(enrolmentSeed).map(([edition, ids]) => [Number(edition), new Set(ids)]));
   }
 
+  /** True when anybody is enrolled in the edition (used to refuse deleting it). */
+  hasEnrolments(editionId: number): boolean {
+    return (this.enrolments.get(editionId)?.size ?? 0) > 0;
+  }
+
   async listStudents(query: StudentQuery = {}): Promise<Page<Student>> {
     const term = (query.q ?? "").trim().toLowerCase();
     const page = Math.max(0, query.page ?? 0);

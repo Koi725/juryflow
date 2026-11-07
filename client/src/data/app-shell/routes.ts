@@ -13,8 +13,11 @@ export const routes = {
   gradingSheet: "/professor/grading/",
   minutesPreview: "/professor/minutes/",
   editionComparison: "/professor/comparison/",
+  projectDetailStaff: "/professor/project/",
   editionAdmin: "/admin/editions/",
   studentsAdmin: "/admin/students/",
+  professorsAdmin: "/admin/professors/",
+  loginActivity: "/admin/login-activity/",
   account: "/account/",
   devScreens: "/dev/screens/",
 } as const;

@@ -44,6 +44,8 @@ export class MockEditionService implements EditionService {
 
   /** The grading mock tells whether a jury sheet of the edition was submitted (criteria are then locked). */
   private lockProbe: (editionId: number) => boolean = () => false;
+  /** The other mocks tell whether an edition has enrolments or projects (it cannot be deleted then). */
+  private usageProbe: (editionId: number) => boolean = () => false;
 
   constructor(private readonly seed: EditionSeed) {
     this.courses = seed.courses.map((c) => ({ ...c }));
@@ -165,6 +167,30 @@ export class MockEditionService implements EditionService {
     if (!this.courses.some((c) => c.id === courseId)) throw new NotFoundError("Course not found");
     const rows = this.seed.comparisons[courseId] ?? [];
     return rows.map((row) => ({ ...row, projects: { ...row.projects, byState: { ...row.projects.byState } }, gradeDistribution: row.gradeDistribution.map((b) => ({ ...b })) }));
+  }
+
+  async updateEdition(actor: Actor, editionId: number, academicYear: string): Promise<Edition> {
+    requireAdmin(actor);
+    const edition = this.editions.find((e) => e.id === editionId);
+    if (!edition) throw new NotFoundError("Edition not found");
+    const errors = validateNewEdition({ courseId: edition.courseId, academicYear }, this.editions.filter((e) => e.id !== editionId));
+    if (errors.academicYear) throw new ValidationError({ academicYear: errors.academicYear });
+    edition.academicYear = academicYear.trim();
+    return { ...edition };
+  }
+
+  async deleteEdition(actor: Actor, editionId: number): Promise<void> {
+    requireAdmin(actor);
+    if (!this.editions.some((e) => e.id === editionId)) throw new NotFoundError("Edition not found");
+    if (this.usageProbe(editionId)) throw new ConflictError("The edition has enrolments or projects and cannot be deleted", "EDITION_NOT_EMPTY");
+    this.editions = this.editions.filter((e) => e.id !== editionId);
+    this.milestones = this.milestones.filter((m) => m.editionId !== editionId);
+    this.criteria = this.criteria.filter((c) => c.editionId !== editionId);
+    delete this.scales[editionId];
+  }
+
+  setUsageProbe(probe: (editionId: number) => boolean): void {
+    this.usageProbe = probe;
   }
 
   setLockProbe(probe: (editionId: number) => boolean): void {

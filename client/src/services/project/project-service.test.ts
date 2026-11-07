@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { createMockServices } from "@/services";
 import { FixedClock } from "@/services/common/clock";
 import { MockUserStore } from "@/services/common/mock-user-store";
 import { ConflictError, ForbiddenError, ValidationError } from "@/services/common/service-errors";
@@ -220,4 +221,43 @@ describe("timeline steps", () => {
     expect(timelineSteps("REJECTED").map((s) => s.state)).toEqual(["PROPOSED", "UNDER_EVALUATION", "REJECTED"]);
     expect(timelineSteps("REJECTED").at(-1)?.status).toBe("current");
   });
+
+describe("final grade and supervisor reassignment (mock)", () => {
+  it("keeps the student's grade back until the project is closed", async () => {
+    const service = new MockProjectService(projectSeed, eventSeed, new MockUserStore(userSeed), new FixedClock(DEMO_NOW), ACTIVE_EDITION_ID);
+    const paulo: Actor = { userId: 25, role: "STUDENT", admin: false };
+
+    await expect(service.getMyGrade(paulo, 7)).rejects.toMatchObject({ code: "GRADE_NOT_AVAILABLE" });
+    await expect(service.getMyGrade(ana, 7)).rejects.toBeInstanceOf(ForbiddenError); // not a member
+    await expect(service.getMyGrade(carlos, 7)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("gives a member their grade and the closing date once closed", async () => {
+    const services = createMockServices();
+    const paulo: Actor = { userId: 25, role: "STUDENT", admin: false };
+    const grades = { 25: { 1: 15, 2: 15, 3: 15, 4: 15 }, 26: { 1: 14, 2: 14, 3: 14, 4: 14 } };
+    await services.grading.submitScores(carlos, 7, grades);
+    await services.minutes.closeProject(carlos, 7);
+
+    const mine = await services.projects.getMyGrade(paulo, 7);
+
+    expect(mine).toMatchObject({ studentId: 25, scale: 20 });
+    expect(mine.finalGrade).toBeGreaterThan(0);
+    expect(mine.finalGrade).toBeLessThanOrEqual(20);
+    expect(new Date(mine.closedAt).toISOString()).toBe("2027-05-20T09:00:00.000Z");
+  });
+
+  it("lets only an admin change the supervisor, logs it, and refuses once the defence is scheduled", async () => {
+    const service = new MockProjectService(projectSeed, eventSeed, new MockUserStore(userSeed), new FixedClock(DEMO_NOW), ACTIVE_EDITION_ID);
+
+    const changed = await service.reassignSupervisor(marta, 1, 4);
+
+    expect(changed.supervisor?.id).toBe(4);
+    expect((await service.listEvents(marta, 1))[0]).toMatchObject({ action: "SUPERVISOR_REASSIGNED", comment: "from Carlos Mendes (#2) to Sofia Lima (#4)" });
+    await expect(service.reassignSupervisor(carlos, 1, 3)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.reassignSupervisor(marta, 1, 4)).rejects.toBeInstanceOf(ValidationError); // same professor
+    await expect(service.reassignSupervisor(marta, 1, 11)).rejects.toBeInstanceOf(ValidationError); // a student
+    await expect(service.reassignSupervisor(marta, 6, 4)).rejects.toMatchObject({ code: "SUPERVISOR_CHANGE_NOT_ALLOWED" }); // defence scheduled
+  });
+});
 });

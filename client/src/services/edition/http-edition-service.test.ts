@@ -201,4 +201,23 @@ describe("HttpEditionService", () => {
   it("maps field paths", () => {
     expect(mapCriteriaFieldErrors({ criteria: "must not be empty", "criteria[3].name": "x", other: "y" })).toEqual({ criteria: "must not be empty", "name-3": "x", other: "y" });
   });
+
+  it("changes the academic year with a PUT", async () => {
+    const api = fakeApi({ "PUT /api/editions/2": () => ({ body: { ...dto.edition2027, academicYear: "2027/2028" } }) });
+
+    const edition = await new HttpEditionService(api.client).updateEdition(admin, 2, " 2027/2028 ");
+
+    expect(edition.academicYear).toBe("2027/2028");
+    expect(api.last().json).toEqual({ academicYear: "2027/2028" });
+  });
+
+  it("deletes an edition, and keeps the code when it is not empty", async () => {
+    const ok = fakeApi({ "DELETE /api/editions/3": () => ({ status: 204 }) });
+    const busy = fakeApi({ "DELETE /api/editions/2": () => error(409, "The edition has enrolments", [], "EDITION_NOT_EMPTY") });
+
+    await expect(new HttpEditionService(ok.client).deleteEdition(admin, 3)).resolves.toBeUndefined();
+    expect(ok.last().method).toBe("DELETE");
+    const failure = (await new HttpEditionService(busy.client).deleteEdition(admin, 2).catch((e: unknown) => e)) as ConflictError;
+    expect(failure.code).toBe("EDITION_NOT_EMPTY");
+  });
 });

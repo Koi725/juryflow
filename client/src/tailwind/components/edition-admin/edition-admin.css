@@ -34,3 +34,9 @@
 .edition__course-form .btn {
   @apply mt-7;
 }
+.edition__row-actions {
+  @apply flex flex-wrap items-center gap-2;
+}
+.edition__confirm {
+  @apply flex flex-wrap items-center gap-2 text-sm font-semibold text-danger;
+}

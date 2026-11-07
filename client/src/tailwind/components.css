@@ -17,3 +17,5 @@
 @import "./components/dev-screens/dev-screens.css";
 @import "./components/account/account.css";
 @import "./components/edition-comparison/edition-comparison.css";
+@import "./components/professors-admin/professors-admin.css";
+@import "./components/login-activity/login-activity.css";

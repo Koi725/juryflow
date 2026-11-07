@@ -1,4 +1,4 @@
-import { requireProfessor, requireStudent } from "@/services/common/access";
+import { requireAdmin, requireProfessor, requireStudent } from "@/services/common/access";
 import type { Clock } from "@/services/common/clock";
 import type { MockUserStore } from "@/services/common/mock-user-store";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/services/common/service-errors";
@@ -8,6 +8,7 @@ import { validateDecision, validateProposal } from "@/services/project/project-v
 import type { Actor } from "@/types/common/common-types";
 import type {
   ProjectDetail,
+  MyGrade,
   ProjectEvent,
   ProjectEventRecord,
   ProjectRecord,
@@ -18,10 +19,14 @@ import type {
 } from "@/types/project/project-types";
 import type { Student } from "@/types/student/student-types";
 
+/** Before the defence is scheduled the admin may still change the supervisor. */
+const REASSIGNABLE_STATES: WorkflowState[] = ["SUPERVISOR_ASSIGNED", "IN_PROGRESS", "FINAL_SUBMITTED"];
+
 export class MockProjectService implements ProjectService {
   private projects: ProjectRecord[];
   private events: ProjectEventRecord[];
   private awaitingReviewProbe: (projectId: number) => boolean = () => false;
+  private gradeProbe: (projectId: number, studentId: number) => Promise<number | null> = async () => null;
 
   constructor(
     seedProjects: ProjectRecord[],
@@ -158,6 +163,38 @@ export class MockProjectService implements ProjectService {
     return this.toDetail(project);
   }
 
+  async getMyGrade(actor: Actor, projectId: number): Promise<MyGrade> {
+    requireStudent(actor);
+    const project = this.readable(actor, projectId);
+    if (project.state !== "CLOSED") {
+      throw new ConflictError("Your final grade is available after the project is closed", "GRADE_NOT_AVAILABLE");
+    }
+    const closed = [...this.events].reverse().find((e) => e.projectId === projectId && e.toState === "CLOSED");
+    return {
+      studentId: actor.userId,
+      finalGrade: await this.gradeProbe(projectId, actor.userId),
+      scale: 20,
+      closedAt: closed?.at ?? project.updatedAt,
+    };
+  }
+
+  async reassignSupervisor(actor: Actor, projectId: number, supervisorId: number): Promise<ProjectDetail> {
+    requireAdmin(actor);
+    const project = this.require(projectId);
+    const professor = this.users.find(supervisorId);
+    if (!professor || professor.role !== "PROFESSOR" || !professor.active) throw new ValidationError({ supervisorId: "Choose an active professor" });
+    if (!REASSIGNABLE_STATES.includes(project.state)) {
+      throw new ConflictError("The supervisor can only be changed before the defence is scheduled", "SUPERVISOR_CHANGE_NOT_ALLOWED");
+    }
+    if (project.supervisorId === supervisorId) throw new ValidationError({ supervisorId: "This professor already supervises the project" });
+    const oldId = project.supervisorId;
+    const previous = oldId ? this.users.personRef(oldId).fullName : "-";
+    project.supervisorId = supervisorId;
+    project.updatedAt = this.clock.now().toISOString();
+    this.log(actor.userId, projectId, "SUPERVISOR_REASSIGNED", null, null, `from ${previous} (#${oldId}) to ${professor.fullName} (#${professor.id})`);
+    return this.toDetail(project);
+  }
+
   async decideProposal(actor: Actor, projectId: number, decision: ProposalDecision): Promise<ProjectDetail> {
     requireProfessor(actor);
     const project = this.require(projectId);
@@ -185,6 +222,11 @@ export class MockProjectService implements ProjectService {
       this.log(actor.userId, project.id, action, from, target, comment);
     }
     return this.toDetail(project);
+  }
+
+  /** The grading mock tells a student's official final grade. */
+  setGradeProbe(probe: (projectId: number, studentId: number) => Promise<number | null>): void {
+    this.gradeProbe = probe;
   }
 
   /** The deliverable mock tells whether a project has a submission waiting for its supervisor. */

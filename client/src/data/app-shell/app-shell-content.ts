@@ -56,5 +56,7 @@ export const adminNav: NavGroup = {
   items: [
     { label: "Editions", href: routes.editionAdmin },
     { label: "Students", href: routes.studentsAdmin },
+    { label: "Professors", href: routes.professorsAdmin },
+    { label: "Login activity", href: routes.loginActivity },
   ],
 };

@@ -1,0 +1,20 @@
+export const loginActivityContent = {
+  title: "Login activity",
+  subtitle: "Sign-in attempts, newest first: who, from where and whether it worked. Passwords are never recorded.",
+  card: "Sign-in attempts",
+  columns: ["When", "Username", "Result", "Address"],
+  reasons: {
+    UNKNOWN_USER: "unknown username",
+    WRONG_PASSWORD: "wrong password",
+    INACTIVE_USER: "account is inactive",
+    RATE_LIMITED: "blocked: too many attempts",
+  } as Record<string, string>,
+  success: "Signed in",
+  failure: "Failed",
+  empty: "No sign-in attempt has been recorded yet.",
+  count: (n: number) => `${n} ${n === 1 ? "attempt" : "attempts"}`,
+  pageOf: (page: number, pages: number) => `Page ${page} of ${Math.max(pages, 1)}`,
+  previous: "Previous",
+  next: "Next",
+  loadError: "The login activity could not be loaded",
+};

@@ -2,7 +2,7 @@ import type { HttpClient } from "@/services/common/http-client";
 import { withFieldNames } from "@/services/common/field-names";
 import type { ProjectService } from "@/services/project/project-service";
 import type { Actor } from "@/types/common/common-types";
-import type { ProjectDetail, ProjectEvent, ProposalDecision, ProposalInput, SupervisedProject, WorkflowState } from "@/types/project/project-types";
+import type { MyGrade, ProjectDetail, ProjectEvent, ProposalDecision, ProposalInput, SupervisedProject, WorkflowState } from "@/types/project/project-types";
 import type { Student } from "@/types/student/student-types";
 
 const FORM_FIELDS = { memberIds: "members" };
@@ -58,6 +58,15 @@ export class HttpProjectService implements ProjectService {
 
   startEvaluation(_actor: Actor, projectId: number): Promise<ProjectDetail> {
     return this.http.post<ProjectDetail>(`/api/projects/${projectId}/evaluation`);
+  }
+
+  getMyGrade(_actor: Actor, projectId: number): Promise<MyGrade> {
+    return this.http.get<MyGrade>(`/api/projects/${projectId}/my-grade`);
+  }
+
+  async reassignSupervisor(actor: Actor, projectId: number, supervisorId: number): Promise<ProjectDetail> {
+    await this.http.put(`/api/projects/${projectId}/supervisor`, { json: { supervisorId } });
+    return this.getProject(actor, projectId);
   }
 
   decideProposal(_actor: Actor, projectId: number, decision: ProposalDecision): Promise<ProjectDetail> {
