@@ -6,7 +6,10 @@
 //   -> student proposes -> professor evaluates + approves with a supervisor -> student submits an intermediate deliverable
 //   -> supervisor comments + acknowledges -> student submits the final deliverable -> supervisor schedules the defence (3 jury)
 //   -> jury records and closes the session -> all 3 jury members grade (the edition's criteria lock) -> minutes PDF is downloaded
-//   and checked -> project closed -> the edition comparison screen shows the edition. The connection indicator is checked too.
+//   and checked -> project closed -> the student sees their final grade -> the edition comparison screen shows the edition.
+// Also: the admin reassigns the supervisor (and the server refuses it once the defence is scheduled), the student's grade is
+// refused before closing, and the admin creates a professor, grants and revokes admin, edits and deletes an edition and reads
+// the login activity. The connection indicator is checked too.
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -121,7 +124,7 @@ async function api(method, route, { token, body } = {}) {
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }
-const apiLogin = async (username) => (await api("POST", "/api/auth/login", { body: { username, password: demoPassword } })).body.token;
+const apiLogin = async (username, password = demoPassword) => (await api("POST", "/api/auth/login", { body: { username, password } })).body.token;
 
 const suffix = Date.now().toString(36).slice(-5);
 const alice = { username: `alice.${suffix}`, name: `Alice E2E ${suffix}`, number: `E2${suffix}A`, initial: `Init-${demoPassword.slice(0, 8)}-A1`, chosen: `Chosen-${demoPassword.slice(0, 8)}-A2` };
@@ -203,6 +206,23 @@ try {
   await see(marta, "Decision saved.");
   await shoot(marta, "professor-proposal-approved");
 
+  // 4b. The admin reassigns the supervisor (Carlos -> Sofia -> Carlos) ----------------------------------------------------
+  stage("admin: reassign the supervisor");
+  await nav(marta, "Dashboard");
+  await heading(marta, "Professor dashboard");
+  await row(marta, theme).getByRole("link", { name: "Open" }).click();
+  await heading(marta, "Project detail");
+  await marta.getByRole("heading", { name: "Supervisor", exact: true }).waitFor({ timeout: 20000 });
+  await shoot(marta, "admin-project-supervisor-card");
+  await pick(marta.getByLabel("New supervisor"), /Sofia Lima/);
+  await marta.getByRole("button", { name: "Reassign supervisor" }).click();
+  await see(marta, "Sofia Lima is now the supervisor.");
+  await see(marta, "Supervisor reassigned");
+  await shoot(marta, "admin-supervisor-reassigned");
+  await pick(marta.getByLabel("New supervisor"), /Carlos Mendes/);
+  await marta.getByRole("button", { name: "Reassign supervisor" }).click();
+  await see(marta, "Carlos Mendes is now the supervisor.");
+
   // 5. Student submits the intermediate deliverable ---------------------------------------------------------------
   stage("student: intermediate deliverable");
   await nav(aliceBrowser, "Submit deliverable");
@@ -240,7 +260,15 @@ try {
   await shoot(aliceBrowser, "student-final-submitted");
   await nav(aliceBrowser, "Project");
   await see(aliceBrowser, "Final submitted");
+  await see(aliceBrowser, "available after the project is closed");
   await shoot(aliceBrowser, "student-project-final-submitted");
+  const aliceToken = await apiLogin(alice.username, alice.chosen);
+  const projectsOfAlice = (await api("GET", "/api/projects/mine", { token: aliceToken })).body;
+  const projectId = projectsOfAlice.find((candidate) => candidate.theme === theme).id;
+  const early = await api("GET", `/api/projects/${projectId}/my-grade`, { token: aliceToken });
+  check(early.status === 409 && early.body?.code === "GRADE_NOT_AVAILABLE", `my-grade before closing answered ${early.status} ${early.body?.code}`);
+  const outsider = await api("GET", `/api/projects/${projectId}/my-grade`, { token: await apiLogin("carlos") });
+  check(outsider.status === 403, `my-grade for a non-member answered ${outsider.status}, expected 403`);
 
   // 8. Supervisor schedules the defence ------------------------------------------------------------------------------
   stage("supervisor: schedule the defence with 3 jury members");
@@ -259,6 +287,8 @@ try {
   await carlos.getByRole("button", { name: "Save schedule and jury" }).click();
   await see(carlos, "Defence scheduled.");
   await shoot(carlos, "supervisor-defence-scheduled");
+  const tooLate = await api("PUT", `/api/projects/${projectId}/supervisor`, { token: martaToken, body: { supervisorId: (await api("GET", "/api/professors", { token: martaToken })).body.find((p) => p.username === "sofia").id } });
+  check(tooLate.status === 409 && tooLate.body?.code === "SUPERVISOR_CHANGE_NOT_ALLOWED", `reassigning after the defence was scheduled answered ${tooLate.status} ${tooLate.body?.code}`);
 
   // 9. Jury records and closes the session ---------------------------------------------------------------------------
   stage("jury: record and close the session");
@@ -354,10 +384,16 @@ try {
 
   // 12. The student sees the closed project -----------------------------------------------------------------------------
   stage("student: sees the closed project");
+  await nav(aliceBrowser, "Dashboard"); // leave the page: clicking the link of the page you are on does not reload it
+  await heading(aliceBrowser, "Student dashboard");
   await nav(aliceBrowser, "Project");
   await heading(aliceBrowser, "Project detail");
-  await see(aliceBrowser, "Closed");
-  await shoot(aliceBrowser, "student-project-closed");
+  await aliceBrowser.locator(".badge", { hasText: "Closed" }).first().waitFor({ timeout: 20000 });
+  const mine = (await api("GET", `/api/projects/${projectId}/my-grade`, { token: aliceToken }));
+  check(mine.status === 200 && typeof mine.body?.finalGrade === "number", `my-grade after closing answered ${mine.status}`);
+  await see(aliceBrowser, `${mine.body.finalGrade.toFixed(1)} / ${mine.body.scale}`);
+  check(!(await aliceBrowser.getByText("available after the project is closed").count()), "the student still sees the not-yet-available note after closing");
+  await shoot(aliceBrowser, "student-project-closed-with-final-grade");
 
   // 13. Edition comparison (the endpoint belongs to the backend branch that adds it) --------------------------------------
   stage("professor: edition comparison");
@@ -375,6 +411,55 @@ try {
     check((await marta.getByRole("list", { name: /Projects by state/ }).count()) > 0, "no projects-by-state chart on the comparison screen");
     await shoot(marta, "professor-edition-comparison");
   }
+
+  // 14. Admin housekeeping: professors, edition edit and delete, login activity ---------------------------------------------
+  stage("admin: professors, edition edit and delete, login activity");
+  const prof = { username: `prof.${suffix}`, name: `Prof E2E ${suffix}` };
+  await api("POST", "/api/auth/login", { body: { username: `ghost.${suffix}`, password: "not-a-real-password" } }); // a failed attempt for the audit log
+  await nav(marta, "Professors");
+  await heading(marta, "Professors");
+  await see(marta, "Carlos Mendes");
+  check((await marta.getByRole("row", { name: /Marta Costa/ }).getByRole("button").count()) === 0, "an admin is offered to remove their own admin rights");
+  await marta.getByLabel(/Full name/).fill(prof.name);
+  await marta.getByLabel(/^Email/).fill(`${prof.username}@university.example`);
+  await marta.getByLabel(/^Username/).fill(prof.username);
+  await marta.getByLabel(/Initial password/).fill(`Init-${demoPassword.slice(0, 8)}-P1`);
+  await marta.getByRole("button", { name: "Create professor" }).click();
+  await see(marta, `${prof.name} was created.`);
+  await shoot(marta, "admin-professor-created");
+  await row(marta, prof.name).getByRole("button", { name: "Make administrator" }).click();
+  await see(marta, `${prof.name} is now an administrator.`);
+  await shoot(marta, "admin-professor-made-admin");
+  await row(marta, prof.name).getByRole("button", { name: "Remove administrator" }).click();
+  await see(marta, `${prof.name} is no longer an administrator.`);
+
+  const course = (await api("GET", "/api/courses", { token: martaToken })).body[0];
+  const extra = await api("POST", `/api/courses/${course.id}/editions`, { token: martaToken, body: { academicYear: "2031/2032" } });
+  check(extra.status === 201, `creating the throw-away edition answered ${extra.status}`);
+  await nav(marta, "Editions");
+  await heading(marta, "Edition administration");
+  await see(marta, "2031/2032");
+  await row(marta, "2031/2032").getByRole("button", { name: "Edit year" }).click();
+  await marta.getByLabel("Academic year", { exact: true }).first().fill("2032/2033");
+  await marta.getByRole("button", { name: "Save year" }).click();
+  await see(marta, "Academic year changed.");
+  await shoot(marta, "admin-edition-year-changed");
+  await row(marta, "2032/2033").getByRole("button", { name: "Delete" }).click();
+  await see(marta, "This cannot be undone.");
+  await shoot(marta, "admin-edition-delete-confirmation");
+  await marta.getByRole("button", { name: "Confirm delete" }).click();
+  await see(marta, "Edition deleted.");
+  await row(marta, demoEdition.academicYear).getByRole("button", { name: "Delete" }).click();
+  await marta.getByRole("button", { name: "Confirm delete" }).click();
+  await see(marta, "students enrolled or projects, so it cannot be deleted");
+  await shoot(marta, "admin-edition-not-empty");
+
+  await nav(marta, "Login activity");
+  await heading(marta, "Login activity");
+  await see(marta, `ghost.${suffix}`);
+  check(await row(marta, `ghost.${suffix}`).getByText("Failed").count() > 0, "the failed attempt is not shown as failed");
+  check(await row(marta, "marta").getByText("Signed in").count() > 0, "no successful sign-in of marta in the login activity");
+  await shoot(marta, "admin-login-activity");
 } catch (error) {
   problems.push(`the test stopped: ${error.message}`);
   for (const [label, { page }] of sessions) {
