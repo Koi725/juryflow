@@ -5,6 +5,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/juryflow}
     username: ${DB_USER:juryflow}
     password: ${DB_PASSWORD:}
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2MB
   jpa:
     open-in-view: false
     hibernate:
