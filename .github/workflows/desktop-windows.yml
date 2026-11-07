@@ -1,0 +1,45 @@
+name: Desktop (Windows installer)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            desktop/package-lock.json
+
+      - name: Build the client static export
+        working-directory: client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the Windows installer
+        working-directory: desktop
+        shell: bash
+        run: |
+          npm ci
+          npm test
+          # The client is already built above, so run electron-builder directly.
+          npx electron-builder --win nsis --x64 --publish never
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: JuryFlow-Setup-windows-x64
+          path: desktop/dist/*.exe
+          if-no-files-found: error
