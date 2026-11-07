@@ -28,6 +28,7 @@ import pt.ua.juryflow.criterion.dto.CriterionRequest;
 import pt.ua.juryflow.edition.Course;
 import pt.ua.juryflow.edition.Edition;
 import pt.ua.juryflow.edition.EditionRepository;
+import pt.ua.juryflow.grading.JurySubmissionRepository;
 import pt.ua.juryflow.user.Role;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,6 +42,8 @@ class CriterionServiceTest {
     private EditionRepository editionRepository;
     @Mock
     private CriterionRepository criterionRepository;
+    @Mock
+    private JurySubmissionRepository submissionRepository;
     @InjectMocks
     private CriterionService service;
 
@@ -135,9 +138,9 @@ class CriterionServiceTest {
 
     @Test
     void responseIsOnlyCompleteAtExactly100() {
-        assertThat(CriteriaResponse.of(List.of(), new BigDecimal("100.00")).complete()).isTrue();
-        assertThat(CriteriaResponse.of(List.of(), new BigDecimal("99.99")).complete()).isFalse();
-        assertThat(CriteriaResponse.of(List.of(), BigDecimal.ZERO).complete()).isFalse();
+        assertThat(CriteriaResponse.of(List.of(), new BigDecimal("100.00"), false).complete()).isTrue();
+        assertThat(CriteriaResponse.of(List.of(), new BigDecimal("99.99"), false).complete()).isFalse();
+        assertThat(CriteriaResponse.of(List.of(), BigDecimal.ZERO, false).complete()).isFalse();
     }
 
     @Test
@@ -159,5 +162,36 @@ class CriterionServiceTest {
         assertThatThrownBy(() -> service.replaceAll(professor, 5L, new CriteriaReplaceRequest(List.of(one))))
                 .isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(editionRepository, criterionRepository);
+    }
+
+    @Test
+    void everyChangeIsRefusedOnceASheetWasSubmittedInTheEdition() {
+        when(editionRepository.findById(5L)).thenReturn(Optional.of(edition));
+        when(submissionRepository.existsForEdition(5L)).thenReturn(true);
+        var one = request("A", "10");
+
+        assertThatThrownBy(() -> service.create(admin, 5L, one)).isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("code", "CRITERIA_LOCKED");
+        assertThatThrownBy(() -> service.update(admin, 5L, 9L, one)).isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("code", "CRITERIA_LOCKED");
+        assertThatThrownBy(() -> service.delete(admin, 5L, 9L)).isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("code", "CRITERIA_LOCKED");
+        assertThatThrownBy(() -> service.replaceAll(admin, 5L,
+                new CriteriaReplaceRequest(List.of(request("A", "100"))))).isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("code", "CRITERIA_LOCKED");
+
+        verify(criterionRepository, never()).save(any());
+        verify(criterionRepository, never()).delete(any());
+        verify(criterionRepository, never()).deleteByEditionId(any());
+    }
+
+    @Test
+    void listingReportsTheLock() {
+        when(editionRepository.findById(5L)).thenReturn(Optional.of(edition));
+        when(criterionRepository.findByEditionIdOrderByPositionAscIdAsc(5L)).thenReturn(List.of());
+        when(criterionRepository.totalWeight(5L)).thenReturn(new BigDecimal("100"));
+        when(submissionRepository.existsForEdition(5L)).thenReturn(true);
+
+        assertThat(service.list(admin, 5L).locked()).isTrue();
     }
 }
