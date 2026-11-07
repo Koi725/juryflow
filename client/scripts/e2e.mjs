@@ -5,7 +5,8 @@
 //   admin registers + enrols two students -> a student signs in and is forced to change the password
 //   -> student proposes -> professor evaluates + approves with a supervisor -> student submits an intermediate deliverable
 //   -> supervisor comments + acknowledges -> student submits the final deliverable -> supervisor schedules the defence (3 jury)
-//   -> jury records and closes the session -> all 3 jury members grade -> minutes PDF is downloaded and checked -> project closed.
+//   -> jury records and closes the session -> all 3 jury members grade (the edition's criteria lock) -> minutes PDF is downloaded
+//   and checked -> project closed -> the edition comparison screen shows the edition. The connection indicator is checked too.
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -110,6 +111,18 @@ async function pick(select, pattern) {
 const check = (condition, message) => { if (!condition) problems.push(message); };
 const stage = (name) => console.log(`\n== ${name}`);
 
+/** Direct API calls for the checks that need no screen (a person's token, never printed). */
+async function api(method, route, { token, body } = {}) {
+  const response = await fetch(`${apiUrl}${route}`, {
+    method,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+const apiLogin = async (username) => (await api("POST", "/api/auth/login", { body: { username, password: demoPassword } })).body.token;
+
 const suffix = Date.now().toString(36).slice(-5);
 const alice = { username: `alice.${suffix}`, name: `Alice E2E ${suffix}`, number: `E2${suffix}A`, initial: `Init-${demoPassword.slice(0, 8)}-A1`, chosen: `Chosen-${demoPassword.slice(0, 8)}-A2` };
 const bob = { username: `bob.${suffix}`, name: `Bob E2E ${suffix}`, number: `E2${suffix}B`, initial: `Init-${demoPassword.slice(0, 8)}-B1` };
@@ -123,7 +136,13 @@ try {
   // 1. Admin registers and enrols two students --------------------------------------------------------------------
   stage("admin: register and enrol two students");
   const marta = await signIn("marta", "marta", demoPassword);
-  await shoot(marta, "admin-dashboard");
+  await see(marta, "Server connected");
+  await shoot(marta, "admin-dashboard-server-connected");
+  const martaToken = await apiLogin("marta");
+  const editionsOfMarta = (await api("GET", "/api/editions/mine", { token: martaToken })).body;
+  const demoEdition = editionsOfMarta.find((edition) => edition.academicYear === "2026/2027") ?? editionsOfMarta[0];
+  const criteriaBefore = (await api("GET", `/api/editions/${demoEdition.id}/criteria`, { token: martaToken })).body;
+  console.log(`criteria locked before the lifecycle: ${criteriaBefore.locked}`);
   await nav(marta, "Students");
   await heading(marta, "Students administration");
   await see(marta, "Enrolled in this edition");
@@ -281,6 +300,20 @@ try {
   await grade(marta, "marta", 16, "All jury members submitted");
   await shoot(marta, "grading-complete-all-submitted");
 
+  // 10b. The criteria are locked now that a jury sheet was submitted -------------------------------------------------------
+  stage("admin: the criteria are locked");
+  const criteriaAfter = (await api("GET", `/api/editions/${demoEdition.id}/criteria`, { token: martaToken })).body;
+  check(criteriaAfter.locked === true, "the criteria are not locked after jury sheets were submitted");
+  if (criteriaBefore.locked === false) console.log("criteria lock: false before grading, true after");
+  const lockedWrite = await api("PUT", `/api/editions/${demoEdition.id}/criteria`, { token: martaToken, body: { criteria: criteriaAfter.criteria } });
+  check(lockedWrite.status === 409 && lockedWrite.body?.code === "CRITERIA_LOCKED", `editing locked criteria answered ${lockedWrite.status} ${lockedWrite.body?.code}`);
+  await nav(marta, "Editions");
+  await heading(marta, "Edition administration");
+  await see(marta, "The criteria are locked");
+  check(await marta.getByLabel("Criterion 1").isDisabled(), "the criterion name input is not disabled while locked");
+  check(await marta.getByRole("button", { name: "Save criteria" }).isDisabled(), "Save criteria is not disabled while locked");
+  await shoot(marta, "admin-criteria-locked");
+
   // 11. Minutes PDF and closing ------------------------------------------------------------------------------------------
   stage("minutes: download the PDF, check it, close the project");
   await nav(marta, "Minutes");
@@ -325,6 +358,23 @@ try {
   await heading(aliceBrowser, "Project detail");
   await see(aliceBrowser, "Closed");
   await shoot(aliceBrowser, "student-project-closed");
+
+  // 13. Edition comparison (the endpoint belongs to the backend branch that adds it) --------------------------------------
+  stage("professor: edition comparison");
+  const probe = await api("GET", `/api/courses/${demoEdition.courseId}/editions/comparison`, { token: martaToken });
+  if (probe.status === 404 || probe.status === 405) {
+    console.log("edition comparison: SKIPPED, this backend has no GET /api/courses/{id}/editions/comparison yet");
+  } else {
+    check(probe.status === 200, `the comparison endpoint answered ${probe.status}`);
+    const ours = probe.body?.find((row) => row.editionId === demoEdition.id);
+    check(Boolean(ours), "the comparison has no row for the demo edition");
+    check((ours?.projects.total ?? 0) >= 4, `the comparison counts ${ours?.projects.total} projects, expected at least 4`);
+    await nav(marta, "Edition comparison");
+    await heading(marta, "Edition comparison");
+    await marta.getByRole("columnheader", { name: demoEdition.academicYear }).waitFor({ timeout: 20000 });
+    check((await marta.getByRole("list", { name: /Projects by state/ }).count()) > 0, "no projects-by-state chart on the comparison screen");
+    await shoot(marta, "professor-edition-comparison");
+  }
 } catch (error) {
   problems.push(`the test stopped: ${error.message}`);
   for (const [label, { page }] of sessions) {
