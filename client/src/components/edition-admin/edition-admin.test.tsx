@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ConflictError } from "@/services/common/service-errors";
 import { EditionAdmin } from "./edition-admin";
 import { editionAdminContent as c } from "@/data/edition-admin/edition-admin-content";
 import { getServices } from "@/services";
@@ -11,13 +12,13 @@ const milestoneForm = () => within(screen.getByText(c.formAdd, { selector: "lege
 const card = (title: string | RegExp) => within(screen.getByRole("heading", { name: title }).closest("section")!);
 
 describe("EditionAdmin", () => {
-  it("lists the editions with comparison figures, milestones and criteria", async () => {
+  it("lists the editions, milestones and criteria", async () => {
     renderAs("marta", <EditionAdmin />);
 
     expect(await screen.findByRole("heading", { level: 1, name: c.title })).toBeInTheDocument();
     const editions = card(c.editionsCard);
-    expect(await editions.findByRole("row", { name: /2026\/2027/ })).toHaveTextContent("7");
-    expect(editions.getByRole("row", { name: /2025\/2026/ })).toHaveTextContent("14.6");
+    expect(await editions.findByRole("row", { name: /2026\/2027/ })).toBeInTheDocument();
+    expect(editions.getByRole("row", { name: /2025\/2026/ })).toBeInTheDocument();
 
     expect(card(/Milestones and deadlines/).getByText("Final submission")).toBeInTheDocument();
     expect(card(/Assessment criteria/).getByDisplayValue("Report quality")).toBeInTheDocument();
@@ -89,5 +90,31 @@ describe("EditionAdmin", () => {
     await userEvent.click(screen.getByRole("button", { name: c.saveMilestone }));
 
     expect(await screen.findByText("The edition already has a final submission")).toBeInTheDocument();
+  });
+
+  it("locks the criteria editor once a jury sheet was submitted", async () => {
+    vi.spyOn(getServices().editions, "getSettings").mockImplementation(async (id) => ({
+      ...(await Object.getPrototypeOf(getServices().editions).getSettings.call(getServices().editions, id)),
+      locked: true,
+    }));
+    renderAs("marta", <EditionAdmin />);
+
+    expect(await screen.findByText(c.criteriaLockedTitle)).toBeInTheDocument();
+    const criteria = card(/Assessment criteria/);
+    expect(criteria.getByDisplayValue("Report quality")).toBeDisabled();
+    expect(criteria.getByRole("button", { name: c.saveCriteria })).toBeDisabled();
+    expect(criteria.getByRole("button", { name: c.addCriterion })).toBeDisabled();
+  });
+
+  it("explains a CRITERIA_LOCKED answer from the server in plain words", async () => {
+    renderAs("marta", <EditionAdmin />);
+    await screen.findByRole("heading", { name: /Assessment criteria/ });
+    const criteria = card(/Assessment criteria/);
+    await criteria.findByDisplayValue("Report quality");
+    vi.spyOn(getServices().editions, "saveCriteria").mockRejectedValue(new ConflictError("raw server text", "CRITERIA_LOCKED"));
+
+    await userEvent.click(criteria.getByRole("button", { name: c.saveCriteria }));
+
+    expect(await screen.findByText(/can no longer be changed/)).toBeInTheDocument();
   });
 });

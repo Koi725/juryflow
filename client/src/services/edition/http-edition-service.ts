@@ -9,7 +9,7 @@ import type {
   CriterionInput,
   Edition,
   EditionCapabilities,
-  EditionComparison,
+  EditionComparisonRow,
   EditionSettings,
   GradingScale,
   Milestone,
@@ -17,7 +17,7 @@ import type {
   NewEditionInput,
 } from "@/types/edition/edition-types";
 
-type CriteriaDto = { criteria: Criterion[]; totalWeight: number; complete: boolean };
+type CriteriaDto = { criteria: Criterion[]; totalWeight: number; complete: boolean; locked?: boolean };
 
 const DEFAULT_SCALE: GradingScale = { min: 0, max: 20 };
 
@@ -35,8 +35,8 @@ export function mapCriteriaFieldErrors(fieldErrors: FieldErrors): FieldErrors {
 
 /** Courses, editions, milestones and criteria from the Spring Boot API. All of it is admin-only. */
 export class HttpEditionService implements EditionService {
-  /** Milestones have a type; the server has no cross-edition figures yet. */
-  readonly capabilities: EditionCapabilities = { milestoneType: true, comparison: false };
+  /** Milestones have a type. */
+  readonly capabilities: EditionCapabilities = { milestoneType: true };
 
   constructor(private readonly http: HttpClient) {}
 
@@ -87,6 +87,7 @@ export class HttpEditionService implements EditionService {
       criteria: criteria.criteria,
       totalWeight: criteria.totalWeight,
       complete: criteria.complete,
+      locked: criteria.locked === true,
       scale: first ? { min: first.scaleMin, max: first.scaleMax } : { ...DEFAULT_SCALE },
       formula: "WEIGHTED_AVERAGE_THEN_MEAN",
     };
@@ -128,7 +129,7 @@ export class HttpEditionService implements EditionService {
     return this.getSettings(editionId);
   }
 
-  async compare(): Promise<EditionComparison[]> {
-    return (await this.listEditions()).map((edition) => ({ edition, projects: 0, closed: 0, averageFinalGrade: null }));
+  compareEditions(courseId: number): Promise<EditionComparisonRow[]> {
+    return this.http.get<EditionComparisonRow[]>(`/api/courses/${courseId}/editions/comparison`);
   }
 }

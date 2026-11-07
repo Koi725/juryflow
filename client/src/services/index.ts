@@ -6,7 +6,7 @@
  */
 import { DEMO_NOW } from "@/data/common/common-data";
 import { defenceSeed, sessionSeed } from "@/data/defence/defence-data";
-import { ACTIVE_EDITION_ID, archivedComparisons, courseSeed, criterionSeed, editionSeed, milestoneSeed, scaleSeed } from "@/data/edition/edition-data";
+import { ACTIVE_EDITION_ID, comparisonSeed, courseSeed, criterionSeed, editionSeed, milestoneSeed, scaleSeed } from "@/data/edition/edition-data";
 import { scoreSeed } from "@/data/grading/grading-data";
 import { eventSeed, projectSeed } from "@/data/project/project-data";
 import { submissionSeed } from "@/data/deliverable/deliverable-data";
@@ -21,6 +21,9 @@ import type { DeliverableService } from "@/services/deliverable/deliverable-serv
 import { MockDeliverableService } from "@/services/deliverable/mock-deliverable-service";
 import type { EditionService } from "@/services/edition/edition-service";
 import { MockEditionService } from "@/services/edition/mock-edition-service";
+import type { HealthService } from "@/services/health/health-service";
+import { HttpHealthService } from "@/services/health/http-health-service";
+import { MockHealthService } from "@/services/health/mock-health-service";
 import type { GradingService } from "@/services/grading/grading-service";
 import { MockGradingService } from "@/services/grading/mock-grading-service";
 import type { MinutesService } from "@/services/minutes/minutes-service";
@@ -42,7 +45,6 @@ import { HttpMinutesService } from "@/services/minutes/http-minutes-service";
 import { HttpProjectService } from "@/services/project/http-project-service";
 import { HttpStudentService } from "@/services/student/http-student-service";
 import { HttpUserService } from "@/services/user/http-user-service";
-import type { Actor } from "@/types/common/common-types";
 
 export type Services = {
   /** Where the data comes from. */
@@ -50,6 +52,7 @@ export type Services = {
   /** The app's "now". The mock uses a fixed demo date; the real client uses the system clock. */
   clock: Clock;
   auth: AuthService;
+  health: HealthService;
   users: UserService;
   students: StudentService;
   editions: EditionService;
@@ -60,44 +63,24 @@ export type Services = {
   minutes: MinutesService;
 };
 
-/** Used only to compute the edition comparison figures in the mock. */
-const SYSTEM_ACTOR: Actor = { userId: 0, role: "PROFESSOR", admin: true };
-
 export function createMockServices(): Services {
   const clock = new FixedClock(DEMO_NOW);
   const userStore = new MockUserStore(userSeed);
   const projects = new MockProjectService(projectSeed, eventSeed, userStore, clock, ACTIVE_EDITION_ID);
 
-  // The grading service needs the edition criteria, and the edition comparison needs grades: tie the knot lazily.
-  let grading: MockGradingService | undefined;
-  const editions = new MockEditionService(
-    {
-      courses: courseSeed,
-      editions: editionSeed,
-      milestones: milestoneSeed,
-      criteria: criterionSeed,
-      scales: scaleSeed,
-      activeEditionId: ACTIVE_EDITION_ID,
-      archived: archivedComparisons,
-    },
-    async () => {
-      const all = projects.all();
-      const graded = all.filter((p) => p.state === "GRADED" || p.state === "CLOSED");
-      const finals: number[] = [];
-      for (const project of graded) {
-        const grades = await grading!.getFinalGrades(SYSTEM_ACTOR, project.id);
-        for (const grade of grades) if (grade.finalGrade !== null) finals.push(grade.finalGrade);
-      }
-      return {
-        projects: all.length,
-        closed: all.filter((p) => p.state === "CLOSED").length,
-        averageFinalGrade: finals.length === 0 ? null : finals.reduce((a, b) => a + b, 0) / finals.length,
-      };
-    },
-  );
+  const editions = new MockEditionService({
+    courses: courseSeed,
+    editions: editionSeed,
+    milestones: milestoneSeed,
+    criteria: criterionSeed,
+    scales: scaleSeed,
+    activeEditionId: ACTIVE_EDITION_ID,
+    comparisons: comparisonSeed,
+  });
 
   const defences = new MockDefenceService(defenceSeed, sessionSeed, projects, userStore, clock);
-  grading = new MockGradingService(scoreSeed, projects, defences, editions, userStore);
+  const grading = new MockGradingService(scoreSeed, projects, defences, editions, userStore);
+  editions.setLockProbe((editionId) => grading.hasSubmittedSheet(editionId));
 
   const deliverables = new MockDeliverableService(submissionSeed, projects, editions, userStore, clock);
   projects.setAwaitingReviewProbe((projectId) => deliverables.hasUnacknowledged(projectId));
@@ -106,6 +89,7 @@ export function createMockServices(): Services {
     dataSource: "mock",
     clock,
     auth: new MockAuthService(userStore, clock),
+    health: new MockHealthService(),
     users: new MockUserService(userStore),
     students: new MockStudentService(userStore, {
       [ACTIVE_EDITION_ID]: userSeed.filter((user) => user.role === "STUDENT").map((user) => user.id),
@@ -128,6 +112,7 @@ export function createHttpServices(config: RuntimeConfig): Services {
     dataSource: "api",
     clock: new SystemClock(),
     auth: new HttpAuthService(http),
+    health: new HttpHealthService(http),
     users: new HttpUserService(http),
     students: new HttpStudentService(http),
     editions: new HttpEditionService(http),

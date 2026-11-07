@@ -3,13 +3,15 @@
 ## Overview
 
 ```
-Electron app (Windows)                    Docker Compose
-  Next.js static export  ── HTTPS/JSON ─►  server (Spring Boot, :8080) ──► PostgreSQL (:5432)
+Electron app (Windows)                              Docker Compose
+  Next.js static export  ── HTTPS/JSON ─►  nginx (production) ─► server (Spring Boot, :8080) ──► PostgreSQL
+  (or a browser tab)                       (development: direct)
 ```
 
-- The client is a static Next.js export running inside Electron (pending confirmation). It talks to the server only through the JSON API.
-- The server owns all rules and all authorization. The client never decides who may do what.
-- PostgreSQL is the only state. The schema is managed by Flyway.
+- The client is a static Next.js export, shown in a browser tab or inside Electron. It talks to the server only through the JSON API described in `docs/api.md`.
+- The server owns all rules and all authorization. The client never decides who may do what; it only hides what a role may not do.
+- PostgreSQL is the only state. The schema is managed by Flyway. Uploaded deliverables are stored by the server.
+- `GET /api/health` (no token) reports whether the database answers; Docker healthchecks, nginx and the client's connection indicator use it.
 
 ## Client layers
 
@@ -20,7 +22,10 @@ Screen component ──► service interface ──► mock implementation (data
 
 - Components never read mock data directly and never call `fetch`; `services/index.ts` is the single switch between mock and HTTP, driven by `DATA_SOURCE` (`mock` | `api`) from the runtime config.
 - In `api` mode **every** service is HTTP (`createHttpServices`): auth, users and professors, students, editions, projects, deliverables, defences, grading and minutes. There are no mock fallbacks. Mock mode stays for tests and offline demos, and the mocks follow `docs/api.md` (shapes, error codes, deviations) so both modes behave alike.
-- Differences between the data sources are `capabilities` on the services (no comparison figures from the API, `.xlsx`-only import).
+- Differences between the data sources are `capabilities` on the services (`.xlsx`-only import against the API, `.csv` too in the mock).
+- **Connection status**: in `api` mode the app shell polls `GET /api/health` (every 30 s while up, exponential back-off to 2 minutes while down) and shows "Server connected" or "Server unreachable - retrying" in the top bar. The mock never shows it.
+- **Criteria lock**: the criteria list carries `locked`; the editor is read-only when it is true and `409 CRITERIA_LOCKED` has a friendly message.
+- **Edition comparison**: `GET /api/courses/{courseId}/editions/comparison` (any professor) feeds a screen with a course picker (courses come from `/api/editions/mine`, because the course list is admin-only), a table of editions side by side and two bar charts (final grade distribution, projects by state) drawn with SVG.
 - The server's `code` on every error is kept on `ServiceError`; the client maps codes to friendly messages (`data/common/error-content.ts`), shows `fieldErrors` inline, treats `403 PASSWORD_CHANGE_REQUIRED` as "go to the password screen" and reads `Retry-After` on `429`.
 - Files: deliverables go up as multipart; deliverables and `minutes.pdf` come down through `http-client.download` and `lib/save-file.ts` (browser download, or the desktop app's Save As dialog through the preload bridge).
 - `services/common/http-client.ts` is the only code that calls `fetch`: base URL from the runtime config, bearer token (kept in memory only), JSON and multipart bodies, timeout. API errors (`ApiError`) become the same `ServiceError` subclasses the mock throws; `401` on an authenticated call clears the session and the app shows the sign-in screen.

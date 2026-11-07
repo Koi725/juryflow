@@ -1,0 +1,31 @@
+import { routes } from "@/data/app-shell/routes";
+
+export const editionComparisonContent = {
+  title: "Edition comparison",
+  subtitle: "The editions of a course side by side: size, approvals and grades.",
+  courseLabel: "Course",
+  emptyTitle: "There is nothing to compare yet",
+  emptyBody: "Editions of your courses appear here.",
+  noEditions: "This course has no edition yet.",
+  tableCard: "Figures",
+  metricColumn: "",
+  metrics: {
+    students: "Students",
+    projects: "Projects",
+    approvalRate: "Approval rate",
+    daysToApproval: "Average days to approval",
+    averageGrade: "Average final grade",
+  },
+  none: "-",
+  percent: (rate: number) => `${Math.round(rate * 100)}%`,
+  days: (value: number) => `${value.toFixed(1)} days`,
+  gradeChartCard: "Final grade distribution",
+  gradeChartHint: "Number of students per grade band (scale 0 to 20).",
+  noGrades: "No final grade yet.",
+  stateChartCard: "Projects by state",
+  stateChartHint: "Number of projects in each workflow state.",
+  noProjects: "No project yet.",
+  chartLabel: (what: string, edition: string) => `${what} - ${edition}`,
+  loadError: "The comparison could not be loaded",
+  dashboardHref: routes.professorDashboard,
+};

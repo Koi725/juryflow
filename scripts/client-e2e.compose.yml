@@ -1,8 +1,0 @@
-# Used only by scripts/client-e2e.sh, on top of the repository's docker-compose.yml (which stays untouched).
-# Passes the demo profile, the demo password and the CORS origins through to the server.
-services:
-  server:
-    environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
-      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}

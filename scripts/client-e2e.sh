@@ -6,13 +6,19 @@
 #   scripts/client-e2e.sh up       start only the backend (compose project "juryflow-e2e-client")
 #   scripts/client-e2e.sh run      build + serve the client and run the browser test against a running backend
 #   scripts/client-e2e.sh desktop  run the Electron app against a running backend (login + one screen through app://juryflow)
+#   scripts/client-e2e.sh capture  take the final screenshots of every screen (api mode, demo backend) into client/screenshots/final/
 #   scripts/client-e2e.sh down     stop and remove the backend, its volume and the throwaway env file
 #
-# The backend runs with the "demo" profile. Everything is throwaway: the env file is created in the temp folder with
-# random passwords, and the repository's .env is never read, created or changed.
+# The backend runs with the "demo" profile (the root docker-compose.yml passes SPRING_PROFILES_ACTIVE, DEMO_PASSWORD and
+# CORS_ALLOWED_ORIGINS through). Everything is throwaway: the env file is created in the temp folder with random passwords,
+# and the repository's .env is never read, created or changed.
+#
+# BACKEND_DIR (default: this repository) is the folder whose docker-compose.yml and server/ are started: set it to another
+# checkout to test the client against a backend branch that is not merged here yet.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
+BACKEND_DIR="$(cd "${BACKEND_DIR:-$ROOT}" && pwd)"
 
 export COMPOSE_PROJECT_NAME=juryflow-e2e-client
 SERVER_PORT="${SERVER_PORT:-8080}"
@@ -21,7 +27,7 @@ POSTGRES_PORT="${POSTGRES_PORT:-55435}"   # not 5432: another PostgreSQL often o
 STATE_DIR="${TMPDIR:-/tmp}/juryflow-e2e-client"
 ENV_FILE="$STATE_DIR/env"
 SERVE_PID_FILE="$STATE_DIR/serve.pid"
-COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$ROOT/docker-compose.yml" -f "$ROOT/scripts/client-e2e.compose.yml")
+COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$BACKEND_DIR/docker-compose.yml")
 
 random() { openssl rand -hex 12; }
 
@@ -65,7 +71,7 @@ down() {
 
 up() {
   write_env
-  echo "== starting the backend (compose project $COMPOSE_PROJECT_NAME, demo profile)"
+  echo "== starting the backend from $BACKEND_DIR (compose project $COMPOSE_PROJECT_NAME, demo profile)"
   "${COMPOSE[@]}" up --build -d
   echo "== waiting for the server on :$SERVER_PORT"
   local code=""
@@ -78,14 +84,18 @@ up() {
   echo "== server is up"
 }
 
-run_browser() {
-  [ -f "$ENV_FILE" ] || { echo "the backend is not running: use '$0 up' first" >&2; return 1; }
+build_and_serve_client() {
   cd "$ROOT/client"
   [ -d node_modules ] || npm ci
   npx playwright install chromium >/dev/null
   echo "== building the client (DATA_SOURCE=api, API $SERVER_PORT)"
   NEXT_PUBLIC_DATA_SOURCE=api NEXT_PUBLIC_API_URL="http://localhost:$SERVER_PORT" npx next build >"$STATE_DIR/client-build.log" 2>&1 \
     || { tail -30 "$STATE_DIR/client-build.log"; return 1; }
+  serve_client
+}
+
+serve_client() {
+  cd "$ROOT/client"
   echo "== serving the static export on :$CLIENT_PORT"
   stop_client
   npx serve out -l "$CLIENT_PORT" --no-clipboard >"$STATE_DIR/serve.log" 2>&1 &
@@ -94,10 +104,22 @@ run_browser() {
     curl -s -o /dev/null "http://localhost:$CLIENT_PORT/login/" && break
     sleep 1
   done
+}
+
+run_browser() {
+  [ -f "$ENV_FILE" ] || { echo "the backend is not running: use '$0 up' first" >&2; return 1; }
+  build_and_serve_client
   echo "== running the browser test"
+  cd "$ROOT/client"
   BASE_URL="http://localhost:$CLIENT_PORT" API_URL="http://localhost:$SERVER_PORT" \
-    DEMO_PASSWORD="$(value DEMO_PASSWORD)" ADMIN_USERNAME="$(value ADMIN_USERNAME)" ADMIN_PASSWORD="$(value ADMIN_PASSWORD)" \
-    node scripts/e2e.mjs
+    DEMO_PASSWORD="$(value DEMO_PASSWORD)" node scripts/e2e.mjs
+}
+
+capture_final() {
+  [ -f "$ENV_FILE" ] || { echo "the backend is not running: use '$0 up' first" >&2; return 1; }
+  build_and_serve_client
+  cd "$ROOT/client"
+  BASE_URL="http://localhost:$CLIENT_PORT" API_URL="http://localhost:$SERVER_PORT" DEMO_PASSWORD="$(value DEMO_PASSWORD)" node scripts/capture-final.mjs
 }
 
 run_desktop() {
@@ -114,11 +136,12 @@ case "${1:-all}" in
   up) up ;;
   run) run_browser ;;
   desktop) run_desktop ;;
+  capture) capture_final ;;
   down) down ;;
   all)
     trap down EXIT
     up
     run_browser
     ;;
-  *) echo "usage: $0 [all|up|run|desktop|down]" >&2; exit 2 ;;
+  *) echo "usage: $0 [all|up|run|desktop|capture|down]" >&2; exit 2 ;;
 esac

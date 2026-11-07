@@ -9,7 +9,7 @@ import { MockEditionService } from "@/services/edition/mock-edition-service";
 import { MockProjectService } from "@/services/project/mock-project-service";
 import { DEMO_NOW } from "@/data/common/common-data";
 import { submissionSeed } from "@/data/deliverable/deliverable-data";
-import { ACTIVE_EDITION_ID, archivedComparisons, courseSeed, criterionSeed, editionSeed, milestoneSeed, scaleSeed } from "@/data/edition/edition-data";
+import { ACTIVE_EDITION_ID, comparisonSeed, courseSeed, criterionSeed, editionSeed, milestoneSeed, scaleSeed } from "@/data/edition/edition-data";
 import { eventSeed, projectSeed } from "@/data/project/project-data";
 import { userSeed } from "@/data/user/user-data";
 import type { Actor } from "@/types/common/common-types";
@@ -54,8 +54,7 @@ describe("MockDeliverableService", () => {
     const users = new MockUserStore(userSeed);
     projects = new MockProjectService(projectSeed, eventSeed, users, clock, ACTIVE_EDITION_ID);
     const editions = new MockEditionService(
-      { courses: courseSeed, editions: editionSeed, milestones: milestoneSeed, criteria: criterionSeed, scales: scaleSeed, activeEditionId: ACTIVE_EDITION_ID, archived: archivedComparisons },
-      () => ({ projects: 0, closed: 0, averageFinalGrade: null }),
+      { courses: courseSeed, editions: editionSeed, milestones: milestoneSeed, criteria: criterionSeed, scales: scaleSeed, activeEditionId: ACTIVE_EDITION_ID, comparisons: comparisonSeed },
     );
     service = new MockDeliverableService(submissionSeed, projects, editions, users, clock);
   });

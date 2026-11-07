@@ -25,5 +25,6 @@ export const devScreensContent = {
     { number: 12, slug: "defence-session", title: "Defence session record", audience: "Jury", href: `${routes.defenceSession}?id=6`, demoUser: "carlos", description: "Participants, time per party, behaviour" },
     { number: 13, slug: "grading-sheet", title: "Jury grading sheet", audience: "Jury", href: `${routes.gradingSheet}?id=7`, demoUser: "carlos", description: "Scores per student, criterion and jury member" },
     { number: 14, slug: "minutes-preview", title: "Minutes preview", audience: "Jury", href: `${routes.minutesPreview}?id=7`, demoUser: "carlos", description: "Printable minutes with signature lines" },
+    { number: 15, slug: "edition-comparison", title: "Edition comparison", audience: "Professor", href: routes.editionComparison, demoUser: "carlos", description: "Editions of a course side by side, with grade and state charts" },
   ] satisfies DevScreenEntry[],
 };

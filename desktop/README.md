@@ -54,12 +54,16 @@ The Content-Security-Policy is built from `apiBaseUrl` on each launch.
 ```bash
 cd desktop
 npm install
-npm run dist:win            # builds the client, then dist/JuryFlow-Setup-<version>-x64.exe (NSIS)
+npm run dist:win            # builds the client, then dist/JuryFlow-Setup-1.0.0-x64.exe (NSIS, x64)
 ```
 
-The installer lets the user choose the folder and installs per user. The client export is packaged as `resources/client`. The installer is **not code-signed** (Windows SmartScreen will warn); add a certificate in `electron-builder.yml` / CI secrets when one is available. There is no custom icon yet (the Electron default is used): put `build/icon.ico` in place to change it.
+The product is called **JuryFlow**, version **1.0.0** (`client/package.json` and `desktop/package.json`; change both for a new release). The installer lets the user choose the folder and installs per user. The client export is packaged as `resources/client`. The test drivers (`src/smoke.cjs`, `src/e2e.cjs`) are left out of the package and never run from a packaged app.
 
-Building the Windows installer on macOS worked with `electron-builder` alone (no Wine) when this was set up; running the result still needs a Windows machine.
+**The installer is not code-signed.** Windows SmartScreen will warn ("Windows protected your PC": More info, Run anyway) and the publisher shows as unknown. Add a certificate in `electron-builder.yml` / CI secrets when one is available.
+
+**Icon.** `build/icon.svg` is the original artwork (three jury members converging on one decision); `build/icon.ico` (16 to 256 px) and `build/icon.png` (512 px) are rendered from it with `node scripts/make-icon.cjs` (uses the Chromium that Playwright installed for the client). No third-party logo is used.
+
+Building the Windows installer on macOS works with `electron-builder` alone (no Wine); running the result still needs a Windows machine, and this installer has not been run on Windows.
 
 ### In CI
 

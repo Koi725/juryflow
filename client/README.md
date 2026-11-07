@@ -1,6 +1,6 @@
 # JuryFlow client
 
-Next.js (App Router, TypeScript, Tailwind) static export, wrapped in Electron for Windows (see [desktop/](../desktop/README.md)). Screens talk to **services**; a service is either an in-memory mock or an HTTP client for the Spring Boot API. A runtime setting decides which.
+Next.js (App Router, TypeScript, Tailwind) static export (version 1.0.0), wrapped in Electron for Windows (see [desktop/](../desktop/README.md)). Screens talk to **services**; a service is either an in-memory mock or an HTTP client for the Spring Boot API. A runtime setting decides which.
 
 ## Run
 
@@ -41,13 +41,15 @@ npm start            # serve out/
 
 Differences that remain, declared as `capabilities` on the services:
 
-- No cross-edition **comparison** figures from the API (`editions.capabilities.comparison`): the editions table shows course and year only.
 - The importer reads `.xlsx` only (columns `student_number`, `full_name`, `email`, `username`); the mock also reads `.csv` (`students.capabilities.importAccept`).
 - The grading **scale** setting is one per edition in the edition screen; the API stores it on every criterion.
 - "Active edition": the student's or professor's newest edition from `GET /api/editions/mine`.
 
 Behaviour worth knowing:
 
+- **Connection status.** In `api` mode the top bar shows "Server connected" / "Server unreachable - retrying", from `GET /api/health` (every 30 s while up, back-off to 2 minutes while down). Nothing is shown with mock data.
+- **Criteria lock.** After the first submitted jury sheet of an edition the server reports `locked` on the criteria: the editor is read-only with an explanation, and a `409 CRITERIA_LOCKED` answer is explained in plain words. (The mock locks after a sheet is submitted while it runs; its seeded demo sheets predate the rule.)
+- **Edition comparison.** Professors open "Edition comparison": pick a course (taken from your own editions), read the editions side by side (students, projects, approval rate, average days to approval, average final grade) and two bar charts (grade distribution, projects by state). Contract: `GET /api/courses/{courseId}/editions/comparison`.
 - **Forced password change.** `mustChangePassword` (from login and `/api/me`) or a `403 PASSWORD_CHANGE_REQUIRED` from any call replaces the app with a dedicated "Choose a new password" screen until it is done.
 - **Lockout.** A `429` on login shows how long to wait (from `Retry-After`) and keeps the button disabled for that time.
 - **Downloads.** Deliverables and `minutes.pdf` are fetched with the bearer token and handed to `lib/save-file.ts`: a browser download in a tab, the native Save As dialog in the desktop app.
@@ -78,9 +80,9 @@ A static build talks to the API URL from the configuration directly, so the **se
 
 `./scripts/client-e2e.sh` runs the whole lifecycle in a real browser against a throwaway stack (docker compose project `juryflow-e2e-client`, demo profile, random credentials in a temp env file, torn down afterwards; the repository's `.env` is never touched):
 
-admin registers and enrols two students, one signs in and is forced to change the password, proposes with the other, a professor evaluates and approves with a supervisor, the student submits an intermediate deliverable, the supervisor comments and acknowledges, the student submits the final one, the supervisor schedules the defence with 3 jury members, the jury records and closes the session, all three grade, the minutes PDF is downloaded and checked (`pdftotext` when installed), and the project is closed. Screenshots of every step go to `client/screenshots/e2e/`.
+admin registers and enrols two students, one signs in and is forced to change the password, proposes with the other, a professor evaluates and approves with a supervisor, the student submits an intermediate deliverable, the supervisor comments and acknowledges, the student submits the final one, the supervisor schedules the defence with 3 jury members, the jury records and closes the session, all three grade (the admin then sees the criteria locked, and the server refuses an edit with `CRITERIA_LOCKED`), the minutes PDF is downloaded and checked (`pdftotext` when installed), the project is closed and the edition comparison screen shows the edition. The connection indicator is checked on the way. Screenshots of every step go to `client/screenshots/e2e/`.
 
-Sub-commands: `up` (only the backend), `run` (build, serve and test against a running backend), `desktop` (the Electron app, see [desktop/README.md](../desktop/README.md)), `down`.
+Sub-commands: `up` (only the backend), `run` (build, serve and test against a running backend), `desktop` (the Electron app, see [desktop/README.md](../desktop/README.md)), `capture` (the final screenshots of every screen, 1440x900, into `client/screenshots/final/`), `down`. `BACKEND_DIR=<other checkout>` starts the backend from another checkout of the repository (to test against a backend branch that is not merged here yet). The comparison step is skipped, with a message, when the backend has no comparison endpoint.
 
 `./scripts/client-api-smoke.sh` is the older, shorter check of the admin screens on an empty server (course, edition, milestones, criteria, student import); screenshots in `client/screenshots/api-smoke/`.
 

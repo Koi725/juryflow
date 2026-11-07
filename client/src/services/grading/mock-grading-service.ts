@@ -14,6 +14,7 @@ const GRADING_STATES = ["DEFENDED", "GRADED", "CLOSED"];
 
 export class MockGradingService implements GradingService {
   private records: ScoreRecord[];
+  private submittedEditions = new Set<number>();
 
   constructor(
     seed: ScoreRecord[],
@@ -72,6 +73,15 @@ export class MockGradingService implements GradingService {
     return this.finalsFor(await this.getSheet(actor, projectId));
   }
 
+  /**
+   * True once a jury member submitted a sheet in the edition: its criteria are then locked (as on the server).
+   * Only sheets submitted while the mock runs count: the seeded demo sheets predate the rule, and counting them
+   * would lock the demo edition before anyone could try the criteria editor.
+   */
+  hasSubmittedSheet(editionId: number): boolean {
+    return this.submittedEditions.has(editionId);
+  }
+
   /** Final grades of a sheet, using only the scores the caller may see. */
   finalsFor(sheet: GradingSheet): FinalGrade[] {
     return finalGrades(sheet.criteria, sheet.students, sheet.members.map((m) => (m.submitted || m.member.id === sheet.callerId ? m.scores : null)));
@@ -92,6 +102,7 @@ export class MockGradingService implements GradingService {
 
     this.records = this.records.filter((r) => !(r.projectId === projectId && r.memberId === actor.userId));
     this.records.push({ projectId, memberId: actor.userId, submitted: submit, scores: clone(scores) });
+    if (submit) this.submittedEditions.add(project.editionId);
   }
 
   private gradedProject(projectId: number) {

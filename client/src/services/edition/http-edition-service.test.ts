@@ -20,7 +20,7 @@ describe("HttpEditionService", () => {
   it("does not claim features the API lacks", () => {
     const service = new HttpEditionService(fakeApi({}).client);
 
-    expect(service.capabilities).toEqual({ milestoneType: true, comparison: false });
+    expect(service.capabilities).toEqual({ milestoneType: true });
   });
 
   it("lists courses and creates or renames one", async () => {
@@ -80,7 +80,7 @@ describe("HttpEditionService", () => {
     expect(settings.edition).toEqual(dto.edition2027);
     expect(settings.milestones).toEqual([dto.milestone]);
     expect(settings.criteria).toEqual([dto.criterion, dto.criterion2]);
-    expect(settings).toMatchObject({ totalWeight: 100.5, complete: false, scale: { min: 0, max: 20 }, formula: "WEIGHTED_AVERAGE_THEN_MEAN" });
+    expect(settings).toMatchObject({ totalWeight: 100.5, complete: false, locked: false, scale: { min: 0, max: 20 }, formula: "WEIGHTED_AVERAGE_THEN_MEAN" });
   });
 
   it("falls back to a 0-20 scale while there are no criteria", async () => {
@@ -157,10 +157,45 @@ describe("HttpEditionService", () => {
     expect(failure.message).toBe("Course code 'PROJ' already exists");
   });
 
-  it("compares editions without invented figures", async () => {
-    const api = fakeApi({ "GET /api/courses": () => ({ body: [course] }), "GET /api/courses/1/editions": () => ({ body: [dto.edition2027] }) });
+  it("reads the criteria lock and keeps it false when the server omits it", async () => {
+    const locked = fakeApi({ ...settingsRoutes, "GET /api/editions/2/criteria": () => ({ body: { ...criteria, locked: true } }) });
+    const open = fakeApi({ ...settingsRoutes, "GET /api/editions/2/criteria": () => ({ body: { ...criteria, locked: false } }) });
 
-    expect(await new HttpEditionService(api.client).compare()).toEqual([{ edition: dto.edition2027, projects: 0, closed: 0, averageFinalGrade: null }]);
+    expect((await new HttpEditionService(locked.client).getSettings(2)).locked).toBe(true);
+    expect((await new HttpEditionService(open.client).getSettings(2)).locked).toBe(false);
+  });
+
+  it("reports CRITERIA_LOCKED as a conflict with its code", async () => {
+    const api = fakeApi({ "PUT /api/editions/2/criteria": () => error(409, "A jury sheet was submitted", [], "CRITERIA_LOCKED") });
+
+    const failure = (await new HttpEditionService(api.client).saveCriteria(admin, 2, [{ name: "Only", weight: 100 }], { min: 0, max: 20 }).catch((e: unknown) => e)) as ConflictError;
+
+    expect(failure).toBeInstanceOf(ConflictError);
+    expect(failure.code).toBe("CRITERIA_LOCKED");
+  });
+
+  it("reads the edition comparison of a course exactly as the server sends it", async () => {
+    const body = [
+      {
+        editionId: 2, academicYear: "2026/2027", students: 24,
+        projects: { total: 7, byState: { CLOSED: 3, IN_PROGRESS: 4 } },
+        approvalRate: 0.857, averageDaysToApproval: 4.5, averageFinalGrade: 15.2,
+        gradeDistribution: [{ label: "0\u20139.4", count: 0 }, { label: "9.5\u201313.4", count: 1 }, { label: "13.5\u201316.4", count: 2 }, { label: "16.5\u201320", count: 0 }],
+      },
+      { editionId: 1, academicYear: "2025/2026", students: 20, projects: { total: 0, byState: {} }, approvalRate: 0, averageDaysToApproval: null, averageFinalGrade: null, gradeDistribution: [] },
+    ];
+    const api = fakeApi({ "GET /api/courses/1/editions/comparison": () => ({ body }) });
+
+    const rows = await new HttpEditionService(api.client).compareEditions(1);
+
+    expect(rows).toEqual(body);
+    expect(rows[1].averageDaysToApproval).toBeNull();
+  });
+
+  it("reports a comparison the caller or the course does not allow", async () => {
+    const api = fakeApi({ "GET /api/courses/9/editions/comparison": () => error(404, "Course not found", [], "NOT_FOUND") });
+
+    await expect(new HttpEditionService(api.client).compareEditions(9)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("maps field paths", () => {

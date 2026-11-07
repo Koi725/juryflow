@@ -1,9 +1,10 @@
 export const editionAdminContent = {
   title: "Edition administration",
-  subtitle: "Editions are isolated from each other but can be compared.",
+  subtitle: "Courses, editions, milestones and grading criteria. Compare editions on the Comparison screen.",
   editionsCard: "Editions",
-  editionColumns: ["Course", "Academic year", "Projects", "Closed", "Average final grade", ""],
-  editionColumnsBasic: ["Course", "Academic year", ""],
+  editionColumns: ["Course", "Academic year", ""],
+  criteriaLockedTitle: "The criteria are locked",
+  criteriaLocked: "A jury member already submitted a grading sheet in this edition, so the criteria and the scale can no longer be changed. Grades and minutes must stay explainable.",
   manage: "Manage",
   managing: "Managing",
   coursesCard: "Courses",
@@ -53,5 +54,4 @@ export const editionAdminContent = {
   formula: "Grade formula",
   formulaText: "Weighted average of the criteria per jury member, then the average across jury members.",
   loadError: "The editions could not be loaded",
-  noGrade: "-",
 };

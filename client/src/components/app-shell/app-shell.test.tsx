@@ -107,4 +107,12 @@ describe("AppShell", () => {
     expect(await screen.findByText(shellContent.mockNotice)).toBeInTheDocument();
     expect(screen.queryByText(/still mock data/)).not.toBeInTheDocument();
   });
+
+  it("shows the server connection in api mode and not with mock data", async () => {
+    Object.assign(getServices(), { dataSource: "api", health: { isUp: async () => false } });
+    renderAs("ana", <AppShell area="student"><p>page body</p></AppShell>);
+
+    expect(await screen.findByRole("status", { name: shellContent.connection.down })).toBeInTheDocument();
+    expect(screen.queryByText(shellContent.mockNotice)).not.toBeInTheDocument();
+  });
 });

@@ -4,6 +4,7 @@ import type { NavGroup } from "@/types/app-shell/app-shell-types";
 export const shellContent = {
   appName: "JuryFlow",
   mockNotice: "Mock data - resets on reload",
+  connection: { checking: "Checking server", up: "Server connected", down: "Server unreachable - retrying" },
   account: "Change password",
   noEdition: "No edition yet",
   signOut: "Sign out",
@@ -36,6 +37,7 @@ export const professorNav: NavGroup[] = [
       { label: "Dashboard", href: routes.professorDashboard },
       { label: "Proposal review", href: routes.proposalReview },
       { label: "Deliverable review", href: routes.deliverableReview },
+      { label: "Edition comparison", href: routes.editionComparison },
     ],
   },
   {

@@ -20,6 +20,7 @@ export const errorCodeMessages: Record<string, string> = {
   CRITERIA_INCOMPLETE: "The edition's grading criteria do not add up to 100. Ask an administrator to fix them.",
   ALREADY_SUBMITTED: "You already submitted your grades. They are locked.",
   MINUTES_NOT_AVAILABLE: "The minutes exist once the defence session took place.",
+  CRITERIA_LOCKED: "A jury member already submitted grades in this edition, so its criteria can no longer be changed.",
   LAST_ADMIN: "The last active administrator cannot be removed.",
   PAYLOAD_TOO_LARGE: "The file is too large.",
   INTERNAL_ERROR: "The server hit an unexpected problem. Try again; if it persists, tell an administrator.",

@@ -4,14 +4,19 @@ productName: JuryFlow
 copyright: JuryFlow
 directories:
   output: dist
+  buildResources: build
 files:
   - src/**
+  - "!src/e2e.cjs"
+  - "!src/smoke.cjs"
   - package.json
+  - build/icon.png
 extraResources:
   - from: ../client/out
     to: client
 asar: true
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:

@@ -1,0 +1,72 @@
+# Testing
+
+Every suite, what it covers, how to run it, and the results of the last full run (2026-11-07, macOS, Docker Desktop). The numbers below were produced by running the commands shown; nothing is estimated.
+
+| Suite | Command | Result of the last run |
+| --- | --- | --- |
+| Server unit tests | `./scripts/test.sh` (surefire) | **324 passed**, 0 failed |
+| Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **130 passed**, 0 failed, `BUILD SUCCESS` in 1:09 min |
+| Client typecheck | `cd client && npm run typecheck` | no errors |
+| Client tests | `cd client && npm test` | **374 passed** in 47 files |
+| Client build | `cd client && npm run build` | static export, 20 pages |
+| Desktop shell tests | `cd desktop && npm test` | **25 passed** |
+| Electron smoke | `cd desktop && npm run build:client && npm run smoke` | passed |
+| Browser e2e | `./scripts/client-e2e.sh` | **passed**, 30 screenshots |
+| Desktop e2e | `./scripts/client-e2e.sh desktop` | **passed** |
+| Admin smoke (empty server) | `./scripts/client-api-smoke.sh` | **passed**, 14 screenshots |
+
+The server suites ran on this branch's `server/`. The browser and desktop e2e ran against the newer backend checkout (`BACKEND_DIR=../juryflow-backend`: criteria lock, `GET /api/health`, the comparison endpoint and the compose pass-through of the demo variables are not in this branch's `server/` yet). They need no change once that backend is merged.
+
+## Server (`server/`)
+
+- **Unit tests** (`*Test`, JUnit 5 + Mockito, no Spring context): domain rules (workflow state machine, grade formula, group rules, deadlines, criteria lock), validation, token handling, the login rate limiter, services with mocked repositories, the Excel importer, the password-change gate and the demo seeder.
+- **Integration tests** (`*IT`, extend `PostgresIntegrationTest`: the full Spring context on a real PostgreSQL started by Testcontainers): every controller through HTTP with real security (401/403/404/409 and the error codes), Flyway migrations, the whole lifecycle (`WorkflowLifecycleIT`), uploads and downloads, jury grading, minutes PDF.
+- Run: `./scripts/test.sh` (Docker must run). It uses the local JDK 21 when there is one, otherwise Maven in a container. Unit only: `cd server && ./mvnw test`.
+
+## Client (`client/`)
+
+- **Unit and component tests**: Vitest 5 + React Testing Library, 374 tests in 47 files. Services: the mock services (workflow, validation, grade calculation, import, deliverable versions, criteria lock, comparison) and every HTTP service against `fetch` mocked with JSON in the exact shape of `docs/api.md` (`test-utils/fake-api.ts`): auth, users, students, editions (including the comparison and `locked`), projects, deliverables (multipart, download), defences, grading (`{scores}`), minutes (PDF), health. The HTTP client itself: error codes, `fieldErrors`, 401, 403 `PASSWORD_CHANGE_REQUIRED`, 429 `Retry-After`, 204, timeouts, downloads. Screens: every screen renders and its main interactions work (forced password change, login lockout, criteria lock, comparison charts, downloads, connection indicator).
+- Run: `cd client && npm test` (typecheck: `npm run typecheck`, build: `npm run build`).
+- The mock and the HTTP services are tested separately; the mocks follow the same contract (shapes, error codes) so both data sources behave alike, but there is no single suite that runs against both.
+
+## Desktop shell (`desktop/`)
+
+- **Unit tests** (Node's built-in test runner, no install needed): runtime config loading, the CSP builder, the `app://juryflow` protocol (path handling, traversal), the navigation policy, the save-file helper (names, Save As, cancel, size limit).
+- **Electron smoke** (`npm run smoke`): starts the real app on the built client and checks the origin (`app://juryflow`), rendering, the preload bridge, that no Node APIs reach the page and that there are no CSP violations.
+- Run: `cd desktop && npm test`; `npm run build:client && npm run smoke`.
+
+## Browser e2e (`./scripts/client-e2e.sh`)
+
+Starts the real backend with docker compose (project `juryflow-e2e-client`, demo profile, throwaway env file with random credentials; the repository's `.env` is never touched), builds the client in `api` mode, serves it on :3000 and drives it with Playwright. Each person has an own browser context and every screen is reached by clicking. It covers:
+
+1. admin registers and enrols two students; the server connection indicator shows "Server connected"
+2. a new student signs in and is forced to change the password (dedicated screen, no navigation)
+3. proposal with a second student; a professor evaluates and approves with a supervisor
+4. intermediate deliverable (real PDF upload); the supervisor comments and acknowledges
+5. final deliverable (real ZIP); the project becomes `FINAL_SUBMITTED`
+6. the supervisor schedules the defence with 3 jury members; the jury records and closes the session
+7. all three jury members grade; the criteria are then **locked** (screen read-only, the API answers `409 CRITERIA_LOCKED`)
+8. the minutes PDF is downloaded and checked (`%PDF-` header, size, end marker and, when `pdftotext` is installed, its text: theme, students, jury, supervisor, room, grades, no draft marker); the project is closed; the student sees it closed
+9. the **edition comparison** screen shows the edition (skipped with a message when the backend has no comparison endpoint)
+
+Real result of the last run (fresh database): all steps passed; 30 screenshots in `client/screenshots/e2e/`; criteria lock `false` before grading and `true` after; minutes PDF 2833 bytes, text checked; comparison checked (1 edition, 4 projects).
+
+Other sub-commands: `up` / `down` (only the backend), `run` (against a running backend), `capture` (the final screenshots), `desktop`. `BACKEND_DIR=<checkout>` starts the backend from another checkout.
+
+## Desktop e2e (`./scripts/client-e2e.sh desktop`)
+
+With the backend running (after the browser e2e, so that a graded project exists), starts the **real Electron app in `api` mode** with a config file and checks, through `app://juryflow`: the login screen renders; an unauthenticated call is answered 401 (so CORS allows the app origin); sign-in works; the Students screen loads admin data; a real `minutes.pdf` fetched by the page is written by the save bridge, with `Content-Disposition` visible to the page; no CSP or CORS console messages. Real result of the last run: passed, origin `app://juryflow`, PDF of 2833 bytes saved. The native Save As dialog itself is not clicked (the test uses the helper's automatic path); the dialog code is unit-tested with a fake dialog.
+
+## Admin smoke (`./scripts/client-api-smoke.sh`)
+
+On an empty server (no demo profile): admin signs in, creates a course and an edition, milestones and criteria (a total of 100.5 is refused, 100 is saved), registers and enrols a student, imports an Excel file (a dry run with an error row blocks the import, a clean one commits and shows the one-time passwords). Dev-server proxy path (no CORS). Last run: passed.
+
+## Final screenshots
+
+`./scripts/client-e2e.sh capture` (backend running, ideally after the e2e): 18 screenshots of every screen in `api` mode, 1440 x 900, into `client/screenshots/final/`.
+
+## Not covered
+
+- The installer has been built but never run on Windows; the native Save As dialog and the Windows installer UI are not exercised by any automated test.
+- The GitHub workflows (`ci.yml`, `desktop-windows.yml`) have not run on GitHub; their syntax was checked locally.
+- Load, accessibility audits and browsers other than Chromium.

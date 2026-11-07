@@ -12,6 +12,7 @@ export const routes = {
   defenceSession: "/professor/defence-session/",
   gradingSheet: "/professor/grading/",
   minutesPreview: "/professor/minutes/",
+  editionComparison: "/professor/comparison/",
   editionAdmin: "/admin/editions/",
   studentsAdmin: "/admin/students/",
   account: "/account/",
