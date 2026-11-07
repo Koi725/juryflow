@@ -6,6 +6,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -13,7 +14,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.web.PageResponse;
+import pt.ua.juryflow.user.dto.RegisterProfessorRequest;
 import pt.ua.juryflow.user.dto.RegisterStudentRequest;
+import pt.ua.juryflow.user.dto.SetAdminRequest;
 import pt.ua.juryflow.user.dto.UserResponse;
 
 @RestController
@@ -31,6 +34,21 @@ public class UserController {
     public UserResponse registerStudent(
             @AuthenticationPrincipal AuthenticatedUser caller, @Valid @RequestBody RegisterStudentRequest request) {
         return userAdminService.registerStudent(caller, request);
+    }
+
+    @PostMapping("/professors")
+    @ResponseStatus(HttpStatus.CREATED)
+    public UserResponse createProfessor(
+            @AuthenticationPrincipal AuthenticatedUser caller, @Valid @RequestBody RegisterProfessorRequest request) {
+        return userAdminService.createProfessor(caller, request);
+    }
+
+    @PutMapping("/{id}/admin")
+    public UserResponse setAdmin(
+            @AuthenticationPrincipal AuthenticatedUser caller,
+            @PathVariable Long id,
+            @Valid @RequestBody SetAdminRequest request) {
+        return userAdminService.setAdmin(caller, id, request.admin());
     }
 
     @GetMapping

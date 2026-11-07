@@ -192,6 +192,17 @@ class StudentImportIT extends ApiIntegrationTest {
     }
 
     @Test
+    void theImportStaysLimitedTo2MbEvenThoughDeliverablesMayBeLarger() throws Exception {
+        String admin = adminToken();
+        long edition = createEdition(admin);
+        byte[] threeMegabytes = new byte[3 * 1024 * 1024];
+
+        mvc.perform(upload(edition, threeMegabytes).with(as(admin)))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
+    }
+
+    @Test
     void unknownEditionIsNotFound() throws Exception {
         mvc.perform(upload(999999L, XlsxFixture.students(List.of(XlsxFixture.row("1", "A", "a@b.pt", "abc"))))
                         .with(as(adminToken())))

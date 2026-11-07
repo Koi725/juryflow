@@ -11,7 +11,8 @@ public record UserResponse(
         Role role,
         boolean admin,
         boolean active,
-        String studentNumber) {
+        String studentNumber,
+        boolean mustChangePassword) {
 
     public static UserResponse from(User user) {
         return new UserResponse(
@@ -22,6 +23,7 @@ public record UserResponse(
                 user.getRole(),
                 user.isAdmin(),
                 user.isActive(),
-                user.getStudentNumber());
+                user.getStudentNumber(),
+                user.isMustChangePassword());
     }
 }

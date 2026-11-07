@@ -27,6 +27,9 @@ public abstract class PostgresIntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        // The per-address limit is lifted so unrelated tests sharing one address never get blocked;
+        // the limiter itself is tested separately.
+        registry.add("juryflow.auth.rate-limit.max-failures-per-address", () -> "1000");
         registry.add("juryflow.bootstrap.admin.username", () -> ADMIN_USERNAME);
         registry.add("juryflow.bootstrap.admin.password", () -> ADMIN_PASSWORD);
     }

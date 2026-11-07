@@ -40,10 +40,14 @@ public class MilestoneService {
         if (milestoneRepository.existsByEditionIdAndNameIgnoreCase(editionId, name)) {
             throw new ConflictException("Milestone '" + name + "' already exists in this edition");
         }
+        MilestoneType type = request.type() != null ? request.type() : MilestoneType.INTERMEDIATE;
+        if (type == MilestoneType.FINAL && milestoneRepository.existsByEditionIdAndType(editionId, type)) {
+            throw new ConflictException("This edition already has a final milestone");
+        }
         int position = request.position() != null
                 ? request.position()
                 : milestoneRepository.maxPosition(editionId) + 1;
-        Milestone milestone = new Milestone(edition, name, request.description(), request.deadline(), position);
+        Milestone milestone = new Milestone(edition, name, request.description(), request.deadline(), position, type);
         return MilestoneResponse.from(milestoneRepository.save(milestone));
     }
 
@@ -57,8 +61,13 @@ public class MilestoneService {
         if (milestoneRepository.existsByEditionIdAndNameIgnoreCaseAndIdNot(editionId, name, milestoneId)) {
             throw new ConflictException("Milestone '" + name + "' already exists in this edition");
         }
+        MilestoneType type = request.type() != null ? request.type() : milestone.getType();
+        if (type == MilestoneType.FINAL
+                && milestoneRepository.existsByEditionIdAndTypeAndIdNot(editionId, type, milestoneId)) {
+            throw new ConflictException("This edition already has a final milestone");
+        }
         int position = request.position() != null ? request.position() : milestone.getPosition();
-        milestone.update(name, request.description(), request.deadline(), position);
+        milestone.update(name, request.description(), request.deadline(), position, type);
         return MilestoneResponse.from(milestone);
     }
 

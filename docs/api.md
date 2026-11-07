@@ -1,0 +1,188 @@
+# API
+
+REST over JSON. Base path `/api`. The shapes of the project, deliverable, defence, grading and minutes responses follow the client's mock services and types (`client/src/services`, `client/src/types`); where they differ, it is listed under [Deviations from the client mock](#deviations-from-the-client-mock). Rules behind the endpoints are in [domain.md](domain.md).
+
+## Conventions
+
+- **Authentication.** `POST /api/auth/login` returns a token; send it as `Authorization: Bearer <token>`. Only login needs no token. No token or an invalid, expired or revoked one: 401.
+- **Forced password change.** While `mustChangePassword` is true, every endpoint except `GET /api/me`, `POST /api/me/password` and `POST /api/auth/logout` answers 403 `PASSWORD_CHANGE_REQUIRED`.
+- **Who** columns use: *admin* = administrator professor, *professor* = any professor (admins included), *student*, *member* = student in the project's group, *supervisor* = supervisor of this project, *jury* = jury member of this project's defence. Role is checked first, then the relationship, in the service layer. A wrong role or relationship is 403, even for ids that do not exist where the role check alone decides.
+- **Dates.** Instants are ISO-8601 UTC strings (`2026-06-18T10:00:00Z`).
+- **Numbers.** Weights, scores and grades are JSON numbers with up to two decimals. Ids are numbers.
+- **Errors.** Every error has this body (`fieldErrors` is empty unless `code` is `VALIDATION_FAILED`):
+
+```json
+{ "timestamp": "...", "status": 409, "error": "Conflict", "code": "ILLEGAL_TRANSITION",
+  "message": "A project in state PROPOSED cannot move to APPROVED", "path": "/api/projects/7/decision",
+  "fieldErrors": [ { "field": "comment", "message": "..." } ] }
+```
+
+- **Uploads.** `multipart/form-data`. Deliverables: up to 25 MB (configurable with `DELIVERABLE_MAX_SIZE`). The student import: up to 2 MB.
+- **CORS.** Origins from `CORS_ALLOWED_ORIGINS` (default `http://localhost:3000,app://juryflow`); the responses expose `Content-Disposition` and `Retry-After`.
+
+## Error codes
+
+| Status | `code` | Meaning |
+| --- | --- | --- |
+| 400 | `VALIDATION_FAILED` | Invalid input; see `fieldErrors` (field, message) |
+| 400 | `BAD_REQUEST` | A business rule on the request itself (for example, wrong current password) |
+| 400 | `MALFORMED_REQUEST` | Body is not valid JSON |
+| 400 | `INVALID_PARAMETER` | Bad or missing query parameter, path value or multipart part |
+| 401 | `UNAUTHORIZED` | No, invalid, expired or revoked token; wrong login |
+| 403 | `FORBIDDEN` | Wrong role or relationship |
+| 403 | `PASSWORD_CHANGE_REQUIRED` | The password must be changed first |
+| 404 | `NOT_FOUND` | Unknown resource, or not part of the parent given in the path |
+| 405 | `METHOD_NOT_ALLOWED` | |
+| 409 | `CONFLICT` | Duplicate or data conflict (code, username, student number, edition, milestone name...) |
+| 409 | `ILLEGAL_TRANSITION` | The workflow does not allow this move from the project's current state |
+| 409 | `ALREADY_IN_PROJECT` | The student already belongs to a project of the edition |
+| 409 | `PROJECT_NOT_OPEN` | Deliverables are only accepted in `SUPERVISOR_ASSIGNED` and `IN_PROGRESS` |
+| 409 | `FINAL_DEADLINE_PASSED` | The final milestone's deadline passed |
+| 409 | `ALREADY_ACKNOWLEDGED` | The deliverable was acknowledged; it cannot be replaced or acknowledged again |
+| 409 | `SUPERSEDED` | The file was replaced by a newer version; use the current submission id |
+| 409 | `NOT_SCHEDULABLE` | A defence can only be (re)scheduled from `FINAL_SUBMITTED` / `DEFENCE_SCHEDULED` |
+| 409 | `JURY_DOUBLE_BOOKED` | A jury member has an overlapping defence |
+| 409 | `SESSION_CLOSED` | The session is closed (or the project is not in `DEFENCE_SCHEDULED`) |
+| 409 | `DEFENCE_NOT_SCHEDULED` | No defence yet |
+| 409 | `DEFENCE_NOT_HELD` | The defence did not take place yet |
+| 409 | `GRADING_NOT_OPEN` | Scores can only be written in `DEFENDED` |
+| 409 | `CRITERIA_INCOMPLETE` | The edition's criteria weights do not add up to 100 |
+| 409 | `ALREADY_SUBMITTED` | This jury member's sheet is already submitted |
+| 409 | `MINUTES_NOT_AVAILABLE` | The minutes exist after the defence session |
+| 409 | `LAST_ADMIN` | The last active administrator cannot be removed |
+| 413 | `PAYLOAD_TOO_LARGE` | File over the limit |
+| 429 | `TOO_MANY_ATTEMPTS` | Too many failed logins; `Retry-After` gives the seconds |
+| 500 | `INTERNAL_ERROR` | Unexpected; details are only in the server log |
+
+## Auth and account
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `POST /api/auth/login` | anyone | `{username, password}` | `{token, tokenType:"Bearer", expiresAt, user}`; 401 on bad credentials; 429 after repeated failures |
+| `POST /api/auth/logout` | logged in | - | 204; revokes the token |
+| `GET /api/me` | logged in | - | `UserResponse` |
+| `POST /api/me/password` | logged in | `{currentPassword, newPassword (8-72)}` | 204; 400 `BAD_REQUEST` if the current password is wrong or the new one is the same; signs out the other sessions; clears `mustChangePassword` |
+
+`UserResponse`: `{id, username, fullName, email, role: STUDENT|PROFESSOR, admin, active, studentNumber, mustChangePassword}`.
+
+## Users (admin)
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `POST /api/users/students` | admin | `{username, password, fullName, email, studentNumber}` | 201 `UserResponse` (must change password at first login); 409 duplicate username / number |
+| `POST /api/users/professors` | admin | `{username, password, fullName, email, admin?}` | 201 `UserResponse` (must change password); 409 duplicate username |
+| `PUT /api/users/{id}/admin` | admin | `{admin: boolean}` | `UserResponse`; 400 for a student or removing your own rights; 409 `LAST_ADMIN` |
+| `GET /api/users?role&active&q&page&size` | admin | filters; `q` matches username, name, email, student number; `size` 1-100 | `{items, page, size, totalElements, totalPages}` |
+| `GET /api/users/{id}` | admin | - | `UserResponse` |
+| `POST /api/users/{id}/deactivate` | admin | - | `UserResponse`; 400 for your own account |
+| `POST /api/users/{id}/reactivate` | admin | - | `UserResponse` |
+| `GET /api/professors` | professor | - | `UserResponse[]` of active professors (to pick supervisors and jury members) |
+
+## Courses, editions, enrolment (admin)
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `POST /api/courses` | admin | `{code, name}` | 201 `{id, code, name}`; 409 code taken |
+| `GET /api/courses`, `GET /api/courses/{id}` | admin | - | course(s) |
+| `PUT /api/courses/{id}` | admin | `{code, name}` | course; 409 code taken |
+| `POST /api/courses/{id}/editions` | admin | `{academicYear: "2025/2026"}` | 201 `{id, courseId, courseCode, courseName, academicYear}`; 409 duplicate course + year |
+| `GET /api/courses/{id}/editions` | admin | - | editions, newest year first |
+| `GET /api/editions/{id}` | admin | - | edition |
+| `GET /api/editions/mine` | logged in | - | A student's enrolled editions; every edition for a professor |
+| `GET /api/editions/{id}/students` | admin | - | `UserResponse[]` |
+| `POST /api/editions/{id}/students` | admin | `{studentIds: [..]}` | `{enrolled: [ids], alreadyEnrolled: [ids]}`; idempotent; 400 for non-students |
+| `DELETE /api/editions/{id}/students/{studentId}` | admin | - | 204; 404 if not enrolled |
+| `POST /api/editions/{id}/students/import?dryRun=false` | admin | multipart `file` (.xlsx, columns `student_number`, `full_name`, `email`, `username`) | `{dryRun, committed, totalRows, created, skippedExisting, errors, rows:[{rowNumber, studentNumber, username, status: CREATED\|SKIPPED_EXISTING\|ERROR, message, initialPassword}]}`; all-or-nothing; 400 for an unusable file, 413 over 2 MB |
+
+## Milestones and criteria (admin)
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `GET /api/editions/{id}/milestones` | admin | - | `[{id, editionId, name, description, deadline, position, type}]` |
+| `POST /api/editions/{id}/milestones` | admin | `{name, description?, deadline, position?, type?: INTERMEDIATE\|FINAL}` | 201 milestone; 409 duplicate name or second `FINAL` |
+| `PUT /api/editions/{id}/milestones/{mid}` | admin | same | milestone |
+| `DELETE /api/editions/{id}/milestones/{mid}` | admin | - | 204 |
+| `GET /api/editions/{id}/criteria` | admin | - | `{criteria:[{id, editionId, name, weight, scaleMin, scaleMax, position}], totalWeight, complete}` |
+| `POST /api/editions/{id}/criteria` | admin | `{name, weight, scaleMin, scaleMax, position?}` | 201 criterion; 400 if the total would exceed 100 |
+| `PUT /api/editions/{id}/criteria/{cid}` | admin | same | criterion |
+| `PUT /api/editions/{id}/criteria` | admin | `{criteria:[...]}` the whole set | same as GET; 400 unless the weights add up to exactly 100 |
+| `DELETE /api/editions/{id}/criteria/{cid}` | admin | - | 204 |
+
+## Projects
+
+`ProjectResponse` (the client's `ProjectDetail`): `{id, editionId, theme, summary, state, members:[{id, fullName}], supervisor:{id, fullName}|null, reviewComment, createdAt, updatedAt}`.
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `POST /api/projects` | student | `{editionId, theme (5-120), summary (30-1500), memberIds}`; the author is added if missing | 201 `ProjectResponse` in `PROPOSED`; 400 group rules (2-5 students, enrolled, free); 409 `ALREADY_IN_PROJECT` |
+| `PUT /api/projects/{id}` | member | `{theme, summary, memberIds}` | `PROPOSED` again; 409 `ILLEGAL_TRANSITION` unless `CHANGES_REQUESTED` |
+| `GET /api/projects/mine` | student | - | The caller's projects, newest first (a rejected one stays as history) |
+| `GET /api/projects/candidates?editionId=` | student | - | Students `[{id, studentNumber, username, fullName, email, active}]` who can still join a group (plus the caller's own group after "changes requested") |
+| `GET /api/projects?states=A,B` | professor | `states` optional; default `PROPOSED,UNDER_EVALUATION` (pending proposals) | `ProjectResponse[]` |
+| `GET /api/projects/supervised` | professor | - | `[{project, awaitingReview, needsDefence}]` for projects the caller supervises |
+| `GET /api/projects/{id}` | member or professor | - | `ProjectResponse` |
+| `GET /api/projects/{id}/events` | member or professor | - | `[{id, projectId, at, actor:{id, fullName}, action, fromState, toState, comment}]`, newest first |
+| `POST /api/projects/{id}/evaluation` | professor | - | `UNDER_EVALUATION`; 409 unless `PROPOSED` |
+| `POST /api/projects/{id}/decision` | professor | `{decision: APPROVE\|REJECT\|REQUEST_CHANGES, comment, supervisorId}`; approve needs `supervisorId`, the others a comment of 5-1000 characters | Approve: `SUPERVISOR_ASSIGNED`; reject: `REJECTED` (students freed); request changes: `CHANGES_REQUESTED`; 409 unless `UNDER_EVALUATION` |
+| `POST /api/projects/{id}/close` | jury or admin | - | `MinutesResponse`, project `CLOSED`; 409 unless `GRADED` |
+
+## Deliverables
+
+`SubmissionResponse` (the client's `Submission` plus extras): `{id, projectId, milestoneId, version, submittedAt, submittedBy:{id, fullName}, fileName, fileSizeKb, sizeBytes, contentType, sha256, notes, status: SUBMITTED|ACKNOWLEDGED, late, comments:[{id, author, at, text}]}`. `id` is the id of the current file version; it changes when the deliverable is replaced.
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `GET /api/projects/{id}/deliverables` | member, supervisor, jury, admin | - | `[{milestone:{id, editionId, name, description, deadline, position, type}, submission\|null}]`, one per milestone |
+| `POST /api/projects/{id}/deliverables` | member | multipart `file` (.pdf/.zip), `milestoneId`, `notes?` (up to 500) | 201 `SubmissionResponse`; replaces the previous file (new version). 400 bad file; 409 `PROJECT_NOT_OPEN`, `FINAL_DEADLINE_PASSED`, `ALREADY_ACKNOWLEDGED`; 413 |
+| `GET /api/deliverables/{id}/download` | member, supervisor, jury, admin | - | The file (`Content-Disposition: attachment`, `nosniff`); any version id works |
+| `GET /api/deliverables/awaiting-review` | professor | - | `[{project, milestone, submission}]` current, unacknowledged versions of projects the caller supervises |
+| `GET /api/deliverables/{id}/review` | supervisor or admin | - | `{project, milestone, submission}` |
+| `POST /api/deliverables/{id}/acknowledge` | supervisor | - | `SubmissionResponse`; 409 `ALREADY_ACKNOWLEDGED`, `SUPERSEDED` |
+| `POST /api/deliverables/{id}/comments` | supervisor | `{text (3-1000)}` | `SubmissionResponse`; 409 `SUPERSEDED` |
+
+## Defence and session
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `PUT /api/projects/{id}/defence` | supervisor or admin | `{date: "yyyy-mm-dd", time: "hh:mm" (UTC), room (2-60), durationMin (15-180), juryIds: [3 distinct professors]}` | `{projectId, startsAt, room, durationMin, jury:[{id, fullName}]}`; first time: `DEFENCE_SCHEDULED`; again: reschedule. 400 invalid or past; 409 `NOT_SCHEDULABLE`, `JURY_DOUBLE_BOOKED`, `SESSION_CLOSED` |
+| `GET /api/projects/{id}/defence` | member or professor | - | The defence, or 204 if none |
+| `GET /api/defences` | professor | - | `[{defence, project}]` all defences by start |
+| `GET /api/defences/jury` | professor | - | The same, only where the caller is on the jury |
+| `GET /api/projects/{id}/session` | jury, supervisor, admin | - | `{projectId, attendance:[{person, role: STUDENT\|JURY\|SUPERVISOR, present}], times:[{party, plannedMin, usedMin}], behaviour:[{student, note}], closed}`; before anything is saved: a default proposal |
+| `PUT /api/projects/{id}/session` | jury | `{attendance:[{personId, role, present}], times:[{party, plannedMin, usedMin}], behaviour:[{studentId, note}]}` | The saved session; 409 `SESSION_CLOSED` |
+| `POST /api/projects/{id}/session/close` | jury | same body | The session with `closed: true`; project `DEFENDED`. 400 unless a student and a jury member are present |
+
+## Grading and minutes
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `GET /api/projects/{id}/grading` | jury, supervisor, admin | - | `{projectId, projectTitle, projectState, criteria:[{id, editionId, name, weight, scaleMin, scaleMax}], scale:{min, max}, students, members:[{member, submitted, scores\|null}], callerId, complete}`. `scores` is `{studentId: {criterionId: score}}`, visible for the caller and for members who submitted |
+| `PUT /api/projects/{id}/grading/scores` | jury | `{scores: {studentId: {criterionId: number\|null}}}` | The sheet; saves without locking. 409 `CRITERIA_INCOMPLETE`, `GRADING_NOT_OPEN`, `ALREADY_SUBMITTED`; 400 field `studentId-criterionId` for out-of-range or unknown cells |
+| `POST /api/projects/{id}/grading/submit` | jury | same; every cell required | The sheet. The last of the three submissions moves the project to `GRADED` and stores the snapshot |
+| `GET /api/projects/{id}/grades` | jury, supervisor, admin | - | `[{student, memberGrades:[number\|null], finalGrade}]`; from the snapshot once `GRADED`, otherwise from the visible sheets |
+| `GET /api/projects/{id}/minutes` | jury, supervisor, admin | - | `MinutesResponse`: the client's `MinutesDocument` plus `durationMin`, `students:[{id, fullName, studentNumber}]` and `criteria:[{criterionId, name, weight, scaleMin, scaleMax, averages:[{student, average}]}]`; `official` is true once `GRADED`; 409 `MINUTES_NOT_AVAILABLE` before the defence |
+| `GET /api/projects/{id}/minutes.pdf` | jury, supervisor, admin | - | `application/pdf` attachment of the same content with signature lines; `DRAFT` until `GRADED` |
+
+## Deviations from the client mock
+
+| Where | Client mock | Server | Why |
+| --- | --- | --- | --- |
+| Create proposal | `ProposalInput` has no edition | `editionId` is required | The server holds many editions; the client has one "active" edition |
+| `getMyProject` | one project or null | `GET /api/projects/mine` returns the list; the project the client wants is the first one that is not `REJECTED` | Students keep their rejected history; no null body |
+| `getDefence` with no defence | `null` | 204 No Content | An empty 200 body is not valid JSON |
+| `listCandidateMembers` | no argument | needs `?editionId=` | Same reason as above |
+| Supervised projects | `listSupervisedBy` returns projects | returns `{project, awaitingReview, needsDefence}` | The supervisor's dashboard needs the pending actions |
+| Deliverable submit | `{fileName, fileSizeKb, notes}` JSON | multipart with the real file | The server stores the file |
+| Submission `id` | stable per milestone | id of the current file version, changes on replace | Versioning; reviews attach to a version |
+| Deliverable replace | until acknowledged | same, plus every version is kept | |
+| Milestone | `type: INTERMEDIATE\|FINAL` | same, plus `description`, `position`, and at most one `FINAL` per edition | The client already used `type`; batch 2 had none, added in migration V3 |
+| Criteria and scale | one `GradingScale` per edition, criteria have only `weight` | every criterion has `scaleMin`/`scaleMax`; the sheet's `scale` is the fixed output scale 0-20 | Scores are normalised per criterion before weighting |
+| Grade formula | weighted average of raw scores | weighted average of normalised scores, expressed on 0-20 | Identical results when all criteria use 0-20; correct when scales differ |
+| Defence schedule | `ScheduleDefenceInput` with `date`, `time`, `room`, `durationMin`, `juryIds` | same; double-booking is a 409 `JURY_DOUBLE_BOOKED` (the mock returned a validation error) | The spec asks for a conflict status |
+| Jury clash rule | any jury member busy at that time | same, checked with exact overlap; back-to-back is allowed | |
+| Edition settings | `getSettings` returns milestones, criteria and scale together | separate admin endpoints; students and professors get what they need inside project, deliverable and grading responses | Reading edition configuration is admin-only (batch 2) |
+| Score matrix | `ScoreMatrix` directly | wrapped as `{scores: ...}` | A JSON object body with named property |
+| Validation errors | `ValidationError` with `fieldErrors` map | `fieldErrors` array `[{field, message}]` and `code: VALIDATION_FAILED` | Batch 1 error format |
+| `UserResponse` | `{id, username, fullName, email, role, admin}` | adds `active`, `studentNumber`, `mustChangePassword` | |
+| Evaluation | any professor | same: any professor starts and decides on a proposal | Kept from the mock |
+| Project / defence reads | professors may read any project; students only their own | same | Kept from the mock |

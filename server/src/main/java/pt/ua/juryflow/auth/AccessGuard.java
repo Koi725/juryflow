@@ -15,9 +15,24 @@ public final class AccessGuard {
         }
     }
 
+    public static void requireStudent(AuthenticatedUser caller) {
+        requireRole(caller, Role.STUDENT);
+    }
+
+    public static void requireProfessor(AuthenticatedUser caller) {
+        requireRole(caller, Role.PROFESSOR);
+    }
+
     public static void requireAdmin(AuthenticatedUser caller) {
         if (!caller.admin()) {
             throw new ForbiddenException("Requires administrator privileges");
+        }
+    }
+
+    /** Relationship check: the caller must stand in one of the relations that were computed by the service. */
+    public static void require(boolean allowed, String message) {
+        if (!allowed) {
+            throw new ForbiddenException(message);
         }
     }
 }

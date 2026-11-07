@@ -64,8 +64,8 @@ class RequestValidationTest {
     @Test
     void milestone() {
         Instant deadline = Instant.parse("2026-03-01T00:00:00Z");
-        assertThat(invalidFields(new MilestoneRequest("Proposal", null, deadline, null))).isEmpty();
-        assertThat(invalidFields(new MilestoneRequest("", "d".repeat(2001), null, 0)))
+        assertThat(invalidFields(new MilestoneRequest("Proposal", null, deadline, null, null))).isEmpty();
+        assertThat(invalidFields(new MilestoneRequest("", "d".repeat(2001), null, 0, null)))
                 .containsExactlyInAnyOrder("name", "description", "deadline", "position");
     }
 

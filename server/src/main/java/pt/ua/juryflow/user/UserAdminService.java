@@ -1,5 +1,6 @@
 package pt.ua.juryflow.user;
 
+import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -11,6 +12,7 @@ import pt.ua.juryflow.common.error.BadRequestException;
 import pt.ua.juryflow.common.error.ConflictException;
 import pt.ua.juryflow.common.error.NotFoundException;
 import pt.ua.juryflow.common.web.PageResponse;
+import pt.ua.juryflow.user.dto.RegisterProfessorRequest;
 import pt.ua.juryflow.user.dto.RegisterStudentRequest;
 import pt.ua.juryflow.user.dto.UserResponse;
 
@@ -45,7 +47,55 @@ public class UserAdminService {
                 request.fullName(),
                 request.email(),
                 studentNumber);
+        student.requirePasswordChange();
         return UserResponse.from(userRepository.save(student));
+    }
+
+    /** Creates a professor, optionally an administrator. The professor must change the given password at first login. */
+    @Transactional
+    public UserResponse createProfessor(AuthenticatedUser caller, RegisterProfessorRequest request) {
+        AccessGuard.requireAdmin(caller);
+        String username = request.username().trim();
+        if (userRepository.existsByUsername(username)) {
+            throw new ConflictException("Username '" + username + "' is already taken");
+        }
+        String hash = passwordEncoder.encode(request.password());
+        User professor = request.isAdminRequested()
+                ? User.adminProfessor(username, hash, request.fullName(), request.email())
+                : User.professor(username, hash, request.fullName(), request.email());
+        professor.requirePasswordChange();
+        return UserResponse.from(userRepository.save(professor));
+    }
+
+    /** Sets or removes the administrator flag of a professor. The last active administrator cannot be removed. */
+    @Transactional
+    public UserResponse setAdmin(AuthenticatedUser caller, Long userId, boolean admin) {
+        AccessGuard.requireAdmin(caller);
+        User user = find(userId);
+        if (user.getRole() != Role.PROFESSOR) {
+            throw new BadRequestException("Only a professor can be an administrator");
+        }
+        if (admin) {
+            user.grantAdmin();
+        } else if (user.isAdmin()) {
+            if (caller.userId().equals(userId)) {
+                throw new BadRequestException("You cannot remove your own administrator rights");
+            }
+            if (userRepository.countByAdminTrueAndActiveTrue() <= 1) {
+                throw new ConflictException("LAST_ADMIN", "The last administrator cannot be removed");
+            }
+            user.revokeAdmin();
+        }
+        return UserResponse.from(user);
+    }
+
+    /** Active professors, for choosing supervisors and jury members. Any professor may ask. */
+    @Transactional(readOnly = true)
+    public List<UserResponse> listProfessors(AuthenticatedUser caller) {
+        AccessGuard.requireProfessor(caller);
+        return userRepository.findByRoleAndActiveTrueOrderByFullNameAscIdAsc(Role.PROFESSOR).stream()
+                .map(UserResponse::from)
+                .toList();
     }
 
     @Transactional(readOnly = true)

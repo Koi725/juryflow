@@ -32,7 +32,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ApiError> handleApi(ApiException ex, HttpServletRequest request) {
-        return respond(ApiError.of(ex.getStatus(), ex.getMessage(), request.getRequestURI(), clock.instant()));
+        ApiError body = ex instanceof ValidationFailedException validation
+                ? ApiError.withFieldErrors(ex.getStatus(), ex.getMessage(), request.getRequestURI(), clock.instant(),
+                        validation.getViolations())
+                : ApiError.of(ex.getStatus(), ex.getCode(), ex.getMessage(), request.getRequestURI(), clock.instant());
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(body.status());
+        if (ex instanceof TooManyRequestsException tooMany) {
+            response.header("Retry-After", String.valueOf(tooMany.getRetryAfterSeconds()));
+        }
+        return response.body(body);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -47,18 +55,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
         return respond(ApiError.of(
-                HttpStatus.BAD_REQUEST, "Malformed request body", request.getRequestURI(), clock.instant()));
+                HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Malformed request body", request.getRequestURI(), clock.instant()));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     ResponseEntity<ApiError> handleMethod(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
         return respond(ApiError.of(
-                HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed", request.getRequestURI(), clock.instant()));
+                HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "Method not allowed", request.getRequestURI(), clock.instant()));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ApiError> handleNotFound(NoResourceFoundException ex, HttpServletRequest request) {
-        return respond(ApiError.of(HttpStatus.NOT_FOUND, "Resource not found", request.getRequestURI(), clock.instant()));
+        return respond(ApiError.of(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", request.getRequestURI(), clock.instant()));
     }
 
     @ExceptionHandler({
@@ -67,13 +75,13 @@ public class GlobalExceptionHandler {
             MissingServletRequestPartException.class})
     ResponseEntity<ApiError> handleBadParameter(Exception ex, HttpServletRequest request) {
         return respond(ApiError.of(
-                HttpStatus.BAD_REQUEST, "Invalid or missing request parameter", request.getRequestURI(), clock.instant()));
+                HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Invalid or missing request parameter", request.getRequestURI(), clock.instant()));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ApiError> handleTooLarge(MaxUploadSizeExceededException ex, HttpServletRequest request) {
         return respond(ApiError.of(
-                HttpStatus.PAYLOAD_TOO_LARGE, "Uploaded file is too large", request.getRequestURI(), clock.instant()));
+                HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "Uploaded file is too large", request.getRequestURI(), clock.instant()));
     }
 
     /** Last line of defence for races on unique constraints; services check first for friendly messages. */
@@ -81,14 +89,14 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiError> handleIntegrity(DataIntegrityViolationException ex, HttpServletRequest request) {
         log.warn("Data integrity violation on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
         return respond(ApiError.of(
-                HttpStatus.CONFLICT, "The request conflicts with existing data", request.getRequestURI(), clock.instant()));
+                HttpStatus.CONFLICT, "CONFLICT", "The request conflicts with existing data", request.getRequestURI(), clock.instant()));
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unexpected error on {}", request.getRequestURI(), ex);
         return respond(ApiError.of(
-                HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error", request.getRequestURI(), clock.instant()));
+                HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected server error", request.getRequestURI(), clock.instant()));
     }
 
     private ResponseEntity<ApiError> respond(ApiError body) {

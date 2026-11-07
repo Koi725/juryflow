@@ -1,25 +1,29 @@
 # Domain
 
-Implemented so far: users (with student number), auth tokens, courses, editions, edition enrolment, milestones, criteria, and the Excel student import. Everything else below is the target design for later batches.
+Everything below is implemented: accounts, courses and editions, the project workflow with deliverables, defence, grading and minutes, and the security hardening. The endpoints are listed in [api.md](api.md).
 
 ## Entities
 
 | Entity | Notes |
 | --- | --- |
-| User | `STUDENT` or `PROFESSOR`; `is_admin` flag only valid on professors; `active` flag; `student_number` (unique, required for students) |
+| User | `STUDENT` or `PROFESSOR`; `is_admin` flag only valid on professors; `active` flag; `student_number` (unique, required for students); `must_change_password` |
 | AuthToken | SHA-256 hash of an opaque token, expiry, revoked flag |
 | Course | Unique `code`, `name` |
 | Edition | A course in an academic year (`2025/2026`); unique per course + year. Isolates all data below |
 | EditionEnrolment | Links a student to an edition (`edition_students`); unique per edition + student |
-| Milestone | Per edition: name, description, deadline, position. Intermediate deliverable deadlines and the final deadline |
+| Milestone | Per edition: name, description, deadline, position, `type` (`INTERMEDIATE` or `FINAL`; at most one final per edition) |
 | Criterion | Per edition: name, weight (percent), scale (min/max), position |
-| Project | In an edition; students; state; assigned supervisor |
-| Deliverable | Submission at a milestone, with supervisor comments |
-| Defence | Scheduled date, jury of about 3 professors, session record |
-| SessionRecord | Participants, time used per party, student behaviour |
-| Score | One jury member, one student, one criterion |
-| FinalGrade | One per student, computed |
-| ProjectEvent | Audit row for every action and state transition |
+| Project | In an edition; state; assigned supervisor; review comment |
+| ProjectMember | A student in the group. `active` members occupy the student; a partial unique index allows one active project per student and edition |
+| ProjectEvent | Append-only audit row for every action and state transition (a database trigger refuses updates and deletes) |
+| Deliverable | One row per submitted file version of a project milestone: `kind`, `version`, file name, content type, size, SHA-256, the bytes (`bytea`), notes, late flag |
+| DeliverableReview | A supervisor acknowledgement or comment on one deliverable version |
+| Defence | One per project: start, duration, room, scheduled by |
+| DefenceJury | The three jury members of a defence (distinct professors) |
+| DefenceSession | Attendance, time used per party, behaviour note per student, closed flag |
+| Grade | One score: defence + jury member + student + criterion (unique) |
+| JurySubmission | Locks a jury member's sheet |
+| FinalGrade | Immutable snapshot per student, written when the project becomes `GRADED` (with each member's grade); a trigger refuses changes |
 
 Supervisor and jury member are assignments of a professor to a project, not roles.
 
@@ -33,7 +37,8 @@ All endpoints in this section are admin-only (administrator professor); the chec
 - Usernames are unique and case-sensitive: letters, digits, `.`, `_`, `-`, 3 to 64 characters.
 - The admin registers students manually (username, initial password, full name, email, student number) or through the Excel import. Professors are not created through the API yet.
 - Admins can deactivate and reactivate any user except themselves. A deactivated user cannot log in and their existing tokens stop working immediately. Accounts are never deleted.
-- Any user can change their own password by giving the current one. The new one must differ and have 8 to 72 characters (BCrypt limit). All of the user's other sessions are signed out; the current one stays valid.
+- Any user can change their own password by giving the current one. The new one must differ and have 8 to 72 characters (BCrypt limit). All of the user's other sessions are signed out; the current one stays valid. Changing it also clears `must_change_password`.
+- The admin can create professor accounts (optionally administrators) and set or remove the administrator flag of a professor. An admin cannot remove their own rights, and the last active administrator cannot be removed.
 
 ### Courses and editions
 
@@ -49,7 +54,8 @@ All endpoints in this section are admin-only (administrator professor); the chec
 
 ### Milestones
 
-- Name (unique per edition, ignoring case), description (optional, up to 2000), deadline (instant, UTC) and `position` (1 or more).
+- Name (unique per edition, ignoring case), description (optional, up to 2000), deadline (instant, UTC), `type` (`INTERMEDIATE` by default, or `FINAL`) and `position` (1 or more).
+- An edition has at most one `FINAL` milestone; its deadline is a hard limit for the final submission (see Deliverables). Intermediate milestones only flag a late submission.
 - `position` is optional: on create the milestone goes after the last one; on update the current position is kept. Positions are not required to be unique; ties are listed by creation order.
 
 ### Criteria and weights
@@ -71,9 +77,11 @@ All endpoints in this section are admin-only (administrator professor); the chec
   - `ERROR`: invalid field, duplicate `student_number` or `username` inside the file (the later row is the error), or the username belongs to a different account.
 - All-or-nothing: if any row is an `ERROR`, nothing is written (`committed: false`) and the report still lists every row, including the ones that would have succeeded. With `dryRun=true` nothing is ever written; the statuses show what a real import would do (`CREATED` means "would be created").
 - A file that cannot be used at all (not `.xlsx`, unreadable, missing columns, no rows, too many rows, too large) is a 400 with a normal error body instead of a report.
-- New accounts get a random 12-character initial password. It is returned once, in the `initialPassword` field of the `CREATED` rows of a committed import, and is never stored in clear text or logged. There is no forced password change yet.
+- New accounts get a random 12-character initial password. It is returned once, in the `initialPassword` field of the `CREATED` rows of a committed import, and is never stored in clear text or logged. Imported accounts must change it at first login (`must_change_password`).
 
-## Workflow states
+## Project workflow
+
+States (names follow the client): `PROPOSED`, `UNDER_EVALUATION`, `CHANGES_REQUESTED`, `REJECTED`, `APPROVED`, `SUPERVISOR_ASSIGNED`, `IN_PROGRESS`, `FINAL_SUBMITTED`, `DEFENCE_SCHEDULED`, `DEFENDED`, `GRADED`, `CLOSED`.
 
 ```
 PROPOSED ──► UNDER_EVALUATION ──┬──► APPROVED ──► SUPERVISOR_ASSIGNED ──► IN_PROGRESS
@@ -83,32 +91,82 @@ PROPOSED ──► UNDER_EVALUATION ──┬──► APPROVED ──► SUPERV
 IN_PROGRESS ──► FINAL_SUBMITTED ──► DEFENCE_SCHEDULED ──► DEFENDED ──► GRADED ──► CLOSED
 ```
 
-Allowed transitions:
+Allowed transitions (12), and what causes each:
 
-| From | To |
-| --- | --- |
-| PROPOSED | UNDER_EVALUATION |
-| UNDER_EVALUATION | APPROVED, REJECTED, CHANGES_REQUESTED |
-| CHANGES_REQUESTED | PROPOSED |
-| APPROVED | SUPERVISOR_ASSIGNED |
-| SUPERVISOR_ASSIGNED | IN_PROGRESS |
-| IN_PROGRESS | FINAL_SUBMITTED |
-| FINAL_SUBMITTED | DEFENCE_SCHEDULED |
-| DEFENCE_SCHEDULED | DEFENDED |
-| DEFENDED | GRADED |
-| GRADED | CLOSED |
+| From | To | Caused by |
+| --- | --- | --- |
+| (none) | PROPOSED | A student creates the proposal |
+| PROPOSED | UNDER_EVALUATION | A professor starts the evaluation |
+| UNDER_EVALUATION | APPROVED | Decision "approve" with a supervisor; immediately followed by the next row |
+| UNDER_EVALUATION | REJECTED | Decision "reject" (comment required); the students are freed |
+| UNDER_EVALUATION | CHANGES_REQUESTED | Decision "request changes" (comment required) |
+| CHANGES_REQUESTED | PROPOSED | A group member edits and resubmits |
+| APPROVED | SUPERVISOR_ASSIGNED | Part of the approval |
+| SUPERVISOR_ASSIGNED | IN_PROGRESS | The first deliverable is submitted |
+| IN_PROGRESS | FINAL_SUBMITTED | The deliverable of the `FINAL` milestone is submitted (before its deadline) |
+| FINAL_SUBMITTED | DEFENCE_SCHEDULED | The supervisor or an admin schedules the defence |
+| DEFENCE_SCHEDULED | DEFENDED | A jury member closes the session |
+| DEFENDED | GRADED | The last of the three jury members submits their scores |
+| GRADED | CLOSED | A jury member or an admin closes the project |
 
-`REJECTED` and `CLOSED` are terminal. The state machine is an enum with its allowed transitions; any other transition is refused. Every transition writes a `project_event` row (who, when, from, to, comment). The final submission is refused after the edition's deadline.
+`REJECTED` and `CLOSED` are terminal. The state machine is one class (`ProjectWorkflow`: an enum plus the table above). The `Project` entity only changes state through it, and `ProjectWorkflowService.transition` is the single transactional method that validates the move, applies it and writes the `project_event` row. Any other move answers **409** with code `ILLEGAL_TRANSITION`. Actions that do not change the state (a comment, an acknowledgement, a reschedule) also write a `project_event` with no states.
 
-This list is the proposed first version and may change when the workflow batch is designed.
+A first submission of the `FINAL` milestone straight from `SUPERVISOR_ASSIGNED` passes through `IN_PROGRESS` (two events).
+
+### Groups
+
+- 2 to 5 distinct students, all enrolled in the project's edition and active. The author is always a member.
+- A student can be in at most one active project per edition (enforced in the service and by a partial unique index). A rejected project frees its students, but stays in their history.
+- After "changes requested" the group may be edited, including its members, when resubmitting.
+
+### Deliverables
+
+- One deliverable per milestone; each upload or replacement adds a version (`version` 1, 2, ...). Older versions stay stored and downloadable by those allowed to read them. The comments of earlier versions are kept on the milestone.
+- Accepted: `.pdf` and `.zip`, at most 25 MB (`DELIVERABLE_MAX_SIZE`), the content must start with the matching signature (`%PDF-` or `PK`). The stored name has any path removed; the content type is derived from the extension, never taken from the client. The SHA-256 and exact size are stored and returned.
+- Submissions are accepted only in `SUPERVISOR_ASSIGNED` and `IN_PROGRESS`. After the deadline of the `FINAL` milestone the final submission is refused (409 `FINAL_DEADLINE_PASSED`); an intermediate one is accepted and flagged `late`.
+- The supervisor of the project can comment on a deliverable and acknowledge it. Once acknowledged it can no longer be replaced.
+- Who can read the list and download the files: the group, the supervisor, the jury of the project and admins.
+
+### Defence
+
+- Scheduled by the supervisor of the project or an admin, after the final submission. It can be rescheduled until the session is closed.
+- The jury is exactly 3 distinct, active professors. A professor cannot be double-booked: a jury member cannot sit on two defences whose time slots overlap (back to back is fine). Violations answer 409 `JURY_DOUBLE_BOOKED`. Scheduling locks the jury members' rows so concurrent schedulings cannot both pass the check. The supervisor is not forced off the jury and is not part of the clash check.
+- The session (attendance with role STUDENT, JURY or SUPERVISOR; planned and used minutes per party; a behaviour note per student) is recorded by jury members. It can be saved any number of times and is closed once: closing needs at least one student and one jury member present, and moves the project to `DEFENDED`. A closed session cannot change.
+
+### Grading
+
+- Only the three jury members grade, only in `DEFENDED`, and only when the edition's criteria are complete (weights add up to exactly 100): otherwise 409 `CRITERIA_INCOMPLETE`.
+- Every jury member scores every student on every criterion, each inside that criterion's scale. A sheet can be saved partially, and is locked by submitting it (which requires every score). One sheet per member; submitting twice answers 409 `ALREADY_SUBMITTED`.
+- A member sees their own sheet and the sheets of members who already submitted. The supervisor and admins see only submitted sheets.
+- When the last member submits, the project becomes `GRADED` in the same transaction and a `final_grades` snapshot (final grade plus each member's grade, per student) is stored. From then on grades are read from the snapshot, which cannot be changed.
+
+### Minutes
+
+- Available once the defence took place (`DEFENDED`, `GRADED`, `CLOSED`) to the jury, the supervisor and admins, as JSON and as a PDF (course, edition, project, students with numbers, supervisor, jury, defence data, attendance, time used, behaviour notes, per-criterion averages, final grades and signature lines).
+- They are marked `DRAFT` (`official: false`) until the project is `GRADED`; a draft shows the grades from the sheets submitted so far.
 
 ## Grade formula
 
-Configurable per edition (criteria, weights, scale). Default:
+Per edition the criteria, their weights (percent, total 100) and their scales are configured. Grades are shown on a fixed output scale of 0 to 20 (`juryflow.grading.scale-min` / `scale-max`).
 
-1. For each jury member and each student: weighted average of the criterion scores
-   `member_grade = Σ(score_i × weight_i) / Σ(weight_i)`.
-2. Final grade of the student: average of the `member_grade` values across jury members
+1. Normalise every score to its own criterion scale: `n_i = (score_i - min_i) / (max_i - min_i)`.
+2. For each jury member and each student, the weighted average of the normalised scores, expressed on the output scale:
+   `member_grade = out_min + (out_max - out_min) × Σ(n_i × weight_i) / Σ(weight_i)`.
+   When every criterion is on the output scale this is simply `Σ(score_i × weight_i) / Σ(weight_i)`.
+3. The final grade of the student is the mean of the member grades across the three jury members:
    `final_grade = Σ(member_grade_j) / number_of_jury_members`.
 
-Grades are individual: each student has their own scores. Editions are isolated but comparable because the same formula is applied to each edition's own criteria.
+Rounding: the full precision is kept during the calculation; the member grades and the final grade are rounded half-up to two decimals only when shown and when stored. Grades are individual: each student has their own scores, so two students of one group get different grades. Editions are isolated but comparable because the same formula is applied to each edition's own criteria.
+
+## Security rules
+
+- **Forced password change.** Accounts created by someone else (admin-registered students, admin-created professors, imported students) have `must_change_password`. Login and `GET /api/me` return it. Until the password is changed every request except `GET /api/me`, `POST /api/me/password` and `POST /api/auth/logout` answers 403 with code `PASSWORD_CHANGE_REQUIRED`.
+- **Login rate limiting.** Failed logins are counted per username (5 in 15 minutes) and per client address (20 in 15 minutes, higher because a campus network shares addresses). Beyond that, logins answer 429 `TOO_MANY_ATTEMPTS` with `Retry-After`, even with the right password. A successful login clears the username's counter. The state is in memory (lost on restart, not shared between server instances) and uses the socket address: behind a reverse proxy the proxy address would be counted instead.
+- **Token cleanup.** A scheduled job (daily at 03:17 by default) deletes expired and revoked tokens.
+- **CORS.** Allowed origins come from `CORS_ALLOWED_ORIGINS` (comma separated), default `http://localhost:3000,app://juryflow`. No credentials or cookies are used; the bearer token travels in the `Authorization` header.
+- **Authorization.** Every service method checks the role and then the caller's relationship to the project (member, supervisor, jury member of this defence, admin) before doing any work; `ProjectPolicy` holds these rules in one place.
+- **Errors.** Every error is JSON with a stable `code` (see [api.md](api.md)).
+
+## Demo data
+
+With the Spring profile `demo` and `DEMO_PASSWORD` set (8 characters or more; there is no default), the server seeds once: course `PROJ`, edition `2026/2027` with three milestones (the last one `FINAL`) and four criteria (30/30/20/20, scale 0 to 20), professors `marta` (admin), `carlos`, `rui`, `sofia`, students `ana`, `bruno`, `carla`, `diogo`, `eva`, `filipe`, `gina`, `hugo`, and three projects: one `IN_PROGRESS` (ana, carla, diogo, supervised by carlos, first milestone submitted and commented), one `PROPOSED` and one `UNDER_EVALUATION`. All accounts use the demo password and are not forced to change it. The profile is off by default.

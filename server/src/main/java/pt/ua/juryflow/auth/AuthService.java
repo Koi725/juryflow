@@ -24,6 +24,7 @@ public class AuthService {
     private final TokenFactory tokenFactory;
     private final AuthProperties properties;
     private final Clock clock;
+    private final LoginRateLimiter rateLimiter;
 
     public AuthService(
             UserRepository userRepository,
@@ -31,21 +32,31 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             TokenFactory tokenFactory,
             AuthProperties properties,
-            Clock clock) {
+            Clock clock,
+            LoginRateLimiter rateLimiter) {
         this.userRepository = userRepository;
         this.authTokenRepository = authTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenFactory = tokenFactory;
         this.properties = properties;
         this.clock = clock;
+        this.rateLimiter = rateLimiter;
     }
 
+    /** Failed attempts are counted per username and per client address; too many in a row answer 429. */
     @Transactional
-    public LoginResponse login(LoginRequest request) {
-        User user = userRepository.findByUsername(request.username().trim())
+    public LoginResponse login(LoginRequest request, String clientAddress) {
+        String username = request.username().trim();
+        rateLimiter.checkAllowed(username, clientAddress);
+        User user = userRepository.findByUsername(username)
                 .filter(User::isActive)
                 .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
-                .orElseThrow(() -> new UnauthorizedException(INVALID_CREDENTIALS));
+                .orElse(null);
+        if (user == null) {
+            rateLimiter.recordFailure(username, clientAddress);
+            throw new UnauthorizedException(INVALID_CREDENTIALS);
+        }
+        rateLimiter.recordSuccess(username);
 
         Instant now = clock.instant();
         Instant expiresAt = now.plus(properties.tokenTtl());
@@ -66,7 +77,8 @@ public class AuthService {
                         token.getUser().getUsername(),
                         token.getUser().getRole(),
                         token.getUser().isAdmin(),
-                        token.getId()));
+                        token.getId(),
+                        token.getUser().isMustChangePassword()));
     }
 
     @Transactional

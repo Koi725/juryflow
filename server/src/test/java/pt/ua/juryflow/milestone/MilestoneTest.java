@@ -15,7 +15,7 @@ class MilestoneTest {
 
     @Test
     void trimsTextAndDefaultsDescriptionToEmpty() {
-        Milestone milestone = new Milestone(edition, " Proposal ", null, deadline, 1);
+        Milestone milestone = new Milestone(edition, " Proposal ", null, deadline, 1, MilestoneType.INTERMEDIATE);
 
         assertThat(milestone.getName()).isEqualTo("Proposal");
         assertThat(milestone.getDescription()).isEmpty();
@@ -24,17 +24,17 @@ class MilestoneTest {
 
     @Test
     void rejectsInvalidValues() {
-        assertThatThrownBy(() -> new Milestone(edition, " ", "d", deadline, 1)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Milestone(edition, "n", "d", null, 1)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Milestone(edition, "n", "d", deadline, 0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Milestone(null, "n", "d", deadline, 1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Milestone(edition, " ", "d", deadline, 1, MilestoneType.INTERMEDIATE)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Milestone(edition, "n", "d", null, 1, MilestoneType.INTERMEDIATE)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Milestone(edition, "n", "d", deadline, 0, MilestoneType.INTERMEDIATE)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Milestone(null, "n", "d", deadline, 1, MilestoneType.INTERMEDIATE)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void updateReplacesAllEditableFields() {
-        Milestone milestone = new Milestone(edition, "Proposal", "d", deadline, 1);
+        Milestone milestone = new Milestone(edition, "Proposal", "d", deadline, 1, MilestoneType.INTERMEDIATE);
 
-        milestone.update("Design", "new", deadline.plusSeconds(60), 3);
+        milestone.update("Design", "new", deadline.plusSeconds(60), 3, MilestoneType.FINAL);
 
         assertThat(milestone.getName()).isEqualTo("Design");
         assertThat(milestone.getPosition()).isEqualTo(3);
