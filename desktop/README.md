@@ -54,10 +54,10 @@ The Content-Security-Policy is built from `apiBaseUrl` on each launch.
 ```bash
 cd desktop
 npm install
-npm run dist:win            # builds the client, then dist/JuryFlow-Setup-1.0.0-x64.exe (NSIS, x64)
+npm run dist:win            # builds the client, then dist/JuryFlow-Setup-1.1.0-x64.exe (NSIS, x64)
 ```
 
-The product is called **JuryFlow**, version **1.0.0** (`client/package.json` and `desktop/package.json`; change both for a new release). The installer lets the user choose the folder and installs per user. The client export is packaged as `resources/client`. The test drivers (`src/smoke.cjs`, `src/e2e.cjs`) are left out of the package and never run from a packaged app.
+The product is called **JuryFlow**, version **1.1.0** (`client/package.json` and `desktop/package.json`; change both for a new release). The installer lets the user choose the folder and installs per user. The client export is packaged as `resources/client`. The test drivers (`src/smoke.cjs`, `src/e2e.cjs`) are left out of the package and never run from a packaged app.
 
 **The installer is not code-signed.** Windows SmartScreen will warn ("Windows protected your PC": More info, Run anyway) and the publisher shows as unknown. Add a certificate in `electron-builder.yml` / CI secrets when one is available.
 
