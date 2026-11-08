@@ -8,7 +8,7 @@ Files: [gantt.puml](gantt.puml) (source), [gantt.png](gantt.png), [gantt.svg](ga
 |---|---|---|---|
 | Course milestones | Phase 1 (2026-10-16), Phase 2 (2026-11-06), Phase 3 (2026-11-20), Phase 4 (2026-12-18) | Given in the request for this pack; not stored in the repository | real (given) |
 | Done | Scaffold, low-fi prototype, PR 1 to PR 10 (PR 5-6 and PR 8-9 shown as one row each) | Commit timestamps (`git log`), tags (`v0.3-low-fi`, `v0.4-high-fi`, `v1.0.0`) and PR merge times (`gh pr view` on `Koi725/juryflow-dev`) | real |
-| Done | Report-assets pack | Today's date (2026-11-08) | real, in progress |
+| Done | Report-assets pack and backend hardening batch | Today's date (2026-11-08); both are uncommitted working-tree changes | real, in progress |
 | Planned | Weekly supervisor meetings, Windows validation, report writing, presentation preparation | Chosen for this chart; no source in the repository | **planned, indicative** |
 
 ## Limits of the data

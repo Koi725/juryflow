@@ -328,6 +328,7 @@ CSV: [data/use-cases.csv](data/use-cases.csv)
 - **Business rules:**
   - Target must be an active professor other than the current supervisor.
   - Not allowed once the defence is scheduled.
+  - Takes the same project row lock as defence scheduling, so a reassignment racing a scheduling request on the same project runs before it (and the scheduling then sees the new supervisor) or after it (and is refused with 409).
 - **Exceptions:**
 
   | HTTP | code | when |
@@ -361,6 +362,7 @@ CSV: [data/use-cases.csv](data/use-cases.csv)
 - **Business rules:**
   - Every attempt on the login endpoint writes an append-only `auth_events` row; reasons WRONG_PASSWORD, UNKNOWN_USER, INACTIVE_USER, RATE_LIMITED.
   - Passwords are never stored; blank-field requests leave no row.
+  - Rows older than AUDIT_RETENTION_DAYS (default 365) are deleted by a daily purge job; the table is otherwise append-only (trigger, migration V7).
   - `size` 1 to 100.
 - **Exceptions:**
 
@@ -594,6 +596,7 @@ CSV: [data/use-cases.csv](data/use-cases.csv)
 - **Business rules:**
   - Jury = exactly 3 distinct active professors.
   - No overlapping defence for a jury member (back-to-back allowed); jury rows are locked while scheduling.
+  - Takes the project row lock first (shared with the supervisor reassignment), then the jury rows.
   - Room 2-60 characters, duration 15-180 minutes, not in the past, time in UTC.
 - **Exceptions:**
 
@@ -698,6 +701,7 @@ CSV: [data/use-cases.csv](data/use-cases.csv)
 - **Postconditions:**
   - Minutes JSON or PDF returned (no state change); marked DRAFT until GRADED.
 - **Business rules:**
+  - A4 portrait; signature block at the bottom of the last page.
   - Contains course, edition, project, students, supervisor, jury, defence data, attendance, times, behaviour notes, per-criterion averages, final grades, signature lines.
 - **Exceptions:**
 

@@ -1,6 +1,6 @@
 # Architecture facts
 
-Everything here was read from the repository at commit `b7a372a` (branch `feature/report-assets`, no changes of its own to `server/`, `client/` or `desktop/`) or counted with `grep`, `find`, `wc`. Line counts are raw `wc -l` of the files named, comments and blank lines included.
+Everything here was read from the repository or counted with `grep`, `find`, `wc`. Version 3 (2026-11-08): server figures are those of the working tree on branch `feature/backend-hardening` (base `d8e2046`, hardening batch not committed); client and desktop figures are unchanged from version 2. Line counts are raw `wc -l` of the files named, comments and blank lines included.
 
 ## 1. Stack with exact versions
 
@@ -12,7 +12,9 @@ Everything here was read from the repository at commit `b7a372a` (branch `featur
 | Server | Flyway PostgreSQL module | managed by the parent | `server/pom.xml` |
 | Server | Apache POI (poi-ooxml, Excel import) | 5.4.1 | `server/pom.xml` |
 | Server | OpenPDF (minutes PDF) | 2.0.3 | `server/pom.xml` |
-| Server (test) | Apache PDFBox | 3.0.4 | `server/pom.xml` |
+| Server (test) | Apache PDFBox (minutes PDF layout tests) | 3.0.4 | `server/pom.xml` |
+| Server (test) | ArchUnit (`archunit-junit5`) | 1.4.1 | `server/pom.xml` |
+| Server (build) | JaCoCo Maven plugin (coverage report only, no gate) | 0.8.13 | `server/pom.xml` |
 | Server (test) | Testcontainers (junit-jupiter, postgresql), spring-boot-testcontainers, spring-boot-starter-test and -security-test, -webmvc-test | managed by the parent | `server/pom.xml` |
 | Server | Maven (wrapper) | 3.9.11 | `server/.mvn/wrapper/maven-wrapper.properties` |
 | Server | Artifact | `pt.ua.juryflow:juryflow-server:1.0.0` | `server/pom.xml` |
@@ -55,11 +57,11 @@ Everything here was read from the repository at commit `b7a372a` (branch `featur
 | Module | Controller endpoints | Java files | Lines |
 |---|---|---|---|
 | (root) `JuryFlowApplication` | 0 | 1 | 14 |
-| audit | 1 | 6 | 222 |
+| audit | 1 | 8 | 289 |
 | auth | 2 | 18 | 703 |
 | common | 0 | 17 | 463 |
 | criterion | 5 | 8 | 426 |
-| defence | 7 | 16 | 922 |
+| defence | 7 | 16 | 923 |
 | deliverable | 7 | 16 | 871 |
 | demo | 0 | 2 | 207 |
 | edition | 14 | 20 | 929 |
@@ -67,12 +69,12 @@ Everything here was read from the repository at commit `b7a372a` (branch `featur
 | health | 1 | 1 | 46 |
 | importer | 1 | 9 | 451 |
 | milestone | 4 | 7 | 326 |
-| minutes | 3 | 4 | 395 |
-| project | 11 | 25 | 1290 |
+| minutes | 3 | 4 | 415 |
+| project | 11 | 25 | 1308 |
 | user | 10 | 18 | 748 |
-| **Total** | **71** | **184** | **8852** |
+| **Total** | **71** | **186** | **8958** |
 
-Notes: "endpoints" counts `@GetMapping/@PostMapping/@PutMapping/@DeleteMapping` annotations in `*Controller.java` (71); the `GET /api/me` and `POST /api/me/password` routes are counted under `user`, `GET /api/projects/{id}/my-grade` under `grading`, `POST /api/projects/{id}/close` under `minutes`. Test code: 64 test classes with tests (37 `*Test`, 27 `*IT`) plus 3 shared base classes, 7645 lines in `server/src/test/java`.
+Notes: "endpoints" counts `@GetMapping/@PostMapping/@PutMapping/@DeleteMapping` annotations in `*Controller.java` (71); the `GET /api/me` and `POST /api/me/password` routes are counted under `user`, `GET /api/projects/{id}/my-grade` under `grading`, `POST /api/projects/{id}/close` under `minutes`. Test code: 70 test classes with tests (40 `*Test`, 30 `*IT`) plus 3 shared base classes, 8429 lines in 76 files under `server/src/test/java`.
 
 ### Client (`client/src/`, non-test files)
 
@@ -98,8 +100,8 @@ Notes: "endpoints" counts `@GetMapping/@PostMapping/@PutMapping/@DeleteMapping` 
 |---|---|---|
 | JPA entities (`@Entity` classes) | 20 | `grep -l "^@Entity"` in `server/src/main/java`: AuthEvent, AuthToken, Course, Criterion, Defence, DefenceJuryMember, DefenceSession, Deliverable, DeliverableFile, DeliverableReview, Edition, EditionEnrolment, FinalGrade, Grade, JurySubmission, Milestone, Project, ProjectEvent, ProjectMember, User |
 | Database tables | 23 | `CREATE TABLE` statements in the migrations: users, auth_tokens, courses, editions, edition_students, milestones, criteria, projects, project_members, project_events, deliverables, deliverable_reviews, defences, defence_jury, defence_sessions, session_attendance, session_times, session_behaviour, grades, jury_submissions, final_grades, final_grade_members, auth_events |
-| Flyway migrations | 6 | `V1__create_core_schema` (48 lines), `V2__admin_catalogue` (46), `V3__password_policy_and_milestone_type` (7), `V4__project_workflow` (234), `V5__criteria_lock` (30), `V6__login_audit` (19) |
-| Triggers | 5 | `CREATE TRIGGER` per file: V4 3, V5 1, V6 1 |
+| Flyway migrations | 7 | `V1__create_core_schema` (48 lines), `V2__admin_catalogue` (46), `V3__password_policy_and_milestone_type` (7), `V4__project_workflow` (234), `V5__criteria_lock` (30), `V6__login_audit` (19), `V7__audit_retention` (17: delete allowed on `auth_events` only inside a transaction that set `juryflow.audit_purge`) |
+| Triggers | 5 active (6 `CREATE TRIGGER` statements) | V4 3, V5 1, V6 1, V7 1; V7 drops the V6 trigger `trg_auth_events_append_only` and creates it again with a new function |
 | Indexes created by migrations | 16 | `CREATE [UNIQUE] INDEX` (includes partial unique indexes such as `uq_project_members_active_student`) |
 | Endpoints | 71 | controller mappings |
 | Workflow states / allowed transitions | 12 / 12 | `docs/domain.md` |
@@ -120,7 +122,9 @@ Notes: "endpoints" counts `@GetMapping/@PostMapping/@PutMapping/@DeleteMapping` 
 | CORS limited to `CORS_ALLOWED_ORIGINS` (default `http://localhost:3000,app://juryflow`); no cookies | `docs/domain.md`, `CorsConfigIT` |
 | Upload checks: `.pdf`/`.zip`, content signature, 25 MB limit, stored name stripped of path, content type from extension, `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff` on downloads | `docs/domain.md`, `DeliverableController`, `DeliverableAccessIT` |
 | Import limits: `.xlsx`, 500 rows, 2 MB; initial passwords random, shown once | `docs/domain.md` |
-| Append-only audit: `project_events` and `auth_events` (triggers), immutable `final_grades`, criteria lock trigger | migrations V4 to V6, `HistoryImmutabilityIT`, `LoginAuditIT` |
+| Append-only audit: `project_events` and `auth_events` (triggers), immutable `final_grades`, criteria lock trigger; `auth_events` rows older than `AUDIT_RETENTION_DAYS` (default 365) are purged by a daily job, the only deletion the trigger allows | migrations V4 to V7, `HistoryImmutabilityIT`, `LoginAuditIT`, `AuditRetentionIT` |
+| Supervisor reassignment and defence scheduling take the same project row lock (`SELECT ... FOR UPDATE`) | `ProjectAccess.loadForUpdate`, `SupervisorSchedulingRaceIT` |
+| Layering enforced by ArchUnit tests (controllers do not use repositories, services do not use controllers, controllers do not expose entities, cycles pinned) | `ArchitectureTest`, `docs/domain.md` "Architecture rules" |
 | Public endpoints only login and `GET /api/health`; no actuator exposed | `docs/api.md`, `HealthIT.noActuatorEndpointIsExposed` |
 | Errors as JSON with stable codes; unexpected errors give a generic 500, details only in the log | `docs/api.md` |
 | Configuration through environment variables, no credentials in code | `AGENTS.md`, `.env.example` |
@@ -136,7 +140,7 @@ Notes: "endpoints" counts `@GetMapping/@PostMapping/@PutMapping/@DeleteMapping` 
 | `server` | Spring Boot image built from `server/Dockerfile`; healthcheck on `GET /api/health`; published only on `127.0.0.1:${SERVER_PORT:-8080}` in production | same |
 | nginx | On the host (not in the compose file); example vhost with TLS and `client_max_body_size 27m`, proxy to `127.0.0.1:8080` | `deploy/nginx/juryflow.conf.example` |
 | Desktop client | Windows x64 NSIS installer built by electron-builder (version 1.0.0, not code-signed per README) | `desktop/`, `.github/workflows/desktop-windows.yml` |
-| Environment | Variables listed in `.env.example` (18) and `deploy/.env.prod.example` | those files |
+| Environment | Variables listed in `.env.example` (19, including `AUDIT_RETENTION_DAYS`) and `deploy/.env.prod.example` | those files |
 | Backup | `scripts/db-dump.sh`, `scripts/db-restore.sh` | `scripts/` |
 | Resource limits | "roughly 1.2 GB: server 768 MB, database 384 MB" | `docs/deployment.md` |
 | CI | `ci.yml` (client, desktop unit, server `mvn verify`, server image build without push); `desktop-windows.yml` (Windows installer + smoke test) | `.github/workflows/` |

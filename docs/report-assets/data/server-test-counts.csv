@@ -1,4 +1,8 @@
 package,class,kind,annotated_methods,executed_tests
+architecture,ArchitectureTest,Test,0,7
+audit,AuditRetentionConfiguredIT,IT,1,1
+audit,AuditRetentionIT,IT,4,4
+audit,AuditRetentionJobTest,Test,5,5
 audit,LoginAuditIT,IT,6,6
 audit,LoginAuditServiceTest,Test,5,5
 auth,AccessGuardTest,Test,4,4
@@ -45,12 +49,14 @@ importer,StudentSheetReaderTest,Test,8,8
 milestone,MilestoneIT,IT,6,6
 milestone,MilestoneServiceTest,Test,6,6
 milestone,MilestoneTest,Test,3,3
-minutes,MinutesPdfIT,IT,4,4
+minutes,MinutesPdfIT,IT,5,5
+minutes,PdfMinutesRendererLayoutTest,Test,4,4
 project,HistoryImmutabilityIT,IT,2,2
 project,ProjectPolicyTest,Test,9,9
 project,ProjectTest,Test,7,7
 project,ProjectWorkflowTest,Test,8,161
 project,SupervisorReassignIT,IT,10,10
+project,SupervisorSchedulingRaceIT,IT,3,3
 project,SupervisorServiceTest,Test,6,16
 project,WorkflowLifecycleIT,IT,21,21
 security,AddressRateLimitIT,IT,1,1
