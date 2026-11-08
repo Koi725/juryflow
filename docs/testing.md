@@ -1,23 +1,31 @@
 # Testing
 
-Every suite, what it covers, how to run it, and the results of the last full run (2026-11-08, macOS, Docker Desktop, version 1.1.0). The numbers below were produced by running the commands shown; nothing is estimated.
+Every suite, what it covers, how to run it, and the results of the last full run (2026-11-08, macOS, Docker Desktop, version 1.1.0, branch `feature/delivery`). The numbers below were produced by running the commands shown; nothing is estimated.
 
 | Suite | Command | Result of the last run |
 | --- | --- | --- |
 | Server unit tests | `./scripts/test.sh` (surefire) | **381 passed**, 0 failed |
-| Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **178 passed**, 0 failed, `BUILD SUCCESS` in 1:53 min |
+| Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **178 passed**, 0 failed, `BUILD SUCCESS` in 1:30 min |
 | Client typecheck | `cd client && npm run typecheck` | no errors |
 | Client tests | `cd client && npm test` | **416 passed** in 51 files |
+| Client coverage | `cd client && npm run test:coverage` (Vitest, v8) | lines **93.37%** (2383/2552), statements **90.28%** (2816/3119), branches **83.97%** (1703/2028), functions **90.85%** (974/1072); the same 416 tests |
 | Client build | `cd client && npm run build` | static export, 23 pages |
 | Desktop shell tests | `cd desktop && npm test` | **25 passed** |
 | Installed-app window check (macOS stand-in) | `node desktop/scripts/installed-smoke.mjs --launch <electron> --launch-arg .` | not run in the 1.1.0 pass (last passed on 1.0.0, see below) |
 | Workflow files | `actionlint .github/workflows/*.yml` | no findings |
+| Compose smoke (the CI job `compose-smoke`) | `./scripts/compose-smoke.sh` | **passed** (health, login as `ana` and `marta`, dump, restore into a fresh volume, health and login again) |
+| Demo scripts | `./scripts/demo-up.sh`, `./scripts/demo-down.sh`, `./scripts/demo-down.sh --reset` | **passed** (start, rerun, stop with data kept, reset, restart with a custom `DEMO_PASSWORD`, refusal of a different password on existing data) |
+| Delivery package | `./scripts/package-delivery.sh` | **passed**: product archive 15,223,149 bytes, installer archive 121,823,932 bytes; the checksums in the archives and in `SHA256SUMS` verified |
 | Browser e2e | `./scripts/client-e2e.sh` | **passed**, 38 screenshots |
 | Desktop e2e | `./scripts/client-e2e.sh desktop` | **passed** |
 | Admin smoke (empty server) | `./scripts/client-api-smoke.sh` | **passed**, 14 screenshots |
 | Final screenshots | `./scripts/client-e2e.sh capture` | not run in the 1.1.0 pass (21 screenshots, 1440 x 900, from the 1.0.0 run) |
 
 All suites ran from this repository (the backend and client changes are merged). `GET /api/health` on the e2e backend reported `"version":"1.1.0"`. The Windows install smoke test only runs on GitHub (`windows-latest`) on a `v*` tag or by manual dispatch.
+
+**Client coverage.** Measured over every file under `client/src` except tests, type-only files (`src/types`), `src/test-utils` and `.d.ts`; the HTML report goes to `client/coverage/` (gitignored). The lowest areas are the edition service and its validation (about 80% of lines) and the mock health service (not used by any screen). There is no coverage threshold in CI.
+
+**Compose smoke in CI.** `.github/workflows/ci.yml` has a `compose-smoke` job that runs `./scripts/compose-smoke.sh` on pull requests and on pushes to `dev`. It has not run on GitHub yet; the script was run locally (above) and the workflow file passes `actionlint`.
 
 ## Server (`server/`)
 
@@ -75,8 +83,14 @@ On `windows-latest`, after the installer is built, `desktop/scripts/installed-sm
 
 **What was checked locally (macOS, no Windows available):** the workflow YAML parses and `actionlint` reports nothing (including shellcheck of the shell steps); `node --check` accepts the script; and the part that does not depend on Windows (start a program with a debugging port, attach Playwright over CDP, find the `app://` window, read the page, take the screenshot, stop the process) was run for real against the Electron app in development mode (`--launch <electron> --launch-arg .`): origin `app://juryflow`, heading "JuryFlow", login form and bridge present, screenshot written. **Not checked:** the NSIS silent install and uninstall themselves and the Windows process handling (`taskkill`); they run for the first time on GitHub.
 
+## Demo, compose and delivery scripts
+
+- `./scripts/demo-up.sh` / `demo-down.sh`: tested by hand with a throwaway compose project (`juryflow-delivery`): first start (generated password), second start (reuses it), `DEMO_PASSWORD` different from the stored one (refused), stop (data kept, restart continues), `--reset` (volume and `.demo/` gone, the next start seeds again with the password given).
+- `./scripts/compose-smoke.sh`: the compose-smoke CI job. Start with the demo profile, `GET /api/health`, log in as two demo users, `db-dump.sh`, delete the volume, start a fresh database, `db-restore.sh`, start the server, health and login again; the containers, the volume and the temporary env file are removed on exit.
+- `./scripts/package-delivery.sh`: builds `delivery/` (source ZIP from `git archive HEAD`, database dump from a throwaway demo stack, Windows installer, `EVALUATORS.md`, `SHA256SUMS`, two archives). Run with `ALLOW_DIRTY=1` while changes are uncommitted; the source ZIP then contains HEAD only. The archive contents and checksums were checked after the run; the installer inside was not run (no Windows).
+
 ## Not covered
 
 - The installer has been built but never run on Windows; the native Save As dialog and the Windows installer UI are not exercised by any automated test, and the new Windows smoke test has not run yet.
-- The GitHub workflows (`ci.yml`, `desktop-windows.yml`) have not run on GitHub; their syntax was checked locally (`actionlint`).
+- The GitHub workflows (`ci.yml` including `compose-smoke`, `desktop-windows.yml`) have not run on GitHub with these changes; their syntax was checked locally (`actionlint`).
 - Load, accessibility audits and browsers other than Chromium.

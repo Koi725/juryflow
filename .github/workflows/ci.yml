@@ -74,3 +74,16 @@ jobs:
           tags: juryflow-server:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  compose-smoke:
+    name: Compose smoke (demo profile, dump and restore)
+    # Heavier than the other jobs (builds the server image and starts the stack): pull requests and pushes to dev only.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      # Throwaway env file and random passwords (created by the script); the repository's .env is not used.
+      # Starts the root docker-compose.yml with the demo profile, checks /api/health, logs in as demo users, dumps the
+      # database, restores the dump into a fresh volume, checks health and the login again, and tears everything down.
+      - run: ./scripts/compose-smoke.sh

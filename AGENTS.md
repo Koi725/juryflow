@@ -17,10 +17,10 @@ juryflow/
   deploy/       production compose file and the nginx example (docker-compose.prod.yml, nginx/)
   .github/      CI (tests, server image build) on push/PR; Windows installer + installed-app smoke test on tags
   prototypes/   low-fidelity wireframes (spec for the client screens)
-  scripts/      dev-up.sh, dev-down.sh, test.sh, db-dump.sh, db-restore.sh,
+  scripts/      dev-up.sh, dev-down.sh, demo-up.sh, demo-down.sh, test.sh, compose-smoke.sh, package-delivery.sh, db-dump.sh, db-restore.sh,
                 client-e2e.sh (browser + desktop e2e, final screenshots), client-api-smoke.sh,
                 capture-client.sh, capture-prototype.sh
-  docs/         api.md (the contract), domain.md (rules), architecture.md, deployment.md, testing.md,
+  docs/         api.md (the contract), domain.md (rules), architecture.md, deployment.md, demo-guide.md, testing.md,
                 traceability.md, diagrams/
   docker-compose.yml  .env.example  README.md  AGENTS.md  CONTRIBUTING.md
 ```
