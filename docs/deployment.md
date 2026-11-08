@@ -40,7 +40,7 @@ Start it:
 ```bash
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod ps
-curl -s http://127.0.0.1:8080/api/health        # {"status":"UP","database":"UP","version":"1.0.0"}
+curl -s http://127.0.0.1:8080/api/health        # {"status":"UP","database":"UP","version":"1.1.0"}
 ```
 
 Flyway creates the schema on the first start. All containers restart automatically after a reboot (`restart: unless-stopped`).
@@ -172,4 +172,4 @@ Restoring on a new server: do the first deployment (without creating anything el
 
 ## Release version
 
-The release is the `<version>` in `server/pom.xml` (1.0.0). It is shown by `GET /api/health` (`version`) and is part of the build, so after an update `curl .../api/health` tells you which release is really running. Change it in `pom.xml` for the next release; there is no other place to edit.
+The release is the `<version>` in `server/pom.xml` (1.1.0). It is shown by `GET /api/health` (`version`) and is part of the build, so after an update `curl .../api/health` tells you which release is really running. Change it in `pom.xml` for the next release; there is no other place to edit.

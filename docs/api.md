@@ -64,7 +64,7 @@ REST over JSON. Base path `/api`. The shapes of the project, deliverable, defenc
 
 | Endpoint | Who | Request | Response |
 | --- | --- | --- | --- |
-| `GET /api/health` | anyone, no token | - | 200 `{status:"UP", database:"UP", version:"1.0.0"}` (`version` is the release in `pom.xml`; `dev` when the build info is missing); 503 `{status:"DOWN", database:"DOWN", version}` when a `select 1` on the database fails. Nothing else is reported (no host or error text). |
+| `GET /api/health` | anyone, no token | - | 200 `{status:"UP", database:"UP", version:"1.1.0"}` (`version` is the release in `pom.xml`; `dev` when the build info is missing); 503 `{status:"DOWN", database:"DOWN", version}` when a `select 1` on the database fails. Nothing else is reported (no host or error text). |
 
 No other actuator or management endpoint exists; `/actuator/**` needs a token and is 404 even for admins. Used by the Docker healthchecks and by nginx/monitoring ([deployment.md](deployment.md)).
 

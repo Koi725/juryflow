@@ -4,7 +4,7 @@
 //   3. assert the window shows the app from app://juryflow and has rendered the login screen, save a screenshot,
 //   4. quit the app and uninstall it silently, and assert the files are gone.
 //
-//   node scripts/installed-smoke.mjs --installer dist/JuryFlow-Setup-1.0.0-x64.exe [--dir <install folder>] [--shot <png>]
+//   node scripts/installed-smoke.mjs --installer dist/JuryFlow-Setup-1.1.0-x64.exe [--dir <install folder>] [--shot <png>]
 //
 // For trying the window checks on another system (no installer): --launch <executable> [--launch-arg <arg> ...]
 // starts that program instead of installing, and does not uninstall anything.

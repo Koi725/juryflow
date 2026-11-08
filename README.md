@@ -10,7 +10,7 @@ Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor
 
 - **Server**: Spring Boot 4 (Java 21), PostgreSQL, Flyway. Token authentication, rate-limited login, forced password change, courses and editions, enrolment and Excel import, milestones and criteria (locked after the first submitted jury sheet), the project state machine, deliverable uploads with versions, defences and session records, jury grading, minutes as JSON and PDF, edition comparison, `GET /api/health`, demo data.
 - **Client**: Next.js static export. In `api` mode every screen talks to the server; mock services remain for tests and offline demos. Screens: student dashboard, proposal, project (with the student's own final grade once the project is closed), deliverables; professor dashboard, proposal and deliverable review, defence scheduling, session record, grading, minutes, edition comparison; administration of editions (edit the year, delete with confirmation, milestones, criteria), students, professors (create, grant or revoke admin) and the login activity log; project page with supervisor reassignment for administrators; server connection indicator.
-- **Desktop**: an Electron shell for Windows (`app://juryflow`) with a Windows installer (version 1.0.0, not code-signed). The Windows workflow installs it silently on `windows-latest`, launches it, checks that the login screen renders from `app://juryflow`, and uninstalls it.
+- **Desktop**: an Electron shell for Windows (`app://juryflow`) with a Windows installer (version 1.1.0, not code-signed). The Windows workflow installs it silently on `windows-latest`, launches it, checks that the login screen renders from `app://juryflow`, and uninstalls it.
 - **Production setup**: `deploy/` (compose file, nginx example) and `scripts/db-dump.sh` / `db-restore.sh`, described in [docs/deployment.md](docs/deployment.md).
 
 ## Repository layout
@@ -74,7 +74,7 @@ The Windows app is an Electron shell that loads the client from `app://juryflow`
 ```bash
 cd desktop && npm install
 npm run dev        # Next dev server + Electron
-npm run dist:win   # dist/JuryFlow-Setup-1.0.0-x64.exe (NSIS, unsigned)
+npm run dist:win   # dist/JuryFlow-Setup-1.1.0-x64.exe (NSIS, unsigned)
 ```
 
 The server address of the installed app is a JSON file next to the executable or in `%APPDATA%\JuryFlow\` (see the desktop README); the server must allow the origin `app://juryflow` (`CORS_ALLOWED_ORIGINS`, allowed by default).
