@@ -15,8 +15,8 @@ Source material for the JuryFlow final report: tables, lists, diagrams and struc
 | [tests.md](tests.md) | Suite inventory, test classes per module, representative test cases per FR, and the executed-versus-annotated breakdown (381 + 178 executed, re-run 2026-11-08) |
 | [screenshots.md](screenshots.md) | Catalogue of `client/screenshots/final/` (21) and `client/screenshots/e2e/` (41) |
 | [architecture-facts.md](architecture-facts.md) | Stack versions, modules, counts, security measures, deployment components |
-| [quality-facts.md](quality-facts.md) | Test totals, CI status, limitations, what was verified only by hand or not at all |
-| [data/](data/) | CSV copies: `requirements.csv`, `use-cases.csv`, `functional-mapping.csv`, `tasks.csv`, `screenshots.csv`, `server-test-counts.csv` |
+| [quality-facts.md](quality-facts.md) | Test totals, JaCoCo coverage (overall and per feature package), CI status, limitations, what was verified only by hand or not at all |
+| [data/](data/) | CSV copies: `requirements.csv`, `use-cases.csv`, `functional-mapping.csv`, `tasks.csv`, `screenshots.csv`, `server-test-counts.csv`, `coverage.csv` |
 
 ## Decisions
 
@@ -24,8 +24,16 @@ Source material for the JuryFlow final report: tables, lists, diagrams and struc
 - IDs UC-01 to UC-24 are assigned in this pack in the declaration order of `docs/diagrams/01-use-cases.puml`; the diagram has no numbers.
 - Statuses of requirements follow `docs/traceability.md`, which was re-checked and corrected on 2026-11-08 against the current code (version 2 of this pack).
 - Gantt: all completed work is on one day (the only day in the git history); planned windows are indicative placeholders and are marked "PLANNED". The presentation has no bar because its date is unknown.
-- Server test results are from a re-run on 2026-11-08 of `mvn verify` on a copy of `server/` at `b7a372a` (381 unit + 178 integration, all passed); client, desktop and e2e figures are the ones recorded in `docs/testing.md`.
+- Server test results are from `mvn clean verify` runs of 2026-11-08: 381 unit + 178 integration at `b7a372a`, and 397 unit + 187 integration after the hardening batch (all passed); coverage is from the second run. Client, desktop and e2e figures are the ones recorded in `docs/testing.md`.
 - Counts are static (`grep`, `find`, `wc`) except the executed server test counts; no JDK is installed on this machine, the Maven build ran in a container.
+
+## Decisions of the hardening batch (version 3)
+
+- Layering rules found no violation, so no production code was changed for them. The feature-package cycles (two groups) are documented in `docs/domain.md` and pinned by a test instead of being removed: breaking them needs interfaces or events between features, which is more than a small change.
+- The minutes signature block is anchored at the bottom margin of the last page (it used to follow the final grades table). When the content leaves no room for it, it goes on a page of its own; a typical two-student document therefore has two pages. This was done so that "signature lines near the bottom of the last page" is true and testable.
+- Audit retention: age is measured on `created_at`; the value must be at least 1; the purge runs daily at 03:43 server time (`juryflow.audit.purge-cron`, no environment variable for it). Deletion is allowed by the trigger only in a transaction that sets `juryflow.audit_purge` (migration V7); the append-only rule for UPDATE is unchanged.
+- The project lock is a row lock on the project (`SELECT ... FOR UPDATE`), taken at the start of both reassignment and scheduling, before the state is read. Lock order: project row, then jury member rows in id order.
+- `deploy/docker-compose.prod.yml` was not edited (outside the files allowed for this batch); it needs the line `AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-365}` in the server environment to pass the variable through.
 
 ## Re-render the charts
 

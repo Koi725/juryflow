@@ -24,6 +24,17 @@ public class ProjectAccess {
                 .orElseThrow(() -> new NotFoundException("Project not found"));
     }
 
+    /**
+     * Like {@link #load}, but first takes the project's row lock, held until the transaction ends. Paths that read the
+     * state of a project and then change who supervises it or when its defence is held (supervisor reassignment and
+     * defence scheduling) use this, so they run one after the other and each sees the other's result. The lock is
+     * taken before the details are read, so the state seen here is the committed one.
+     */
+    public Project loadForUpdate(Long projectId) {
+        projectRepository.lockById(projectId).orElseThrow(() -> new NotFoundException("Project not found"));
+        return load(projectId);
+    }
+
     public ProjectRelations relationsOf(AuthenticatedUser caller, Project project) {
         Set<Long> jury = defenceRepository.findJuryMemberIds(project.getId());
         return new ProjectRelations(

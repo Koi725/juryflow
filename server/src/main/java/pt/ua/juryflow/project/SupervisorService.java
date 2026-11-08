@@ -35,7 +35,7 @@ public class SupervisorService {
     @Transactional
     public ProjectResponse reassign(AuthenticatedUser caller, Long projectId, Long supervisorId) {
         AccessGuard.requireAdmin(caller);
-        Project project = access.load(projectId);
+        Project project = access.loadForUpdate(projectId);
         if (!CHANGEABLE.contains(project.getState())) {
             throw new ConflictException("SUPERVISOR_CHANGE_NOT_ALLOWED",
                     "The supervisor can only be changed while the project is " + CHANGEABLE.stream()

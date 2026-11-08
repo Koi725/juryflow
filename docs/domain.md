@@ -113,7 +113,7 @@ Allowed transitions (12), and what causes each:
 
 `REJECTED` and `CLOSED` are terminal. The state machine is one class (`ProjectWorkflow`: an enum plus the table above). The `Project` entity only changes state through it, and `ProjectWorkflowService.transition` is the single transactional method that validates the move, applies it and writes the `project_event` row. Any other move answers **409** with code `ILLEGAL_TRANSITION`. Actions that do not change the state (a comment, an acknowledgement, a reschedule) also write a `project_event` with no states.
 
-**Supervisor reassignment** is such an action, not a transition. An admin can replace the supervisor (`PUT /api/projects/{id}/supervisor`) while the project is `SUPERVISOR_ASSIGNED`, `IN_PROGRESS` or `FINAL_SUBMITTED`, that is, while a supervisor exists and the defence is not scheduled yet; later it is 409 `SUPERVISOR_CHANGE_NOT_ALLOWED` (a scheduled defence has a jury and a time and the supervisor may have signed up for it). The new supervisor must be an active professor. The history gets a `SUPERVISOR_REASSIGNED` event naming the old and the new supervisor. The supervisor relationship is read from the project, so review rights move at once.
+**Supervisor reassignment** is such an action, not a transition. An admin can replace the supervisor (`PUT /api/projects/{id}/supervisor`) while the project is `SUPERVISOR_ASSIGNED`, `IN_PROGRESS` or `FINAL_SUBMITTED`, that is, while a supervisor exists and the defence is not scheduled yet; later it is 409 `SUPERVISOR_CHANGE_NOT_ALLOWED` (a scheduled defence has a jury and a time and the supervisor may have signed up for it). The new supervisor must be an active professor. The history gets a `SUPERVISOR_REASSIGNED` event naming the old and the new supervisor. The supervisor relationship is read from the project, so review rights move at once. Reassignment and defence scheduling take the same lock on the project row (`SELECT ... FOR UPDATE`, `ProjectAccess.loadForUpdate`) before they read its state, so on one project they run one after the other: either the reassignment commits first and the scheduling then sees the new supervisor (an old supervisor is refused with 403, an admin can still schedule), or the scheduling commits first and the reassignment is refused with 409 `SUPERVISOR_CHANGE_NOT_ALLOWED`. A defence is never scheduled while the supervisor changes under it.
 
 A first submission of the `FINAL` milestone straight from `SUPERVISOR_ASSIGNED` passes through `IN_PROGRESS` (two events).
 
@@ -134,7 +134,7 @@ A first submission of the `FINAL` milestone straight from `SUPERVISOR_ASSIGNED` 
 ### Defence
 
 - Scheduled by the supervisor of the project or an admin, after the final submission. It can be rescheduled until the session is closed.
-- The jury is exactly 3 distinct, active professors. A professor cannot be double-booked: a jury member cannot sit on two defences whose time slots overlap (back to back is fine). Violations answer 409 `JURY_DOUBLE_BOOKED`. Scheduling locks the jury members' rows so concurrent schedulings cannot both pass the check. The supervisor is not forced off the jury and is not part of the clash check.
+- The jury is exactly 3 distinct, active professors. A professor cannot be double-booked: a jury member cannot sit on two defences whose time slots overlap (back to back is fine). Violations answer 409 `JURY_DOUBLE_BOOKED`. Scheduling first locks the project row (shared with the supervisor reassignment, see Workflow) and then the jury members' rows in id order, so concurrent schedulings cannot both pass the check and a reassignment cannot interleave with a scheduling. The supervisor is not forced off the jury and is not part of the clash check.
 - The session (attendance with role STUDENT, JURY or SUPERVISOR; planned and used minutes per party; a behaviour note per student) is recorded by jury members. It can be saved any number of times and is closed once: closing needs at least one student and one jury member present, and moves the project to `DEFENDED`. A closed session cannot change.
 
 ### Grading
@@ -146,7 +146,7 @@ A first submission of the `FINAL` milestone straight from `SUPERVISOR_ASSIGNED` 
 
 ### Minutes
 
-- Available once the defence took place (`DEFENDED`, `GRADED`, `CLOSED`) to the jury, the supervisor and admins, as JSON and as a PDF (course, edition, project, students with numbers, supervisor, jury, defence data, attendance, time used, behaviour notes, per-criterion averages, final grades and signature lines).
+- Available once the defence took place (`DEFENDED`, `GRADED`, `CLOSED`) to the jury, the supervisor and admins, as JSON and as a PDF (course, edition, project, students with numbers, supervisor, jury, defence data, attendance, time used, behaviour notes, per-criterion averages, final grades and signature lines). Layout of the PDF: A4 portrait with 50 pt margins; the title "Defence minutes" at the top of the first page (a `DRAFT` note under it until `GRADED`); the sections in this order: facts, Students, Attendance, Time used, Behaviour notes, Scores per criterion, Final grades; the signature block (heading and one signature line per jury member and for the supervisor) anchored at the bottom margin of the last page, on a page of its own when what precedes leaves no room for it. The layout is checked in tests with PDFBox text positions.
 - They are marked `DRAFT` (`official: false`) until the project is `GRADED`; a draft shows the grades from the sheets submitted so far.
 
 ## Final grade for students
@@ -155,7 +155,7 @@ A student reads their own final grade with `GET /api/projects/{id}/my-grade` onc
 
 ## Login audit
 
-Every login attempt writes an `auth_events` row (migration V6): the user (null when the name does not exist), the username as typed, success or failure with a reason, the client address (from the trusted-proxy resolver, see Security rules) and the time. The rows are append-only (database trigger), written in their own transaction so that failed and blocked attempts survive the rollback of the failed request, and a problem writing them is logged and never fails a login. Administrators read them newest first with `GET /api/admin/audit/logins`. There is no retention job yet: the table grows with the number of logins.
+Every login attempt writes an `auth_events` row (migration V6): the user (null when the name does not exist), the username as typed, success or failure with a reason, the client address (from the trusted-proxy resolver, see Security rules) and the time. The rows are append-only (database trigger), written in their own transaction so that failed and blocked attempts survive the rollback of the failed request, and a problem writing them is logged and never fails a login. Administrators read them newest first with `GET /api/admin/audit/logins`. Rows older than `AUDIT_RETENTION_DAYS` (default 365, at least 1; property `juryflow.audit.retention-days`) are deleted by a daily job (`AuditRetentionJob`, cron `juryflow.audit.purge-cron`, default 03:43 server time), based on the row's time. The table stays append-only for everything else: migration V7 changes its trigger so that an UPDATE is always refused and a DELETE is refused unless the transaction has set `juryflow.audit_purge` to `on` (`set_config(..., true)`, which ends with the transaction); only the purge job does that. A direct `DELETE` from any other session is still refused. The audit endpoint therefore reaches back at most that many days.
 
 ## Edition comparison
 
@@ -190,6 +190,26 @@ Rounding: the full precision is kept during the calculation; the member grades a
 - **Health.** `GET /api/health` is the only public endpoint besides login. It reports `UP`/`DOWN` for the service and the database (a `select 1`) and the release version (`pom.xml`, currently 1.1.0, written to `build-info.properties` at build time); nothing else; no actuator endpoints are exposed.
 - **Authorization.** Every service method checks the role and then the caller's relationship to the project (member, supervisor, jury member of this defence, admin) before doing any work; `ProjectPolicy` holds these rules in one place.
 - **Errors.** Every error is JSON with a stable `code` (see [api.md](api.md)).
+
+## Architecture rules
+
+`ArchitectureTest` (ArchUnit, on the compiled classes of `pt.ua.juryflow`, test classes excluded) enforces the layering of `AGENTS.md`:
+
+| Rule | Test field or method |
+| --- | --- |
+| Controllers (`@RestController`) do not depend on any Spring Data repository | `controllersNeverCallRepositories` |
+| Services (`@Service`) do not depend on controllers | `servicesDoNotDependOnControllers` |
+| Public controller methods neither return nor accept JPA entities (return type, generic arguments, parameters) | `controllersDoNotExposeEntities` |
+| Entities do not depend on controllers or on `..dto..` classes | `entitiesDoNotDependOnTheWebLayer`, `entitiesDoNotDependOnDtos` |
+| Nothing outside `demo`, `importer` and `minutes` depends on them | `nothingDependsOnTheLeafFeatures` |
+| Cycles between feature packages (the first package under `pt.ua.juryflow`) stay inside two documented groups | `featurePackageCyclesStayInsideTheDocumentedGroups` |
+
+Feature packages are **not** free of cycles. Checked on the imports and on the compiled classes, the strongly connected groups are exactly these two (a new package in a cycle, or a cycle joining the two groups, fails the test; removing a cycle never does):
+
+1. **`audit`, `auth`, `common`, `user`** (the account infrastructure): `auth` uses `audit` (`AuthService` writes `LoginAuditService` rows) and `audit` uses `auth` (`AccessGuard`, `AuthenticatedUser`); `auth` uses `user` (`AuthService`, `AuthToken` and `AccessGuard` need `User`, `Role`, `UserRepository`) and `user` uses `auth` (`AccessGuard`, `AuthenticatedUser`, `AuthTokenRepository`); `common` uses `auth` (`SecurityConfig` wires `BearerTokenFilter` and `PasswordChangeGateFilter`) and `auth` uses `common` (error types, `JsonErrorWriter`). The shared pieces (the caller's identity and the permission checks) live in `auth`, the entities they point at in `user`.
+2. **`criterion`, `defence`, `deliverable`, `edition`, `grading`, `milestone`, `project`** (the project domain): the JPA associations point both ways between a project and the things around it (`Project`, `ProjectMember` to `Edition`; `Milestone`, `Criterion` to `Edition`; `Defence` to `Project`), and several services need an existence or relation check on another feature's repository: `EditionService` (delete is refused while `ProjectRepository`, `MilestoneRepository`, `CriterionRepository`, `DeliverableFileRepository` hold data of the edition), `ProjectAccess` and `ProjectService` (`DefenceRepository`, `DeliverableRepository`), `CriterionService` (`JurySubmissionRepository`, for the lock), `GradingService` (`ProjectAccess`, `DefenceRepository`, `CriterionService`), `DeliverableService` (`MilestoneRepository`, `ProjectAccess`).
+
+Breaking these groups up would mean introducing interfaces or events between the features (or merging them); that was judged out of proportion for the problem and is not done. No rule was violated by the existing code, so no code was changed for the three layering rules.
 
 ## Demo data
 

@@ -48,6 +48,19 @@ class MinutesPdfIT extends WorkflowIntegrationTest {
     }
 
     @Test
+    void theGeneratedPdfIsA4WithTheTitleOnTopAndTheSignaturesAtTheBottomOfTheLastPage() throws Exception {
+        Scenario s = scenario(2);
+        toGraded(s, new double[][] {{16, 10}, {12, 20}, {14, 15}});
+
+        byte[] pdf = mvc.perform(get("/api/projects/" + s.projectId + "/minutes.pdf").with(as(s.supervisor.token())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+
+        PdfLayout layout = PdfLayout.read(pdf);
+        MinutesLayoutAssertions.assertLayout(layout, 3);
+        assertThat(layout.first("Final grades").page()).isLessThanOrEqualTo(layout.pages);
+    }
+
+    @Test
     void aDraftIsMarkedUntilEveryJuryMemberSubmitted() throws Exception {
         Scenario s = scenario(2);
         toDefended(s);

@@ -28,6 +28,9 @@ juryflow:
       window: ${LOGIN_FAILURE_WINDOW:15m}
     # Reverse proxies (IPs or CIDRs) whose X-Forwarded-For is believed. Empty: always use the socket address.
     trusted-proxies: ${TRUSTED_PROXIES:}
+  audit:
+    # Login audit rows older than this are deleted by a daily job (the table is otherwise append-only).
+    retention-days: ${AUDIT_RETENTION_DAYS:365}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,app://juryflow}
   deliverables:

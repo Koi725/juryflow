@@ -34,16 +34,18 @@ public class PdfMinutesRenderer {
     private static final Font HEADING = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12);
     private static final Font BODY = FontFactory.getFont(FontFactory.HELVETICA, 10);
     private static final Font BOLD = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10);
+    /** Space kept free between the last content and the signature block. */
+    private static final float SIGNATURE_GAP = 12;
     private static final Font NOTE = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 9);
 
     public byte[] render(MinutesResponse minutes) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4, 50, 50, 50, 50);
         try {
-            PdfWriter.getInstance(document, out);
+            PdfWriter writer = PdfWriter.getInstance(document, out);
             document.addTitle("Defence minutes - " + minutes.projectTitle());
             document.open();
-            write(document, minutes);
+            write(document, writer, minutes);
             document.close();
         } catch (DocumentException ex) {
             throw new IllegalStateException("Could not create the minutes PDF", ex);
@@ -51,7 +53,7 @@ public class PdfMinutesRenderer {
         return out.toByteArray();
     }
 
-    private void write(Document document, MinutesResponse m) throws DocumentException {
+    private void write(Document document, PdfWriter writer, MinutesResponse m) throws DocumentException {
         document.add(new Paragraph("Defence minutes", TITLE));
         if (!m.official()) {
             document.add(new Paragraph("DRAFT - the grades are not final until every jury member has submitted.", NOTE));
@@ -103,15 +105,33 @@ public class PdfMinutesRenderer {
         }
         document.add(finals);
 
-        heading(document, "Signatures");
-        PdfPTable signatures = new PdfPTable(2);
-        signatures.setWidthPercentage(100);
-        m.jury().forEach(j -> signatures.addCell(signature(j.fullName() + " (jury)")));
+        writeSignatures(document, writer, m);
+    }
+
+    /**
+     * The signature block sits at the bottom margin of the last page, so the printed page has room to sign. When
+     * what is already on the page leaves no room for it, it goes on a new page of its own.
+     */
+    private void writeSignatures(Document document, PdfWriter writer, MinutesResponse m) throws DocumentException {
+        PdfPTable block = new PdfPTable(2);
+        block.setTotalWidth(document.right() - document.left());
+        PdfPCell title = new PdfPCell(new Phrase("Signatures", HEADING));
+        title.setColspan(2);
+        title.setBorder(Rectangle.NO_BORDER);
+        title.setPaddingLeft(0);
+        block.addCell(title);
+        m.jury().forEach(j -> block.addCell(signature(j.fullName() + " (jury)")));
         if (m.supervisor() != null) {
-            signatures.addCell(signature(m.supervisor().fullName() + " (supervisor)"));
+            block.addCell(signature(m.supervisor().fullName() + " (supervisor)"));
         }
-        signatures.completeRow();
-        document.add(signatures);
+        block.completeRow();
+
+        float top = document.bottom() + block.calculateHeights(true);
+        if (writer.getVerticalPosition(true) - SIGNATURE_GAP < top) {
+            document.newPage();
+            writer.setPageEmpty(false);
+        }
+        block.writeSelectedRows(0, -1, document.left(), top, writer.getDirectContent());
     }
 
     private void writeCriteria(Document document, List<CriterionSummaryResponse> criteria, List<MinutesResponse.StudentLine> students)

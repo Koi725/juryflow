@@ -74,7 +74,7 @@ No other actuator or management endpoint exists; `/actuator/**` needs a token an
 | --- | --- | --- | --- |
 | `GET /api/admin/audit/logins?page=0&size=20` | admin | `size` 1 to 100 | `{items:[{id, userId\|null, username, success, failureReason\|null, address, at}], page, size, totalElements, totalPages}`, newest first; 400 for bad paging |
 
-Every attempt on `POST /api/auth/login` is recorded: success, wrong password, unknown user, inactive user, and attempts blocked by the rate limiter (`failureReason`: `WRONG_PASSWORD`, `UNKNOWN_USER`, `INACTIVE_USER`, `RATE_LIMITED`). `username` is what was typed (cut at 100 characters); `userId` is null when no such user exists or the attempt was blocked before the lookup. `address` is the client address from the trusted-proxy resolver. Passwords are never stored. Requests that fail validation (blank fields) are not attempts and leave no row.
+Rows are kept for `AUDIT_RETENTION_DAYS` days (default 365) and then deleted by a daily job, so the list reaches back at most that far. Every attempt on `POST /api/auth/login` is recorded: success, wrong password, unknown user, inactive user, and attempts blocked by the rate limiter (`failureReason`: `WRONG_PASSWORD`, `UNKNOWN_USER`, `INACTIVE_USER`, `RATE_LIMITED`). `username` is what was typed (cut at 100 characters); `userId` is null when no such user exists or the attempt was blocked before the lookup. `address` is the client address from the trusted-proxy resolver. Passwords are never stored. Requests that fail validation (blank fields) are not attempts and leave no row.
 
 ## Auth and account
 
@@ -168,7 +168,7 @@ Every attempt on `POST /api/auth/login` is recorded: success, wrong password, un
 | `GET /api/projects/{id}/events` | member or professor | - | `[{id, projectId, at, actor:{id, fullName}, action, fromState, toState, comment}]`, newest first |
 | `POST /api/projects/{id}/evaluation` | professor | - | `UNDER_EVALUATION`; 409 unless `PROPOSED` |
 | `POST /api/projects/{id}/decision` | professor | `{decision: APPROVE\|REJECT\|REQUEST_CHANGES, comment, supervisorId}`; approve needs `supervisorId`, the others a comment of 5-1000 characters | Approve: `SUPERVISOR_ASSIGNED`; reject: `REJECTED` (students freed); request changes: `CHANGES_REQUESTED`; 409 unless `UNDER_EVALUATION` |
-| `PUT /api/projects/{id}/supervisor` | admin | `{supervisorId}` | `ProjectResponse` with the new supervisor; 400 `VALIDATION_FAILED` (field `supervisorId`) unless the target is an active professor other than the current supervisor; 409 `SUPERVISOR_CHANGE_NOT_ALLOWED` unless the state is `SUPERVISOR_ASSIGNED`, `IN_PROGRESS` or `FINAL_SUBMITTED`; writes a history event, see below |
+| `PUT /api/projects/{id}/supervisor` | admin | `{supervisorId}` | `ProjectResponse` with the new supervisor; 400 `VALIDATION_FAILED` (field `supervisorId`) unless the target is an active professor other than the current supervisor; 409 `SUPERVISOR_CHANGE_NOT_ALLOWED` unless the state is `SUPERVISOR_ASSIGNED`, `IN_PROGRESS` or `FINAL_SUBMITTED` (this includes a defence that was scheduled a moment earlier by a concurrent request: both calls take the same project lock and run one after the other); writes a history event, see below |
 | `GET /api/projects/{id}/my-grade` | member (student) | - | `{studentId, finalGrade, scale: 20, closedAt}`: the caller's own grade from the final-grade snapshot, nothing about other students or individual jury members; 409 `GRADE_NOT_AVAILABLE` until `CLOSED` (or if there is no grade for the caller); 403 for everyone who is not a member; 404 |
 | `POST /api/projects/{id}/close` | jury or admin | - | `MinutesResponse`, project `CLOSED`; 409 unless `GRADED` |
 
@@ -209,7 +209,7 @@ A supervisor change adds an event to `GET /api/projects/{id}/events` with `actio
 | `POST /api/projects/{id}/grading/submit` | jury | same; every cell required | The sheet. The last of the three submissions moves the project to `GRADED` and stores the snapshot |
 | `GET /api/projects/{id}/grades` | jury, supervisor, admin | - | `[{student, memberGrades:[number\|null], finalGrade}]`; from the snapshot once `GRADED`, otherwise from the visible sheets |
 | `GET /api/projects/{id}/minutes` | jury, supervisor, admin | - | `MinutesResponse`: the client's `MinutesDocument` plus `durationMin`, `students:[{id, fullName, studentNumber}]` and `criteria:[{criterionId, name, weight, scaleMin, scaleMax, averages:[{student, average}]}]`; `official` is true once `GRADED`; 409 `MINUTES_NOT_AVAILABLE` before the defence |
-| `GET /api/projects/{id}/minutes.pdf` | jury, supervisor, admin | - | `application/pdf` attachment of the same content with signature lines; `DRAFT` until `GRADED` |
+| `GET /api/projects/{id}/minutes.pdf` | jury, supervisor, admin | - | `application/pdf` attachment of the same content with signature lines; `DRAFT` until `GRADED`. A4 portrait; the signature block sits at the bottom of the last page (see [domain.md](domain.md), Minutes) |
 
 ## Deviations from the client mock
 
