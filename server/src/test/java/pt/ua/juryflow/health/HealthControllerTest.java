@@ -36,10 +36,10 @@ class HealthControllerTest {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForObject("select 1", Integer.class)).thenReturn(1);
 
-        var response = new HealthController(jdbc, provider("1.0.0")).health();
+        var response = new HealthController(jdbc, provider("1.1.0")).health();
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(response.getBody()).isEqualTo(new HealthController.HealthResponse("UP", "UP", "1.0.0"));
+        assertThat(response.getBody()).isEqualTo(new HealthController.HealthResponse("UP", "UP", "1.1.0"));
     }
 
     @Test
@@ -48,9 +48,9 @@ class HealthControllerTest {
         when(jdbc.queryForObject("select 1", Integer.class))
                 .thenThrow(new DataAccessResourceFailureException("connection refused to db:5432"));
 
-        var response = new HealthController(jdbc, provider("1.0.0")).health();
+        var response = new HealthController(jdbc, provider("1.1.0")).health();
 
         assertThat(response.getStatusCode().value()).isEqualTo(503);
-        assertThat(response.getBody()).isEqualTo(new HealthController.HealthResponse("DOWN", "DOWN", "1.0.0"));
+        assertThat(response.getBody()).isEqualTo(new HealthController.HealthResponse("DOWN", "DOWN", "1.1.0"));
     }
 }

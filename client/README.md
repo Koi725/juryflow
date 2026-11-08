@@ -1,6 +1,6 @@
 # JuryFlow client
 
-Next.js (App Router, TypeScript, Tailwind) static export (version 1.0.0), wrapped in Electron for Windows (see [desktop/](../desktop/README.md)). Screens talk to **services**; a service is either an in-memory mock or an HTTP client for the Spring Boot API. A runtime setting decides which.
+Next.js (App Router, TypeScript, Tailwind) static export (version 1.1.0), wrapped in Electron for Windows (see [desktop/](../desktop/README.md)). Screens talk to **services**; a service is either an in-memory mock or an HTTP client for the Spring Boot API. A runtime setting decides which.
 
 ## Run
 
