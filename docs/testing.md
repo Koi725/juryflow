@@ -1,23 +1,23 @@
 # Testing
 
-Every suite, what it covers, how to run it, and the results of the last full run (2026-11-07, macOS, Docker Desktop). The numbers below were produced by running the commands shown; nothing is estimated.
+Every suite, what it covers, how to run it, and the results of the last full run (2026-11-08, macOS, Docker Desktop, version 1.1.0). The numbers below were produced by running the commands shown; nothing is estimated.
 
 | Suite | Command | Result of the last run |
 | --- | --- | --- |
-| Server unit tests | `./scripts/test.sh` (surefire) | **347 passed**, 0 failed |
-| Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **148 passed**, 0 failed, `BUILD SUCCESS` in 1:10 min |
+| Server unit tests | `./scripts/test.sh` (surefire) | **381 passed**, 0 failed |
+| Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **178 passed**, 0 failed, `BUILD SUCCESS` in 1:53 min |
 | Client typecheck | `cd client && npm run typecheck` | no errors |
 | Client tests | `cd client && npm test` | **416 passed** in 51 files |
 | Client build | `cd client && npm run build` | static export, 23 pages |
 | Desktop shell tests | `cd desktop && npm test` | **25 passed** |
-| Installed-app window check (macOS stand-in) | `node desktop/scripts/installed-smoke.mjs --launch <electron> --launch-arg .` | passed (see below) |
+| Installed-app window check (macOS stand-in) | `node desktop/scripts/installed-smoke.mjs --launch <electron> --launch-arg .` | not run in the 1.1.0 pass (last passed on 1.0.0, see below) |
 | Workflow files | `actionlint .github/workflows/*.yml` | no findings |
 | Browser e2e | `./scripts/client-e2e.sh` | **passed**, 38 screenshots |
 | Desktop e2e | `./scripts/client-e2e.sh desktop` | **passed** |
 | Admin smoke (empty server) | `./scripts/client-api-smoke.sh` | **passed**, 14 screenshots |
-| Final screenshots | `./scripts/client-e2e.sh capture` | 21 screenshots, 1440 x 900 |
+| Final screenshots | `./scripts/client-e2e.sh capture` | not run in the 1.1.0 pass (21 screenshots, 1440 x 900, from the 1.0.0 run) |
 
-The server suites ran on this branch's `server/`. The browser and desktop e2e need endpoints that the backend checkout in `../juryflow-backend` was adding at the same time (`my-grade`, edition edit and delete, supervisor reassignment, login audit). That checkout did not compile its tests at the time (one unfinished integration test), so the e2e ran against a **snapshot copy** of its working tree with that one file left out (`BACKEND_DIR=<snapshot>`; the checkout itself was not modified). Once the backend is merged, run the e2e from this repository without `BACKEND_DIR`.
+All suites ran from this repository (the backend and client changes are merged). `GET /api/health` on the e2e backend reported `"version":"1.1.0"`. The Windows install smoke test only runs on GitHub (`windows-latest`) on a `v*` tag or by manual dispatch.
 
 ## Server (`server/`)
 
