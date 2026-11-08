@@ -1,0 +1,25 @@
+uc_id,name,primary_actor,secondary_actors,related_frs
+UC-01,Log in,"Student, Professor",none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),"FR-01, NFR-05"
+UC-02,Change password,"Student, Professor",none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-01
+UC-03,"Manage courses and editions (create, correct year, delete unused)",Admin,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-03
+UC-04,"Register students (and enrol, deactivate)",Admin,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-04
+UC-05,Import students (Excel),Admin,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-05
+UC-06,Manage milestones and deadlines,Admin,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-06
+UC-07,"Manage criteria, weights, scale",Admin,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-07
+UC-08,"Create professors, set admin",Admin,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-02
+UC-09,Reassign supervisor,Admin,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-10
+UC-10,Read login audit,Admin,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),"FR-02, NFR-06"
+UC-11,Submit / revise proposal,Student,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-08
+UC-12,"Evaluate proposal (approve, reject, request changes)",Professor,"UC-13 Assign supervisor (include, on approve)","FR-09, FR-20"
+UC-13,Assign supervisor,Professor (as part of UC-12),none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-10
+UC-14,Submit intermediate deliverable,Student,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-11
+UC-15,Submit final deliverable (deadline enforced),Student,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-13
+UC-16,Acknowledge / comment deliverable,Supervisor,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-12
+UC-17,Schedule defence (jury of 3),Supervisor,Admin,FR-14
+UC-18,"Record session (attendance, times, behaviour)",Jury Member,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-15
+UC-19,Grade students per criterion,Jury Member,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),"FR-16, FR-17"
+UC-20,Get minutes PDF,"Supervisor, Jury Member",none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-18
+UC-21,Close project,Jury Member,Admin,"FR-19, FR-20"
+UC-22,View project and history,"Student, Professor",none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),"FR-21, FR-20, FR-08"
+UC-23,Compare editions,Professor,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-22
+UC-24,See own final grade (after the project is closed),Student,none in the use-case diagram (`docs/diagrams/01-use-cases.puml`),FR-17
