@@ -25,3 +25,8 @@ next-env.d.ts
 
 deploy/.env.prod
 backups/
+
+# Demo and delivery output
+.demo/
+delivery/
+coverage/

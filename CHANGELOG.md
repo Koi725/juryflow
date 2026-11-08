@@ -2,6 +2,18 @@
 
 All notable changes to JuryFlow. Versions follow `server/pom.xml`, `client/package.json` and `desktop/package.json`, which are released together.
 
+## Unreleased
+
+### Added
+- `scripts/demo-up.sh` and `scripts/demo-down.sh` (with `--reset`): start and stop the demo backend with a generated or given `DEMO_PASSWORD`, without touching `.env`.
+- `docs/demo-guide.md`: a ten-minute demo path with the demo accounts.
+- `scripts/package-delivery.sh`: builds the delivery archives (product: source ZIP, database dump, `EVALUATORS.md`; installer) with `SHA256SUMS`.
+- `compose-smoke` CI job (`scripts/compose-smoke.sh`): starts the compose stack with the demo profile, checks health and login, dumps the database, restores it into a fresh volume and checks again.
+- Client test coverage with Vitest (v8): `npm run test:coverage`.
+
+### Changed
+- `docs/testing.md` has the current counts and the client coverage; README and `AGENTS.md` describe the new scripts.
+
 ## 1.1.0
 
 ### Added

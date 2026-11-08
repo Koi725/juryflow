@@ -11,6 +11,7 @@ Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor
 - **Server**: Spring Boot 4 (Java 21), PostgreSQL, Flyway. Token authentication, rate-limited login, forced password change, courses and editions, enrolment and Excel import, milestones and criteria (locked after the first submitted jury sheet), the project state machine, deliverable uploads with versions, defences and session records, jury grading, minutes as JSON and PDF, edition comparison, `GET /api/health`, demo data.
 - **Client**: Next.js static export. In `api` mode every screen talks to the server; mock services remain for tests and offline demos. Screens: student dashboard, proposal, project (with the student's own final grade once the project is closed), deliverables; professor dashboard, proposal and deliverable review, defence scheduling, session record, grading, minutes, edition comparison; administration of editions (edit the year, delete with confirmation, milestones, criteria), students, professors (create, grant or revoke admin) and the login activity log; project page with supervisor reassignment for administrators; server connection indicator.
 - **Desktop**: an Electron shell for Windows (`app://juryflow`) with a Windows installer (version 1.1.0, not code-signed). The Windows workflow installs it silently on `windows-latest`, launches it, checks that the login screen renders from `app://juryflow`, and uninstalls it.
+- **Demo and delivery**: `scripts/demo-up.sh` / `demo-down.sh` for a presentation, [docs/demo-guide.md](docs/demo-guide.md), `scripts/package-delivery.sh` for the ZIP archives, and a `compose-smoke` CI job that starts the compose stack, dumps and restores the database.
 - **Production setup**: `deploy/` (compose file, nginx example) and `scripts/db-dump.sh` / `db-restore.sh`, described in [docs/deployment.md](docs/deployment.md).
 
 ## Repository layout
@@ -23,8 +24,8 @@ Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor
 | `deploy/` | Production compose file and nginx example |
 | `.github/` | CI workflows |
 | `prototypes/` | Low-fidelity prototype of the main screens |
-| `scripts/` | `dev-up.sh`, `dev-down.sh`, `test.sh`, `db-dump.sh`, `db-restore.sh`, `client-e2e.sh`, `client-api-smoke.sh`, `capture-client.sh`, `capture-prototype.sh` |
-| `docs/` | `api.md`, `domain.md`, `architecture.md`, `deployment.md`, `testing.md`, `traceability.md`, `diagrams/` |
+| `scripts/` | `dev-up.sh`, `dev-down.sh`, `demo-up.sh`, `demo-down.sh`, `test.sh`, `compose-smoke.sh`, `package-delivery.sh`, `db-dump.sh`, `db-restore.sh`, `client-e2e.sh`, `client-api-smoke.sh`, `capture-client.sh`, `capture-prototype.sh` |
+| `docs/` | `api.md`, `domain.md`, `architecture.md`, `deployment.md`, `demo-guide.md`, `testing.md`, `traceability.md`, `diagrams/` |
 
 ## Quickstart
 
@@ -54,6 +55,27 @@ DEMO_PASSWORD=choose-a-long-password
 ```
 
 `docker-compose.yml` passes `SPRING_PROFILES_ACTIVE`, `DEMO_PASSWORD` and `CORS_ALLOWED_ORIGINS` (default `http://localhost:3000,app://juryflow`) through to the server.
+
+### Demo scripts
+
+For a presentation, the scripts set the demo profile up for you, without touching `.env`:
+
+```bash
+./scripts/demo-up.sh               # starts PostgreSQL + server with the demo profile, generates DEMO_PASSWORD (or use your own:
+                                   # DEMO_PASSWORD=... ./scripts/demo-up.sh), waits for /api/health, prints the accounts and the password
+./scripts/demo-down.sh             # stops it, keeps the data
+./scripts/demo-down.sh --reset     # stops it and deletes the demo data; the next demo-up.sh seeds it again
+```
+
+The settings are kept in `.demo/env` (gitignored). A ten-minute path through the product with these accounts is in [docs/demo-guide.md](docs/demo-guide.md).
+
+### Delivery package
+
+```bash
+./scripts/package-delivery.sh      # needs Docker, git, zip, node; builds delivery/ (gitignored)
+```
+
+It produces two archives (so that uploads stay small): `juryflow-product-<version>.zip` (source ZIP from `git archive HEAD`, database dump with schema and demo data, `EVALUATORS.md`, `SHA256SUMS`) and `juryflow-installer-<version>.zip` (the Windows installer, `EVALUATORS.md`, `SHA256SUMS`), plus a `SHA256SUMS` of both. Commit first: the source ZIP contains only what is committed (`ALLOW_DIRTY=1` overrides the check).
 
 ## API
 
