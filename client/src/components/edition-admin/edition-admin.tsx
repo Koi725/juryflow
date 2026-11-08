@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useActor } from "@/components/auth";
+import { Stagger } from "@/components/motion";
 import { Alert, Badge, Button, Card, Field, Loading, PageHeader, Table } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { editionAdminContent as c } from "@/data/edition-admin/edition-admin-content";
 import { useAsync } from "@/hooks/use-async";
 import { useServices } from "@/hooks/use-services";
@@ -100,7 +102,7 @@ function MilestoneEditor({ settings, actor, notify, onSaved }: EditorProps) {
           {({ id, invalid }) => <input id={id} className={invalid ? "input input--invalid" : "input"} value={name} onChange={(e) => setName(e.target.value)} />}
         </Field>
         {showType && (
-          <Field label={c.milestoneType} error={errors.type}>
+          <Field label={c.milestoneType} error={errors.type} info={c.milestoneTypeInfo}>
             {({ id }) => (
               <select id={id} className="input" value={type} onChange={(e) => setType(e.target.value as MilestoneType)}>
                 <option value="INTERMEDIATE">{c.types.INTERMEDIATE}</option>
@@ -152,7 +154,7 @@ function CriteriaEditor({ settings, actor, notify, onSaved }: EditorProps) {
   };
 
   return (
-    <Card title={c.criteriaCard(`${settings.edition.courseName} ${settings.edition.academicYear}`)}>
+    <Card title={c.criteriaCard(`${settings.edition.courseName} ${settings.edition.academicYear}`)} info={c.criteriaInfo}>
       {locked && <Alert tone="warning" title={c.criteriaLockedTitle}>{c.criteriaLocked}</Alert>}
       <Table head={[c.criterionName, c.criterionWeight, ""]}>
         {criteria.map((item, index) => (
@@ -218,7 +220,7 @@ export function EditionAdmin() {
     return { courses, editions: all, settings };
   }, [selected]);
 
-  if (view.loading && !view.data) return <Loading />;
+  if (view.loading && !view.data) return <Loading variant="table" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { courses, editions: rows, settings } = view.data;
@@ -295,9 +297,9 @@ export function EditionAdmin() {
   };
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={c.subtitle} />
-      {success && <Alert tone="success">{success}</Alert>}
+      <Notify message={success} />
       {failure && <Alert tone="danger">{failure}</Alert>}
 
       <Card title={c.editionsCard}>
@@ -381,6 +383,6 @@ export function EditionAdmin() {
           <CriteriaEditor key={`c-${settings.edition.id}-${settings.criteria.map((x) => x.id).join("-")}`} settings={settings} actor={actor} notify={notify} onSaved={view.reload} />
         </>
       )}
-    </div>
+    </Stagger>
   );
 }

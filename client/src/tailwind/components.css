@@ -1,10 +1,15 @@
 /* Imports every component stylesheet under tailwind/components/. */
 @import "./components/ui/ui.css";
 @import "./components/app-shell/app-shell.css";
+@import "./components/splash/splash.css";
+@import "./components/command-palette/command-palette.css";
+@import "./components/help/help.css";
+@import "./components/tour/tour.css";
 @import "./components/login/login.css";
 @import "./components/student-dashboard/student-dashboard.css";
 @import "./components/proposal-form/proposal-form.css";
 @import "./components/project-detail/project-detail.css";
+@import "./components/project-detail/workflow.css";
 @import "./components/deliverable-submission/deliverable-submission.css";
 @import "./components/professor-dashboard/professor-dashboard.css";
 @import "./components/proposal-review/proposal-review.css";

@@ -18,7 +18,9 @@ for (const file of await readdir(outDir)) {
 }
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await context.addInitScript(() => { try { window.localStorage.setItem("juryflow.tour.disabled", "1"); } catch { /* storage blocked */ } }); // the first-run tour would cover the screens
+const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 

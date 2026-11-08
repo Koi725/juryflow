@@ -17,4 +17,5 @@ export const loginActivityContent = {
   previous: "Previous",
   next: "Next",
   loadError: "The login activity could not be loaded",
+  emptyBody: "Every sign-in attempt, successful or failed, is recorded here. The list fills up as people sign in.",
 };

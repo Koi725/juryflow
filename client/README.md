@@ -115,6 +115,29 @@ The sidebar of a development build has an **All screens** link (`/dev/screens/`)
 - As `carlos`: schedule the Lab inventory tracker defence, record the Parking guidance session, grade the Remote lab access portal (grades update while typing), then open Minutes, print and close the project.
 - As `marta`: change criteria weights (they must add up to 100), add a milestone, import `public/samples/students-sample.csv`.
 
+## Look and feel
+
+The interface is a design system (tokens in `src/tailwind/tokens.css`, shared pieces in `components/ui`) with a light and a dark theme, motion, loading feedback and a guidance layer. None of it changes what a screen does.
+
+- **Themes.** Light and dark, both AA-contrast (every text and background pair is at least 4.5:1). The top-bar button cycles *system, light, dark*; with no choice the app follows the operating system, and a choice is remembered in `localStorage` (`juryflow.theme`).
+- **Motion** uses the `motion` library: page transitions, staggered cards, lists and table rows, animated modals, drawers and dropdowns, press and hover on buttons, animated badges and project stepper, count-up KPI numbers and animated charts. `prefers-reduced-motion` is honoured everywhere (`MotionConfig reducedMotion="user"` plus a CSS rule that removes animations and transitions).
+- **Loading and feedback.** A branded splash on start, a skeleton in the shape of the screen on every data screen, a spinner on every async button, a progress bar on deliverable uploads (the browser's `fetch` reports no progress, so the bar eases towards 90% and completes with the request), toasts for outcomes (`useToast`, or `Notify` in a screen: a toast in the app, an inline alert where there is no toast region), and an animated connection indicator.
+- **Navigation.** Icons from `lucide-react`, a collapsible sidebar (remembered) with an animated active marker and arrow-key navigation, a breadcrumb above every page, and a command palette on **Ctrl+K** / **Cmd+K** that lists the screens the role can open plus a few actions.
+- **Guidance.** A first-run guided tour per role (student, professor, administrator), remembered per user and restartable from the **Help** menu; a workflow stepper and a "What happens next" card on the project page; tooltips on every status badge and info tips (the (i) button) on non-obvious rules; a help panel (the **?** in the Help menu, or **F1**) with the current screen's purpose, steps and a glossary; empty states that say why they are empty and what to do next. All the text is in `src/data/<feature>/*-content.ts` (`tour`, `help`, `status-badge`, `project-detail/workflow-content.ts`).
+- **Keyboard.** Visible focus rings, a skip link, a focus trap and Escape in dialogs, drawers, the palette and the tour, arrow keys in menus.
+
+Automated runs (tests, screenshots, the e2e scripts) switch the first-run tour off with `localStorage["juryflow.tour.disabled"] = "1"`.
+
+### Screenshots of the redesign
+
+`scripts/capture-redesign.mjs` saves every screen, in the light and the dark theme, into `screenshots/redesign/light` and `screenshots/redesign/dark`, plus the command palette, help panel, help menu, tooltips, a toast, the tour and the failed sign-in:
+
+```bash
+NEXT_PUBLIC_DEV_PAGES=true npm run build
+npx serve out -l 3100 &          # mock mode, any free port
+BASE_URL=http://localhost:3100 node scripts/capture-redesign.mjs
+```
+
 ## Structure
 
 See [AGENTS.md](../AGENTS.md#client-conventions). In short: `components/<feature>`, `data/<feature>` (mock records and UI copy), `services/<feature>` (interface, mock and HTTP implementation), `types/<feature>`, `tailwind/` (tokens and per-feature styles). Only `services/common/http-client.ts` calls `fetch`.

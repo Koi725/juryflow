@@ -32,4 +32,5 @@ export const proposalReviewContent = {
   startedDone: "Evaluation started.",
   loadError: "The proposal could not be loaded",
   dashboardHref: routes.professorDashboard,
+  emptyBody: "A proposal appears here once a student group submits it. Nothing needs a decision right now.",
 };

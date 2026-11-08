@@ -2,7 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { useActor } from "@/components/auth";
+import { Stagger } from "@/components/motion";
+import { UploadProgress } from "./upload-progress";
 import { Alert, Badge, Button, Card, EmptyState, Field, KeyValue, Loading, PageHeader, Table } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { deliverableStatusContent, milestoneTypeLabels } from "@/data/deliverable/deliverable-content";
 import { deliverableSubmissionContent as c } from "@/data/deliverable-submission/deliverable-submission-content";
 import { useAsync } from "@/hooks/use-async";
@@ -34,16 +37,16 @@ export function DeliverableSubmission() {
     return project ? { project, rows: await deliverables.listForProject(actor, project.id) } : null;
   }, [actor.userId]);
 
-  if (view.loading) return <Loading />;
+  if (view.loading) return <Loading variant="form" />;
   if (view.error) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
   if (!view.data) {
     return (
-      <div className="stack">
+      <Stagger className="stack">
         <PageHeader title={c.title} />
-        <EmptyState title={c.noProjectTitle}>
-          <div className="pt-3"><Button variant="primary" href={c.proposalHref}>{c.noProjectAction}</Button></div>
+        <EmptyState title={c.noProjectTitle} illustration="document" action={<Button variant="primary" href={c.proposalHref}>{c.noProjectAction}</Button>}>
+          {c.noProjectWhy}
         </EmptyState>
-      </div>
+      </Stagger>
     );
   }
 
@@ -92,13 +95,13 @@ export function DeliverableSubmission() {
   };
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={`${row.milestone.name} - ${project.theme}`} />
-      {done && <Alert tone="success">{c.success}</Alert>}
+      <Notify message={done ? c.success : null} />
 
       <div className="row">
         <Card title={c.milestoneCard}>
-          <Field label={c.milestoneSelect}>
+          <Field label={c.milestoneSelect} info={c.finalInfo}>
             {({ id }) => (
               <select id={id} className="input" value={row.milestone.id} onChange={(e) => { setSelected(Number(e.target.value)); setDone(false); setErrors({}); }}>
                 {rows.map((r) => <option key={r.milestone.id} value={r.milestone.id}>{r.milestone.name}</option>)}
@@ -173,16 +176,17 @@ export function DeliverableSubmission() {
                 <textarea id={id} className={invalid ? "input input--area input--invalid" : "input input--area"} value={notes} onChange={(e) => setNotes(e.target.value)} />
               )}
             </Field>
+            {busy && chosen && <UploadProgress fileName={chosen.name} />}
           </Card>
           <Alert tone="neutral">{c.rules}</Alert>
           <div className="form-actions">
-            <button type="submit" className="btn btn--primary" disabled={busy}>
+            <Button type="submit" variant="primary" busy={busy}>
               {busy ? c.submitting : row.submission ? c.replace : c.submit}
-            </button>
+            </Button>
             <Button href={c.backHref}>{c.cancel}</Button>
           </div>
         </form>
       )}
-    </div>
+    </Stagger>
   );
 }

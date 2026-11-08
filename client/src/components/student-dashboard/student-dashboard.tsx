@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useActor, useAuth } from "@/components/auth";
 import { StatusBadge } from "@/components/status-badge";
-import { Alert, Badge, Button, Card, EmptyState, KeyValue, Loading, PageHeader, Table } from "@/components/ui";
+import { Stagger } from "@/components/motion";
+import { CalendarClock, CircleCheck, Clock } from "lucide-react";
+import { Alert, Badge, Button, Card, EmptyState, KeyValue, KpiGrid, Loading, PageHeader, Table } from "@/components/ui";
 import { deliverableStatusContent, milestoneTypeLabels } from "@/data/deliverable/deliverable-content";
 import { studentDashboardContent as c } from "@/data/student-dashboard/student-dashboard-content";
 import { useAsync } from "@/hooks/use-async";
@@ -24,7 +26,7 @@ export function StudentDashboard() {
     return { project, rows, events };
   }, [actor.userId]);
 
-  if (view.loading) return <Loading />;
+  if (view.loading) return <Loading variant="cards" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { project, rows, events } = view.data;
@@ -34,7 +36,7 @@ export function StudentDashboard() {
     .sort((a, b) => a.milestone.deadline.localeCompare(b.milestone.deadline))[0];
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={c.welcome(user?.fullName ?? "")} />
 
       {project?.state === "CHANGES_REQUESTED" && (
@@ -47,13 +49,27 @@ export function StudentDashboard() {
 
       {!project ? (
         <Card title={c.projectCard}>
-          <EmptyState title={c.emptyTitle}>
+          <EmptyState title={c.emptyTitle} illustration="document" action={<Button variant="primary" href={c.proposalHref}>{c.newProposal}</Button>}>
             <p>{c.emptyBody}</p>
-            <div className="pt-3"><Button variant="primary" href={c.proposalHref}>{c.newProposal}</Button></div>
+            <p>{c.emptyWhy}</p>
           </EmptyState>
         </Card>
       ) : (
         <>
+          <KpiGrid
+            items={[
+              { label: c.kpis.submitted, value: rows.filter((row) => row.submission).length, icon: CircleCheck, tone: "success", note: c.kpis.ofTotal(rows.length) },
+              { label: c.kpis.open, value: rows.filter((row) => !row.submission).length, icon: Clock, tone: "warning", note: c.kpis.openNote },
+              {
+                label: c.kpis.daysLeft,
+                value: next ? daysBetween(now.toISOString(), next.milestone.deadline) : 0,
+                icon: CalendarClock,
+                tone: "accent",
+                note: next ? next.milestone.name : c.kpis.noDeadline,
+                info: c.kpis.daysInfo,
+              },
+            ]}
+          />
           <Card title={c.projectCard} actions={<Button variant="secondary" href={c.projectHref}>{c.openProject}</Button>}>
             <KeyValue
               pairs={[
@@ -90,7 +106,7 @@ export function StudentDashboard() {
 
           <Card title={c.activity}>
             {events.length === 0 ? (
-              <p>{c.noActivity}</p>
+              <EmptyState title={c.activityEmptyTitle} illustration="calendar">{c.activityEmptyBody}</EmptyState>
             ) : (
               <ul className="activity">
                 {events.slice(0, 4).map((event) => (
@@ -104,6 +120,6 @@ export function StudentDashboard() {
           </Card>
         </>
       )}
-    </div>
+    </Stagger>
   );
 }

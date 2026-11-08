@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useActor } from "@/components/auth";
 import { StatusBadge } from "@/components/status-badge";
+import { Stagger } from "@/components/motion";
 import { Alert, Button, Card, EmptyState, Field, Loading, PageHeader, Table } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { defenceSessionContent as c } from "@/data/defence-session/defence-session-content";
 import { useAsync } from "@/hooks/use-async";
 import { useNumberParam } from "@/hooks/use-query-param";
@@ -49,7 +51,7 @@ function SessionEditor({ initial, onChanged }: { initial: SessionRecord; onChang
   };
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       {failure && <Alert tone="danger">{failure}</Alert>}
       {locked && <Alert tone="neutral">{c.closedNote}</Alert>}
 
@@ -120,13 +122,13 @@ function SessionEditor({ initial, onChanged }: { initial: SessionRecord; onChang
           <Button variant="primary" href={`${c.gradingHref}?id=${record.projectId}`}>{c.continueToGrading}</Button>
         ) : (
           <>
-            <Button variant="primary" disabled={busy} onClick={() => void run(true)}>{busy ? c.closing : c.close}</Button>
-            <Button disabled={busy} onClick={() => void run(false)}>{c.save}</Button>
+            <Button variant="primary" busy={busy} onClick={() => run(true)}>{busy ? c.closing : c.close}</Button>
+            <Button disabled={busy} onClick={() => run(false)}>{c.save}</Button>
           </>
         )}
         <Button variant="ghost" href={c.dashboardHref}>{c.back}</Button>
       </div>
-    </div>
+    </Stagger>
   );
 }
 
@@ -143,27 +145,27 @@ export function DefenceSession() {
     return { juries, current, session: current ? await defences.getSession(actor, current.project.id) : null };
   }, [actor.userId, idParam]);
 
-  if (view.loading && !view.data) return <Loading />;
+  if (view.loading && !view.data) return <Loading variant="form" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { juries, current, session } = view.data;
   if (!current || !session) {
     return (
-      <div className="stack">
+      <Stagger className="stack">
         <PageHeader title={c.title} />
-        <EmptyState title={c.emptyTitle}><p>{c.emptyBody}</p></EmptyState>
-      </div>
+        <EmptyState title={c.emptyTitle} illustration="gavel" action={<Button href={c.dashboardHref}>{c.back}</Button>}>{c.emptyBody}</EmptyState>
+      </Stagger>
     );
   }
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader
         title={c.title}
         subtitle={`${current.project.theme} - ${formatDateTime(current.defence.startsAt)} - ${current.defence.room}`}
         actions={<StatusBadge state={current.project.state} />}
       />
-      {message && <Alert tone="success">{message}</Alert>}
+      <Notify message={message} />
       {juries.length > 1 && (
         <Field label={c.pickLabel}>
           {({ id }) => (
@@ -181,6 +183,6 @@ export function DefenceSession() {
           view.reload();
         }}
       />
-    </div>
+    </Stagger>
   );
 }

@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useActor } from "@/components/auth";
 import { StatusBadge } from "@/components/status-badge";
+import { Stagger } from "@/components/motion";
 import { Alert, Button, EmptyState, Field, Loading, PageHeader, Table } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { minutesPreviewContent as c } from "@/data/minutes-preview/minutes-preview-content";
 import { useAsync } from "@/hooks/use-async";
 import { useNumberParam } from "@/hooks/use-query-param";
@@ -29,16 +31,16 @@ export function MinutesPreview() {
     return { juries, minutes: id ? await minutesService.getMinutes(actor, id) : null };
   }, [actor.userId, idParam]);
 
-  if (view.loading && !view.data) return <Loading />;
+  if (view.loading && !view.data) return <Loading variant="detail" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { juries, minutes } = view.data;
   if (!minutes) {
     return (
-      <div className="stack">
+      <Stagger className="stack">
         <PageHeader title={c.title} />
-        <EmptyState title={c.emptyTitle}><p>{c.emptyBody}</p></EmptyState>
-      </div>
+        <EmptyState title={c.emptyTitle} illustration="document" action={<Button href={c.dashboardHref}>{c.back}</Button>}>{c.emptyBody}</EmptyState>
+      </Stagger>
     );
   }
 
@@ -66,10 +68,10 @@ export function MinutesPreview() {
   };
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <div className="minutes__toolbar stack">
-        <PageHeader title={c.title} subtitle={c.subtitle} actions={<StatusBadge state={minutes.projectState} />} />
-        {message && <Alert tone="success">{message}</Alert>}
+        <PageHeader title={c.title} subtitle={c.subtitle} info={c.draftInfo} actions={<StatusBadge state={minutes.projectState} focusable />} />
+        <Notify message={message} />
         {failure && <Alert tone="danger">{failure}</Alert>}
         {juries.length > 1 && (
           <Field label={c.pickLabel}>
@@ -165,6 +167,6 @@ export function MinutesPreview() {
 
         <p className="minutes__footer">{c.footer}</p>
       </article>
-    </div>
+    </Stagger>
   );
 }

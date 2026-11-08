@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
-const { buildCsp, inlineScriptHashes } = require("../src/csp.cjs");
+const { buildCsp, inlineScriptHashes, inlineStyleAttributeHashes } = require("../src/csp.cjs");
 
 const sha = (text) => `'sha256-${crypto.createHash("sha256").update(text, "utf8").digest("base64")}'`;
 
@@ -37,4 +37,25 @@ test("is strict: no unsafe-inline, no unsafe-eval, no wildcard, no remote hosts 
 
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|\*/);
   assert.deepEqual([...csp.matchAll(/https?:\/\/[^\s;]+/g)].map((m) => m[0]), ["http://localhost:8080"]);
+});
+
+test("hashes each distinct style attribute of a page (the first frame of the entrance animations)", () => {
+  const html = `<div style="opacity:0">a</div><p class="x" style="opacity:0;transform:translateY(8px)">b</p>
+    <span style='opacity:0'>c</span><div style="opacity:0">d</div><div style="">e</div><div class="no-style"></div>`;
+
+  assert.deepEqual(inlineStyleAttributeHashes(html), [sha("opacity:0"), sha("opacity:0;transform:translateY(8px)")]);
+});
+
+test("decodes entities in a style attribute before hashing it, like the browser does", () => {
+  assert.deepEqual(inlineStyleAttributeHashes('<i style="font-family:&quot;Inter&quot;, sans-serif"></i>'), [sha('font-family:"Inter", sans-serif')]);
+});
+
+test("allows inline style attributes only by hash and only when there are some", () => {
+  const withHashes = buildCsp({ apiBaseUrl: "http://localhost:8080", styleAttributeHashes: [sha("opacity:0")] });
+  const directive = (csp, name) => csp.split("; ").find((part) => part.startsWith(`${name} `));
+
+  assert.equal(directive(withHashes, "style-src-attr"), `style-src-attr 'unsafe-hashes' ${sha("opacity:0")}`);
+  assert.equal(directive(withHashes, "style-src"), "style-src 'self'");
+  assert.doesNotMatch(withHashes, /unsafe-inline|unsafe-eval|\*/);
+  assert.equal(directive(buildCsp({ apiBaseUrl: "http://localhost:8080" }), "style-src-attr"), undefined);
 });

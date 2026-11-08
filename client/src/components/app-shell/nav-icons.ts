@@ -1,0 +1,35 @@
+import {
+  Activity,
+  ChartColumn,
+  CalendarClock,
+  ClipboardCheck,
+  FileCheck,
+  FileText,
+  FolderKanban,
+  Gavel,
+  GraduationCap,
+  LayoutDashboard,
+  Layers,
+  Mic,
+  CloudUpload,
+  UserCog,
+  type LucideIcon,
+} from "lucide-react";
+import type { NavIconName } from "@/types/app-shell/app-shell-types";
+
+export const navIcons: Record<NavIconName, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  proposal: FileText,
+  project: FolderKanban,
+  upload: CloudUpload,
+  review: ClipboardCheck,
+  comparison: ChartColumn,
+  schedule: CalendarClock,
+  session: Mic,
+  grading: Gavel,
+  minutes: FileCheck,
+  editions: Layers,
+  students: GraduationCap,
+  professors: UserCog,
+  activity: Activity,
+};

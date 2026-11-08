@@ -30,4 +30,6 @@ export const proposalFormContent = {
   loadError: "The form could not be loaded",
   cancelHref: routes.studentDashboard,
   projectHref: routes.projectDetail,
+  blockedWhy: "A student can be in only one active project per edition.",
+  groupInfo: "A group has 2 to 5 students, you included. Every member must be enrolled in this edition and not already be in another project.",
 };

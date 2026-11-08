@@ -1,7 +1,8 @@
 "use client";
 
 import { useAuth } from "@/components/auth";
-import { Alert, Button } from "@/components/ui";
+import { AuthLayout } from "@/components/login";
+import { Alert, Button, InfoTip } from "@/components/ui";
 import { forcedPasswordContent as c } from "@/data/account/forced-password-content";
 import { ChangePasswordForm } from "./change-password-form";
 
@@ -9,18 +10,21 @@ import { ChangePasswordForm } from "./change-password-form";
 export function ForcedPasswordChange({ onSignOut }: { onSignOut: () => void }) {
   const { user } = useAuth();
   return (
-    <div className="forced-password">
-      <div className="forced-password__panel stack">
+    <AuthLayout brandHeading={false}>
+      <div className="forced-password__panel">
         <div>
           <h1 className="forced-password__title">{c.title}</h1>
           <p className="forced-password__lead">{c.lead(user?.fullName ?? "")}</p>
         </div>
-        <Alert tone="warning">{c.reason}</Alert>
+        <Alert tone="warning">
+          {c.reason}
+          <InfoTip topic={c.title}>{c.info}</InfoTip>
+        </Alert>
         <ChangePasswordForm title={c.formTitle} />
         <div>
           <Button variant="ghost" onClick={onSignOut}>{c.signOut}</Button>
         </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

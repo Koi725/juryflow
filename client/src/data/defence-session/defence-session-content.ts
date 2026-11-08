@@ -4,7 +4,7 @@ import type { ParticipantRole } from "@/types/defence/defence-types";
 export const defenceSessionContent = {
   title: "Defence session record",
   emptyTitle: "You have no defence session to record",
-  emptyBody: "Sessions appear here when you are on the jury of a scheduled defence.",
+  emptyBody: "Sessions appear here when you sit on the jury of a scheduled defence. The supervisor schedules the defence and names the three jury members.",
   pickLabel: "Defence",
   participantsCard: "Participants",
   participantColumns: ["Name", "Role", "Present"],

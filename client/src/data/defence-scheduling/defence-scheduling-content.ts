@@ -4,7 +4,7 @@ export const defenceSchedulingContent = {
   title: "Defence scheduling and jury",
   subtitle: "Set the date, the room and the jury of a project that submitted its final work.",
   emptyTitle: "No project is ready for a defence",
-  emptyBody: "Projects appear here after the final submission.",
+  emptyBody: "A defence can be scheduled once a project you supervise has its final submission. Until then nothing is ready: follow your projects from the dashboard.",
   pickLabel: "Project",
   readyCard: "Projects ready for defence",
   readyColumns: ["Project", "Supervisor", "State", "Defence"],
@@ -30,4 +30,5 @@ export const defenceSchedulingContent = {
   cancel: "Back to dashboard",
   loadError: "The schedule could not be loaded",
   dashboardHref: routes.professorDashboard,
+  juryInfo: "The jury is exactly three different professors. The supervisor may be one of them, and nobody can sit on two defences that overlap in time.",
 };

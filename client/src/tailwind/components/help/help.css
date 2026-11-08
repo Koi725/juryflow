@@ -1,0 +1,39 @@
+.help {
+  @apply flex min-h-0 flex-1 flex-col;
+}
+.help__header {
+  @apply flex items-start gap-3 border-b border-line px-6 pb-4 pt-6 pr-14 text-accent-text;
+}
+.help__eyebrow {
+  @apply text-xs font-bold uppercase tracking-wider text-ink-faint;
+}
+.help__title {
+  @apply text-xl font-bold tracking-tight text-ink;
+}
+.help__body {
+  @apply flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 text-sm text-ink;
+}
+.help__purpose {
+  @apply text-base text-ink;
+}
+.help__heading {
+  @apply mb-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted;
+}
+.help__steps {
+  @apply flex list-decimal flex-col gap-1.5 pl-5 text-ink;
+}
+.help__glossary {
+  @apply flex flex-col gap-3;
+}
+.help__glossary dt {
+  @apply font-semibold text-ink;
+}
+.help__glossary dd {
+  @apply text-ink-muted;
+}
+.help__keys {
+  @apply flex flex-col gap-1.5;
+}
+.help__footer {
+  @apply flex justify-end border-t border-line px-6 py-4;
+}

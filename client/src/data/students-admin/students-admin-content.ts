@@ -62,4 +62,6 @@ export const studentsAdminContent = {
   downloadName: "initial-passwords.csv",
   hidePasswords: "I saved them - hide",
   loadError: "The students could not be loaded",
+  noSignUpInfo: "Students cannot sign up: every account is created here, one by one or from a spreadsheet.",
+  passwordInfo: "This is only a first password. The student must replace it with their own at the first sign-in.",
 };

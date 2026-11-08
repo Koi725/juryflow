@@ -25,4 +25,16 @@ export const studentDashboardContent = {
   loadError: "The dashboard could not be loaded",
   deliverableHref: routes.deliverableSubmission,
   projectHref: routes.projectDetail,
+  kpis: {
+    submitted: "Milestones submitted",
+    ofTotal: (total: number) => `of ${total} in this edition`,
+    open: "Open milestones",
+    openNote: "Still waiting for your work",
+    daysLeft: "Days to the next deadline",
+    noDeadline: "No open deadline",
+    daysInfo: "Counted from today to the deadline of your next unsubmitted milestone.",
+  },
+  emptyWhy: "Your group has no project in this edition yet. Every project starts with a proposal: describe the theme and add the other students (a group has 2 to 5).",
+  activityEmptyTitle: "No activity yet",
+  activityEmptyBody: "Every step of your project (a decision, a submission, a comment) shows up here as it happens.",
 };

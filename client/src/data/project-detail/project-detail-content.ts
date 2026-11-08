@@ -4,6 +4,7 @@ export const projectDetailContent = {
   title: "Project detail",
   noProjectTitle: "You do not have a project yet",
   noProjectAction: "Submit a proposal",
+  noProjectWhy: "A project exists only after a proposal. Describe your theme, add the other members of your group (2 to 5 students) and submit it: a professor then evaluates it.",
   status: "Status",
   summary: "Summary",
   fields: { theme: "Theme", edition: "Edition", supervisor: "Supervisor", group: "Group", summary: "Summary" },

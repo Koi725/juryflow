@@ -24,6 +24,7 @@ let step = 0;
 
 async function open(username, password = demoPassword, { dashboard = true } = {}) {
   const context = await browser.newContext({ viewport: VIEWPORT });
+  await context.addInitScript(() => { try { window.localStorage.setItem("juryflow.tour.disabled", "1"); } catch { /* storage blocked */ } }); // the first-run tour would cover the screens
   const page = await context.newPage();
   page.on("pageerror", (error) => problems.push(`${username}: page error: ${error.message}`));
   await page.goto(`${baseUrl}/login/`, { waitUntil: "networkidle" });

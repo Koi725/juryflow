@@ -5,8 +5,8 @@ export const editionComparisonContent = {
   subtitle: "The editions of a course side by side: size, approvals and grades.",
   courseLabel: "Course",
   emptyTitle: "There is nothing to compare yet",
-  emptyBody: "Editions of your courses appear here.",
-  noEditions: "This course has no edition yet.",
+  emptyBody: "Editions are compared per course. Once a course you belong to has an edition, its students, approval rate and grades appear here.",
+  noEditions: "This course has no edition yet. An administrator creates editions on the Editions screen.",
   tableCard: "Figures",
   metricColumn: "",
   metrics: {
