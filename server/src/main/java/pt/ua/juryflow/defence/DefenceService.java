@@ -70,7 +70,8 @@ public class DefenceService {
     @Transactional
     public DefenceResponse schedule(AuthenticatedUser caller, Long projectId, ScheduleDefenceRequest request) {
         AccessGuard.requireProfessor(caller);
-        Project project = access.load(projectId);
+        // The same project lock as a supervisor reassignment: the two never interleave on one project.
+        Project project = access.loadForUpdate(projectId);
         ProjectAccess.require(ProjectPolicy.canSchedule(access.relationsOf(caller, project)),
                 "Only the supervisor or an administrator can schedule the defence");
         WorkflowState state = project.getState();

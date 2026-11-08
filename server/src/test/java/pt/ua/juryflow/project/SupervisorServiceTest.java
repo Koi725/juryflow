@@ -71,7 +71,7 @@ class SupervisorServiceTest {
         User old = professor(10, "Old Super", true);
         User next = professor(11, "New Super", true);
         Project project = projectIn(state, old);
-        when(access.load(7L)).thenReturn(project);
+        when(access.loadForUpdate(7L)).thenReturn(project);
         when(userRepository.findById(11L)).thenReturn(Optional.of(next));
         User actor = professor(1, "Admin", true);
         when(userRepository.getReferenceById(1L)).thenReturn(actor);
@@ -90,7 +90,7 @@ class SupervisorServiceTest {
             "DEFENCE_SCHEDULED", "DEFENDED", "GRADED", "CLOSED"})
     void everyOtherStateAnswersConflict(WorkflowState state) {
         Project project = projectIn(state, professor(10, "Old Super", true));
-        when(access.load(7L)).thenReturn(project);
+        when(access.loadForUpdate(7L)).thenReturn(project);
 
         assertThatThrownBy(() -> service.reassign(admin, 7L, 11L)).isInstanceOf(ConflictException.class)
                 .hasFieldOrPropertyWithValue("code", "SUPERVISOR_CHANGE_NOT_ALLOWED");
@@ -106,7 +106,7 @@ class SupervisorServiceTest {
 
     @Test
     void anUnknownProjectIsNotFound() {
-        when(access.load(7L)).thenThrow(new NotFoundException("Project not found"));
+        when(access.loadForUpdate(7L)).thenThrow(new NotFoundException("Project not found"));
 
         assertThatThrownBy(() -> service.reassign(admin, 7L, 11L)).isInstanceOf(NotFoundException.class);
     }
@@ -114,7 +114,7 @@ class SupervisorServiceTest {
     @Test
     void theTargetMustBeAnActiveProfessor() {
         Project project = projectIn(WorkflowState.IN_PROGRESS, professor(10, "Old Super", true));
-        when(access.load(7L)).thenReturn(project);
+        when(access.loadForUpdate(7L)).thenReturn(project);
         User student = User.student("s9", "h", "S Nine", "s9@example.com", "9");
         ReflectionTestUtils.setField(student, "id", 12L);
         when(userRepository.findById(11L)).thenReturn(Optional.of(professor(11, "Gone", false)));
@@ -131,7 +131,7 @@ class SupervisorServiceTest {
     void theSameSupervisorIsRefused() {
         User old = professor(10, "Old Super", true);
         Project project = projectIn(WorkflowState.IN_PROGRESS, old);
-        when(access.load(7L)).thenReturn(project);
+        when(access.loadForUpdate(7L)).thenReturn(project);
         when(userRepository.findById(10L)).thenReturn(Optional.of(old));
 
         assertThatThrownBy(() -> service.reassign(admin, 7L, 10L)).isInstanceOf(ValidationFailedException.class);
