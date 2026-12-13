@@ -1,0 +1,32 @@
+flowchart LR
+  subgraph PC["Windows PC"]
+    direction TB
+    Cfg["config.json<br/>API URL, data source"]
+    App["JuryFlow desktop app<br/>Electron + React (Next.js static export)<br/>origin app://juryflow"]
+    Cfg --> App
+  end
+
+  subgraph Host["Server host (Docker)"]
+    direction TB
+    Nginx["nginx<br/>TLS + reverse proxy"]
+    subgraph Compose["Docker Compose"]
+      API["juryflow-server<br/>Java 21 + Spring Boot REST API<br/>non-root, 127.0.0.1:8080"]
+      DB[("PostgreSQL 17<br/>not published<br/>Flyway migrations")]
+      Vol[("named volume<br/>database data")]
+    end
+    Backup["db-dump.sh / db-restore.sh<br/>~/juryflow-backups"]
+  end
+
+  subgraph GH["GitHub"]
+    direction TB
+    Repo["Repository"]
+    CI["GitHub Actions<br/>tests, Docker image build,<br/>Windows installer + install smoke test"]
+  end
+
+  App -- "HTTPS / JSON<br/>Bearer token" --> Nginx
+  Nginx -- "HTTP + X-Forwarded-For" --> API
+  API -- "JDBC" --> DB
+  DB --- Vol
+  Backup -. "pg_dump / restore" .-> DB
+  Repo --> CI
+  CI -. "NSIS installer (.exe)" .-> App
