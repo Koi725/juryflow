@@ -181,7 +181,7 @@ try {
   stage("student: proposal");
   await nav(aliceBrowser, "Proposal");
   await heading(aliceBrowser, "Project proposal");
-  await aliceBrowser.getByLabel(/^Theme/).fill(theme);
+  await aliceBrowser.getByRole("textbox", { name: /^Theme/ }).fill(theme);
   await aliceBrowser.getByLabel(/^Summary/).fill(summary);
   await pick(aliceBrowser.getByLabel("Add a student"), new RegExp(bob.name));
   await aliceBrowser.getByRole("button", { name: "Add member" }).click();
