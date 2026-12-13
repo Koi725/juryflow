@@ -1,25 +1,25 @@
 # Testing
 
-Every suite, what it covers, how to run it, and the results of the last full run (2026-11-08, macOS, Docker Desktop, version 1.1.0, branch `feature/delivery`). The numbers below were produced by running the commands shown; nothing is estimated.
+Every suite, what it covers, how to run it, and the results of the last full run (2026-12-13, macOS, Docker Desktop, version 1.1.0, branch `dev`, after the UI redesign and the delivery work were merged). The numbers below were produced by running the commands shown; nothing is estimated.
 
 | Suite | Command | Result of the last run |
 | --- | --- | --- |
-| Server unit tests | `./scripts/test.sh` (surefire) | **381 passed**, 0 failed |
-| Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **178 passed**, 0 failed, `BUILD SUCCESS` in 1:30 min |
+| Server unit tests | `./scripts/test.sh` (surefire) | **397 passed**, 0 failed |
+| Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **187 passed**, 0 failed, `BUILD SUCCESS` in 1:53 min |
 | Client typecheck | `cd client && npm run typecheck` | no errors |
-| Client tests | `cd client && npm test` | **416 passed** in 51 files |
-| Client coverage | `cd client && npm run test:coverage` (Vitest, v8) | lines **93.37%** (2383/2552), statements **90.28%** (2816/3119), branches **83.97%** (1703/2028), functions **90.85%** (974/1072); the same 416 tests |
-| Client build | `cd client && npm run build` | static export, 23 pages |
-| Desktop shell tests | `cd desktop && npm test` | **25 passed** |
-| Installed-app window check (macOS stand-in) | `node desktop/scripts/installed-smoke.mjs --launch <electron> --launch-arg .` | not run in the 1.1.0 pass (last passed on 1.0.0, see below) |
-| Workflow files | `actionlint .github/workflows/*.yml` | no findings |
-| Compose smoke (the CI job `compose-smoke`) | `./scripts/compose-smoke.sh` | **passed** (health, login as `ana` and `marta`, dump, restore into a fresh volume, health and login again) |
-| Demo scripts | `./scripts/demo-up.sh`, `./scripts/demo-down.sh`, `./scripts/demo-down.sh --reset` | **passed** (start, rerun, stop with data kept, reset, restart with a custom `DEMO_PASSWORD`, refusal of a different password on existing data) |
-| Delivery package | `./scripts/package-delivery.sh` | **passed**: product archive 15,223,149 bytes, installer archive 121,823,932 bytes; the checksums in the archives and in `SHA256SUMS` verified |
+| Client tests | `cd client && npm test` | **524 passed** in 63 files |
+| Client coverage | `cd client && npm run test:coverage` (Vitest, v8) | lines **93.27%** (2883/3091), statements **90.35%** (3383/3744), branches **84.16%** (2031/2413), functions **90.71%** (1163/1282); the same 524 tests |
+| Client build | `cd client && npm run build` | static export, 23 pages, no errors |
+| Desktop shell tests | `cd desktop && npm test` | **42 passed** |
+| Installed-app window check (macOS stand-in) | `node desktop/scripts/installed-smoke.mjs --launch <electron> --launch-arg .` | not run in the 2026-12-13 pass (last passed on 1.0.0, see below) |
+| Workflow files | `actionlint .github/workflows/*.yml` | no findings (rerun 2026-12-13) |
+| Compose smoke (the CI job `compose-smoke`) | `./scripts/compose-smoke.sh` | not rerun in the 2026-12-13 pass (passed on 2026-11-08): health, login as `ana` and `marta`, dump, restore into a fresh volume, health and login again |
+| Demo scripts | `./scripts/demo-up.sh`, `./scripts/demo-down.sh`, `./scripts/demo-down.sh --reset` | not rerun as a suite in the 2026-12-13 pass (passed on 2026-11-08; `demo-up.sh` and `demo-down.sh --reset` ran inside the delivery package build): start, rerun, stop with data kept, reset, restart with a custom `DEMO_PASSWORD`, refusal of a different password on existing data |
+| Delivery package | `./scripts/package-delivery.sh` | **passed** (run with `ALLOW_DIRTY=1`, source ZIP from `HEAD` 8e8a222): product archive 24,787,385 bytes, installer archive 121,922,103 bytes; the checksums in the archives and in `SHA256SUMS` verified |
 | Browser e2e | `./scripts/client-e2e.sh` | **passed**, 38 screenshots |
 | Desktop e2e | `./scripts/client-e2e.sh desktop` | **passed** |
 | Admin smoke (empty server) | `./scripts/client-api-smoke.sh` | **passed**, 14 screenshots |
-| Final screenshots | `./scripts/client-e2e.sh capture` | not run in the 1.1.0 pass (21 screenshots, 1440 x 900, from the 1.0.0 run) |
+| Final screenshots | `./scripts/client-e2e.sh capture` | **passed**, 21 screenshots, 1440 x 900, light theme |
 
 All suites ran from this repository (the backend and client changes are merged). `GET /api/health` on the e2e backend reported `"version":"1.1.0"`. The Windows install smoke test only runs on GitHub (`windows-latest`) on a `v*` tag or by manual dispatch.
 
@@ -35,7 +35,7 @@ All suites ran from this repository (the backend and client changes are merged).
 
 ## Client (`client/`)
 
-- **Unit and component tests**: Vitest 5 + React Testing Library, 416 tests in 51 files. Services: the mock services (workflow, validation, grade calculation, import, deliverable versions, criteria lock, comparison) and every HTTP service against `fetch` mocked with JSON in the exact shape of `docs/api.md` (`test-utils/fake-api.ts`): auth, users, students, editions (including the comparison and `locked`), projects, deliverables (multipart, download), defences, grading (`{scores}`), minutes (PDF), health, audit (login activity), users (professors, admin rights). The HTTP client itself: error codes, `fieldErrors`, 401, 403 `PASSWORD_CHANGE_REQUIRED`, 429 `Retry-After`, 204, timeouts, downloads. Screens: every screen renders and its main interactions work (forced password change, login lockout, criteria lock, comparison charts, downloads, connection indicator, the final grade of a student, supervisor reassignment, professors, login activity, edition edit and delete with confirmation).
+- **Unit and component tests**: Vitest 5 + React Testing Library, 524 tests in 63 files. Services: the mock services (workflow, validation, grade calculation, import, deliverable versions, criteria lock, comparison) and every HTTP service against `fetch` mocked with JSON in the exact shape of `docs/api.md` (`test-utils/fake-api.ts`): auth, users, students, editions (including the comparison and `locked`), projects, deliverables (multipart, download), defences, grading (`{scores}`), minutes (PDF), health, audit (login activity), users (professors, admin rights). The HTTP client itself: error codes, `fieldErrors`, 401, 403 `PASSWORD_CHANGE_REQUIRED`, 429 `Retry-After`, 204, timeouts, downloads. Screens: every screen renders and its main interactions work (forced password change, login lockout, criteria lock, comparison charts, downloads, connection indicator, the final grade of a student, supervisor reassignment, professors, login activity, edition edit and delete with confirmation).
 - Run: `cd client && npm test` (typecheck: `npm run typecheck`, build: `npm run build`).
 - The mock and the HTTP services are tested separately; the mocks follow the same contract (shapes, error codes) so both data sources behave alike, but there is no single suite that runs against both.
 
@@ -61,7 +61,7 @@ Starts the real backend with docker compose (project `juryflow-e2e-client`, demo
 10. the **edition comparison** screen shows the edition (skipped with a message when the backend has no comparison endpoint)
 11. admin housekeeping: create a professor, grant and revoke admin (no button on your own row), edit the academic year of a throw-away edition, delete it after confirming, see the plain-words refusal when deleting the demo edition (`EDITION_NOT_EMPTY`), and read the **login activity** (a failed attempt with its reason, and a successful one)
 
-Real result of the last run (fresh database): all steps passed; 38 screenshots in `client/screenshots/e2e/`; criteria lock `false` before grading and `true` after; minutes PDF 2832 bytes, text checked; comparison checked.
+Real result of the last run (fresh database): all steps passed; 38 screenshots in `client/screenshots/e2e/`; criteria lock `false` before grading and `true` after; minutes PDF 2824 bytes, text checked; comparison checked.
 
 Other sub-commands: `up` / `down` (only the backend), `run` (against a running backend), `capture` (the final screenshots), `desktop`. `BACKEND_DIR=<checkout>` starts the backend from another checkout.
 
