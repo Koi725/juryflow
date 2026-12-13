@@ -25,7 +25,7 @@ Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor
 | `.github/` | CI workflows |
 | `prototypes/` | Low-fidelity prototype of the main screens |
 | `scripts/` | `dev-up.sh`, `dev-down.sh`, `demo-up.sh`, `demo-down.sh`, `test.sh`, `compose-smoke.sh`, `package-delivery.sh`, `db-dump.sh`, `db-restore.sh`, `client-e2e.sh`, `client-api-smoke.sh`, `capture-client.sh`, `capture-prototype.sh` |
-| `docs/` | `api.md`, `domain.md`, `architecture.md`, `deployment.md`, `demo-guide.md`, `testing.md`, `traceability.md`, `diagrams/` |
+| `docs/` | `user-guide.md`, `glossary.md`, `api.md`, `domain.md`, `architecture.md`, `deployment.md`, `demo-guide.md`, `testing.md`, `traceability.md`, `diagrams/` |
 
 ## Quickstart
 
@@ -121,6 +121,7 @@ CI (`.github/workflows`): `ci.yml` runs the client typecheck, tests and build, t
 
 ## Documentation
 
+- [User guide](docs/user-guide.md) (student, professor, administrator) and [Glossary](docs/glossary.md)
 - [API](docs/api.md) and [Domain](docs/domain.md)
 - [Architecture](docs/architecture.md) and [diagrams](docs/diagrams/)
 - [Deployment](docs/deployment.md)
