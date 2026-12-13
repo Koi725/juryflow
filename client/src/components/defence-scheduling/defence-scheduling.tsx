@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useActor } from "@/components/auth";
 import { StatusBadge } from "@/components/status-badge";
+import { Stagger } from "@/components/motion";
 import { Alert, Button, Card, EmptyState, Field, Loading, PageHeader, Table } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { defenceSchedulingContent as c } from "@/data/defence-scheduling/defence-scheduling-content";
 import { useAsync } from "@/hooks/use-async";
 import { useNumberParam } from "@/hooks/use-query-param";
@@ -78,7 +80,7 @@ function ScheduleForm({ project, existing, professors, canSchedule, onSaved }: F
             {({ id, invalid }) => <input id={id} type="number" disabled={locked} className={invalid ? "input input--invalid" : "input"} value={duration} onChange={(e) => setDuration(e.target.value)} />}
           </Field>
         </Card>
-        <Card title={c.juryCard}>
+        <Card title={c.juryCard} info={c.juryInfo}>
           {jury.map((value, index) => (
             <Field key={index} label={c.juryMember(index + 1)} required>
               {({ id, invalid }) => (
@@ -93,7 +95,7 @@ function ScheduleForm({ project, existing, professors, canSchedule, onSaved }: F
         </Card>
       </div>
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={busy || locked}>{busy ? c.saving : c.save}</button>
+        <Button type="submit" variant="primary" busy={busy} disabled={locked}>{busy ? c.saving : c.save}</Button>
         <Button href={c.dashboardHref}>{c.cancel}</Button>
       </div>
     </form>
@@ -116,7 +118,7 @@ export function DefenceScheduling() {
     return { ready, defences: all, professors };
   }, [actor.userId]);
 
-  if (view.loading && !view.data) return <Loading />;
+  if (view.loading && !view.data) return <Loading variant="form" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { ready, defences: all, professors } = view.data;
@@ -124,12 +126,12 @@ export function DefenceScheduling() {
   const existing = project ? (all.find((d) => d.project.id === project.id)?.defence ?? null) : null;
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={c.subtitle} />
-      {message && <Alert tone="success">{message}</Alert>}
+      <Notify message={message} />
 
       {!project ? (
-        <EmptyState title={c.emptyTitle}><p>{c.emptyBody}</p></EmptyState>
+        <EmptyState title={c.emptyTitle} illustration="calendar" action={<Button href={c.dashboardHref}>{c.cancel}</Button>}>{c.emptyBody}</EmptyState>
       ) : (
         <>
           <Card title={c.readyCard}>
@@ -187,6 +189,6 @@ export function DefenceScheduling() {
           </Table>
         )}
       </Card>
-    </div>
+    </Stagger>
   );
 }

@@ -1,0 +1,45 @@
+.tour {
+  @apply fixed inset-0 z-[95];
+}
+.tour__blocker {
+  @apply absolute inset-0;
+}
+.tour__spot {
+  @apply fixed rounded-lg ring-2 ring-accent-text;
+  box-shadow: 0 0 0 100vmax var(--color-overlay);
+  pointer-events: none;
+}
+.tour__spot--none {
+  @apply ring-0;
+}
+.tour__card {
+  @apply fixed w-[22.5rem] rounded-xl border border-line bg-surface p-5 text-ink shadow-pop;
+}
+.tour__progress {
+  @apply text-xs font-bold uppercase tracking-wider text-accent-text;
+}
+.tour__title {
+  @apply mt-1 text-lg font-bold tracking-tight;
+}
+.tour__body {
+  @apply mt-1.5 text-sm text-ink-muted;
+}
+.tour__dots {
+  @apply mt-4 flex gap-1.5;
+}
+.tour__dot {
+  @apply h-1.5 w-1.5 rounded-full bg-line-strong;
+  transition: width var(--duration-base) var(--ease-out), background-color var(--duration-base) var(--ease-out);
+}
+.tour__dot--active {
+  @apply w-5 bg-accent;
+}
+.tour__actions {
+  @apply mt-4 flex items-center justify-between gap-3;
+}
+.tour__nav {
+  @apply flex items-center gap-2;
+}
+.tour__skip {
+  @apply cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-ink-muted underline-offset-2 hover:text-ink hover:underline;
+}

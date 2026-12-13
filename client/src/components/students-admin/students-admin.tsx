@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useActor } from "@/components/auth";
+import { Stagger } from "@/components/motion";
 import { Alert, Badge, Button, Card, Field, Loading, PageHeader, Table } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { studentsAdminContent as c } from "@/data/students-admin/students-admin-content";
 import { useAsync } from "@/hooks/use-async";
 import { useServices } from "@/hooks/use-services";
@@ -41,7 +43,7 @@ function PasswordsPanel({ report, onHide }: { report: ImportReport; onHide: () =
   };
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <Alert tone="warning" title={c.passwordsTitle}>{c.passwordsWarning}</Alert>
       <Table head={c.passwordColumns}>
         {rows.map((row) => (
@@ -54,11 +56,11 @@ function PasswordsPanel({ report, onHide }: { report: ImportReport; onHide: () =
       </Table>
       {note && <p className="students__hint" role="status">{note}</p>}
       <div className="form-actions">
-        <Button variant="primary" onClick={() => void copy()}>{c.copyAll}</Button>
+        <Button variant="primary" onClick={() => copy()}>{c.copyAll}</Button>
         <Button onClick={download}>{c.download}</Button>
         <Button variant="ghost" onClick={onHide}>{c.hidePasswords}</Button>
       </div>
-    </div>
+    </Stagger>
   );
 }
 
@@ -95,7 +97,7 @@ export function StudentsAdmin() {
     return { editions: all, enrolled, available: everyone.items.filter((s) => !enrolledIds.has(s.id) && s.active) };
   }, [editionId]);
 
-  if ((list.loading && !list.data) || (view.loading && !view.data)) return <Loading />;
+  if ((list.loading && !list.data) || (view.loading && !view.data)) return <Loading variant="table" />;
   if (list.error || !list.data) return <Alert tone="danger" title={c.loadError}>{list.error}</Alert>;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
@@ -216,9 +218,9 @@ export function StudentsAdmin() {
 
   const { items, totalElements, totalPages } = list.data;
   return (
-    <div className="stack">
-      <PageHeader title={c.title} subtitle={c.subtitle} />
-      {success && <Alert tone="success">{success}</Alert>}
+    <Stagger className="stack">
+      <PageHeader title={c.title} subtitle={c.subtitle} info={c.noSignUpInfo} />
+      <Notify message={success} />
       {failure && <Alert tone="danger">{failure}</Alert>}
 
       <Card title={c.editionCard}>
@@ -262,7 +264,7 @@ export function StudentsAdmin() {
                 <td>{student.username}</td>
                 <td><Badge tone={student.active ? "success" : "neutral"}>{student.active ? c.active : c.inactive}</Badge></td>
                 <td>
-                  <Button variant="ghost" aria-label={`${student.active ? c.deactivate : c.reactivate} ${student.fullName}`} onClick={() => void toggleActive(student.id, student.fullName, !student.active)}>
+                  <Button variant="ghost" aria-label={`${student.active ? c.deactivate : c.reactivate} ${student.fullName}`} onClick={() => toggleActive(student.id, student.fullName, !student.active)}>
                     {student.active ? c.deactivate : c.reactivate}
                   </Button>
                 </td>
@@ -283,7 +285,7 @@ export function StudentsAdmin() {
           <Field label={c.fields.fullName} error={errors.fullName} required>{({ id, invalid }) => input("fullName", id, invalid)}</Field>
           <Field label={c.fields.email} error={errors.email} required>{({ id, invalid }) => input("email", id, invalid)}</Field>
           <Field label={c.fields.username} error={errors.username} required>{({ id, invalid }) => input("username", id, invalid)}</Field>
-          <Field label={c.fields.password} hint={c.passwordHint} error={errors.password} required>{({ id, invalid }) => input("password", id, invalid, "password")}</Field>
+          <Field label={c.fields.password} hint={c.passwordHint} info={c.passwordInfo} error={errors.password} required>{({ id, invalid }) => input("password", id, invalid, "password")}</Field>
         </div>
         <div className="form-actions"><Button variant="primary" onClick={register}>{c.register}</Button></div>
       </Card>
@@ -298,7 +300,7 @@ export function StudentsAdmin() {
                 <tr key={student.id}>
                   <td>{student.studentNumber}</td>
                   <td>{student.fullName}</td>
-                  <td><Button variant="ghost" aria-label={`${c.remove} ${student.fullName}`} onClick={() => void unenrol(student.id, student.fullName)}>{c.remove}</Button></td>
+                  <td><Button variant="ghost" aria-label={`${c.remove} ${student.fullName}`} onClick={() => unenrol(student.id, student.fullName)}>{c.remove}</Button></td>
                 </tr>
               ))}
             </Table>
@@ -312,7 +314,7 @@ export function StudentsAdmin() {
                 </select>
               )}
             </Field>
-            <Button disabled={!toEnrol} onClick={() => void enrol()}>{c.enrolButton}</Button>
+            <Button disabled={!toEnrol} onClick={() => enrol()}>{c.enrolButton}</Button>
           </div>
         </Card>
       )}
@@ -344,7 +346,7 @@ export function StudentsAdmin() {
             <p className="students__hint">{c.summary(report.totalRows, report.created, report.skippedExisting, report.errors)}</p>
             {report.errors > 0 && <Alert tone="danger">{c.blocked}</Alert>}
             <div className="form-actions">
-              <Button variant="primary" disabled={busy || report.errors > 0} onClick={() => void commit()}>{busy ? c.committing : c.commit}</Button>
+              <Button variant="primary" busy={busy} disabled={report.errors > 0} onClick={() => commit()}>{busy ? c.committing : c.commit}</Button>
               <Button onClick={discard}>{c.discard}</Button>
             </div>
           </div>
@@ -352,6 +354,6 @@ export function StudentsAdmin() {
 
         {committed && committed.created > 0 && <PasswordsPanel report={committed} onHide={() => setCommitted(null)} />}
       </Card>
-    </div>
+    </Stagger>
   );
 }

@@ -1,0 +1,27 @@
+.palette {
+  @apply flex flex-col;
+}
+.palette__search {
+  @apply flex items-center gap-3 border-b border-line px-4 py-3.5 text-ink-muted;
+}
+.palette__input {
+  @apply flex-1 border-0 bg-transparent text-base text-ink outline-none placeholder:text-ink-faint;
+}
+.palette__list {
+  @apply max-h-80 overflow-y-auto p-2;
+}
+.palette__group {
+  @apply px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-wider text-ink-faint;
+}
+.palette__option {
+  @apply flex cursor-pointer items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-ink;
+}
+.palette__option--active {
+  @apply bg-accent-soft text-accent-text;
+}
+.palette__empty {
+  @apply px-3 py-6 text-center text-sm text-ink-muted;
+}
+.palette__footer {
+  @apply border-t border-line bg-surface-alt px-4 py-2 text-xs text-ink-faint;
+}

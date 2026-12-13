@@ -19,6 +19,10 @@ DATA_SOURCE=api npm run dev # same, against the real API (client dev server prox
 
 `scripts/client-e2e.sh up` starts the demo backend (docker, throwaway), `scripts/client-e2e.sh run` runs the browser lifecycle test, then `scripts/client-e2e.sh desktop` runs the **Electron app in api mode** (config file with the server URL) against it and checks, through `app://juryflow`: the login screen renders, an unauthenticated call is answered (CORS allows the app origin), sign-in works, the Students screen loads admin data, and a real `minutes.pdf` fetched by the page is written by the save bridge (`Content-Disposition` must be exposed by CORS). It needs the server's `CORS_ALLOWED_ORIGINS` to include `app://juryflow` (the default does). Screenshots go to `client/screenshots/e2e/desktop-*.png`.
 
+## Window
+
+The window is created hidden (in the colour of the splash, so nothing flashes white) and fades in once the first page is ready. It cannot be made smaller than 1200 x 700 (the page has no mobile layout). Its size, position and maximised state are remembered between runs in `window-state.json` in the user data folder (`%APPDATA%\JuryFlow\`); a position that is no longer on any display (an unplugged monitor) is forgotten and the window opens at its default size. The window title and the menu say "JuryFlow". The test drivers (`JURYFLOW_SMOKE`, `JURYFLOW_E2E`) always start from the default size, skip the fade and never write the file. The logic is in `src/window-state.cjs`, tested in `test/window-state.test.cjs`.
+
 ## Runtime configuration
 
 The app reads a JSON file, so one build can point to local, staging or production servers without rebuilding.

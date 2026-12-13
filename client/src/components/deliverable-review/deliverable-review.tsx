@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useActor } from "@/components/auth";
+import { Stagger } from "@/components/motion";
 import { Alert, Badge, Button, Card, EmptyState, Field, KeyValue, Loading, PageHeader } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { deliverableStatusContent } from "@/data/deliverable/deliverable-content";
 import { deliverableReviewContent as c } from "@/data/deliverable-review/deliverable-review-content";
 import { useAsync } from "@/hooks/use-async";
@@ -32,16 +34,16 @@ export function DeliverableReview() {
     return { awaiting, item };
   }, [actor.userId, submissionParam]);
 
-  if (view.loading) return <Loading />;
+  if (view.loading) return <Loading variant="detail" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { awaiting, item } = view.data;
   if (!item) {
     return (
-      <div className="stack">
+      <Stagger className="stack">
         <PageHeader title={c.title} />
-        <EmptyState title={c.emptyTitle}><div className="pt-3"><Button href={c.dashboardHref}>{c.back}</Button></div></EmptyState>
-      </div>
+        <EmptyState title={c.emptyTitle} illustration="inbox" action={<Button href={c.dashboardHref}>{c.back}</Button>}>{c.emptyBody}</EmptyState>
+      </Stagger>
     );
   }
 
@@ -70,9 +72,9 @@ export function DeliverableReview() {
   };
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={`${project.theme} - ${milestone.name}`} actions={<Badge tone={status.tone}>{status.label}</Badge>} />
-      {message && <Alert tone="success">{message}</Alert>}
+      <Notify message={message} />
       {failure && <Alert tone="danger">{failure}</Alert>}
 
       {awaiting.length > 1 && (
@@ -103,7 +105,7 @@ export function DeliverableReview() {
       </div>
 
       <div className="form-actions">
-        <Button onClick={() => void run(async () => { await saveFile(await deliverables.download(actor, submission.id)); }, c.downloaded)}>{c.download}</Button>
+        <Button onClick={() => run(async () => { await saveFile(await deliverables.download(actor, submission.id)); }, c.downloaded)}>{c.download}</Button>
       </div>
 
       <Card title={c.commentsCard}>
@@ -133,12 +135,12 @@ export function DeliverableReview() {
             </Field>
           </Card>
           <div className="form-actions">
-            <Button variant="primary" onClick={() => void run(() => deliverables.acknowledge(actor, submission.id), c.acknowledged)}>{c.acknowledge}</Button>
+            <Button variant="primary" onClick={() => run(() => deliverables.acknowledge(actor, submission.id), c.acknowledged)}>{c.acknowledge}</Button>
             <Button onClick={sendComment}>{c.sendComment}</Button>
             <Button variant="ghost" href={c.dashboardHref}>{c.back}</Button>
           </div>
         </>
       )}
-    </div>
+    </Stagger>
   );
 }

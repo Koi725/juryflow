@@ -41,6 +41,8 @@ function run(window, runtime) {
       const apiBaseUrl = runtime.config.apiBaseUrl;
 
       await waitFor(`document.querySelector("h1")?.textContent === "JuryFlow"`, "the login screen");
+      // The first-run guided tour would cover the screens: this profile switches it off.
+      await exec(`window.localStorage.setItem("juryflow.tour.disabled", "1")`);
       await shoot("desktop-01-login");
       steps.push("login screen rendered");
 

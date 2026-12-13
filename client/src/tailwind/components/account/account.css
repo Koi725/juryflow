@@ -1,14 +1,11 @@
 .account__form {
   @apply grid max-w-md grid-cols-1 gap-4;
 }
-.forced-password {
-  @apply flex min-h-screen items-start justify-center bg-canvas px-6 py-16;
-}
 .forced-password__panel {
-  @apply w-full max-w-lg;
+  @apply flex w-full flex-col gap-5;
 }
 .forced-password__title {
-  @apply text-2xl font-semibold text-ink;
+  @apply text-2xl font-bold tracking-tight text-ink;
 }
 .forced-password__lead {
   @apply pt-1 text-ink-muted;

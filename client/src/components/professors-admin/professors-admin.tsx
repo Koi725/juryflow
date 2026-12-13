@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { useActor } from "@/components/auth";
+import { Stagger } from "@/components/motion";
 import { Alert, Badge, Button, Card, Field, Loading, PageHeader, Table } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { professorsAdminContent as c } from "@/data/professors-admin/professors-admin-content";
 import { useAsync } from "@/hooks/use-async";
 import { useServices } from "@/hooks/use-services";
@@ -26,7 +28,7 @@ export function ProfessorsAdmin() {
 
   const list = useAsync(() => users.listAllProfessors(page, PAGE_SIZE), [page]);
 
-  if (list.loading && !list.data) return <Loading />;
+  if (list.loading && !list.data) return <Loading variant="table" />;
   if (list.error || !list.data) return <Alert tone="danger" title={c.loadError}>{list.error}</Alert>;
   const { items, totalElements, totalPages } = list.data;
 
@@ -72,9 +74,9 @@ export function ProfessorsAdmin() {
   );
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={c.subtitle} />
-      {success && <Alert tone="success">{success}</Alert>}
+      <Notify message={success} />
       {failure && <Alert tone="danger">{failure}</Alert>}
 
       <Card title={c.listCard}>
@@ -115,10 +117,10 @@ export function ProfessorsAdmin() {
             </Field>
           </div>
           <div className="form-actions">
-            <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? c.creating : c.create}</button>
+            <Button type="submit" variant="primary" busy={busy}>{busy ? c.creating : c.create}</Button>
           </div>
         </Card>
       </form>
-    </div>
+    </Stagger>
   );
 }

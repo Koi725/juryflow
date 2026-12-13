@@ -3,7 +3,7 @@ import { routes } from "@/data/app-shell/routes";
 export const gradingSheetContent = {
   title: "Jury grading sheet",
   emptyTitle: "You have no defence to grade",
-  emptyBody: "Defences appear here after their session was closed.",
+  emptyBody: "Defences appear here once a jury member closed the session record, and only for the three members of that jury. Until then there is nothing to grade.",
   pickLabel: "Defence",
   context: { edition: "Scale", grader: "You are grading as", state: "Project state", formula: "Formula" },
   scale: (min: number, max: number) => `${min} to ${max}`,
@@ -35,4 +35,5 @@ export const gradingSheetContent = {
   loadError: "The grading sheet could not be loaded",
   dashboardHref: routes.professorDashboard,
   minutesHref: routes.minutesPreview,
+  scoresInfo: "Score every student on every criterion, inside the criterion's scale. Saving keeps a draft; submitting locks your sheet. The final grade is the mean of the three jury members' grades.",
 };

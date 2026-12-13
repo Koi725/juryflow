@@ -10,4 +10,12 @@ export const loginContent = {
   demoTitle: "Demo accounts",
   demoHint: "Choose an account to fill in the form. The mock server accepts the demo password only.",
   failureTitle: "Sign in failed",
+  heroTitle: "From the first proposal to the final grade.",
+  heroPoints: ["Proposals, deliverables and deadlines in one place", "Defences, jury grading and signed minutes", "A clear history of every decision"],
+  noSignUp: "There is no sign-up here.",
+  noSignUpInfo: "Accounts are created by your course administrator. Ask them for your username and first password; you will choose your own at the first sign-in.",
+  lockoutTitle: "Too many attempts",
+  lockoutBody: "For your security, sign-in is paused for a moment. You can try again when the timer ends.",
+  lockoutTimer: (seconds: number) => `${seconds} seconds left`,
+  signingIn: "Signing in",
 };

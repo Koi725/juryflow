@@ -1,6 +1,9 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
+import { CountUp } from "@/components/motion";
+import { Stagger } from "@/components/motion";
 import { Alert, Card, EmptyState, Field, Loading, PageHeader, Table } from "@/components/ui";
 import { statusContent } from "@/data/status-badge/status-badge-content";
 import { editionComparisonContent as c } from "@/data/edition-comparison/edition-comparison-content";
@@ -13,17 +16,26 @@ import { WORKFLOW_STATES, type WorkflowState } from "@/types/project/project-typ
 
 /** Horizontal bars drawn with SVG attributes (no inline styles); the numbers stay readable next to every bar. */
 function BarChart({ label, rows, empty }: { label: string; rows: BarRow[]; empty: string }) {
+  const reduced = useReducedMotion();
   const max = Math.max(0, ...rows.map((row) => row.value));
   if (max === 0) return <p className="chart__empty">{empty}</p>;
   return (
     <ul className="chart" aria-label={label}>
-      {rows.map((row) => (
+      {rows.map((row, index) => (
         <li key={row.label} className="chart__row">
           <span className="chart__label">{row.label}</span>
           <svg className="chart__track" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
-            <rect className="chart__fill" x="0" y="0" height="10" width={(row.value / max) * 100} />
+            <motion.rect
+              className="chart__fill"
+              x="0"
+              y="0"
+              height="10"
+              initial={reduced ? false : { width: 0 }}
+              animate={{ width: (row.value / max) * 100 }}
+              transition={{ duration: 0.8, delay: 0.1 + index * 0.07, ease: [0.22, 1, 0.36, 1] }}
+            />
           </svg>
-          <span className="chart__value">{row.value}</span>
+          <span className="chart__value"><CountUp value={row.value} /></span>
         </li>
       ))}
     </ul>
@@ -55,21 +67,21 @@ export function EditionComparison() {
     return { courses, courseId, rows: courseId === null ? [] : await editions.compareEditions(courseId) };
   }, [chosen]);
 
-  if (view.loading && !view.data) return <Loading />;
+  if (view.loading && !view.data) return <Loading variant="table" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { courses, courseId, rows } = view.data;
   if (courses.length === 0) {
     return (
-      <div className="stack">
+      <Stagger className="stack">
         <PageHeader title={c.title} subtitle={c.subtitle} />
-        <EmptyState title={c.emptyTitle}><p>{c.emptyBody}</p></EmptyState>
-      </div>
+        <EmptyState title={c.emptyTitle} illustration="chart">{c.emptyBody}</EmptyState>
+      </Stagger>
     );
   }
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={c.subtitle} />
       <Field label={c.courseLabel}>
         {({ id }) => (
@@ -80,7 +92,7 @@ export function EditionComparison() {
       </Field>
 
       {rows.length === 0 ? (
-        <EmptyState title={c.noEditions} />
+        <EmptyState title={c.noEditions} illustration="calendar" />
       ) : (
         <>
           <Card title={c.tableCard}>
@@ -115,6 +127,6 @@ export function EditionComparison() {
           </div>
         </>
       )}
-    </div>
+    </Stagger>
   );
 }

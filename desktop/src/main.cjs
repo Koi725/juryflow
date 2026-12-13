@@ -2,12 +2,13 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell } = require("electron");
 const { APP_ORIGIN, mimeTypeOf, resolveAppFile } = require("./app-protocol.cjs");
-const { buildCsp, inlineScriptHashes } = require("./csp.cjs");
+const { buildCsp, inlineScriptHashes, inlineStyleAttributeHashes } = require("./csp.cjs");
 const { externalTarget, isAppUrl } = require("./navigation.cjs");
 const { loadRuntimeConfig } = require("./runtime-config.cjs");
 const { saveFile } = require("./save-file.cjs");
+const { BACKGROUND, FILE_NAME, MIN_SIZE, readWindowState, restoreWindowState, showWithFade, trackWindowState } = require("./window-state.cjs");
 
 app.setName("JuryFlow");
 
@@ -42,11 +43,12 @@ function registerAppProtocol() {
     const body = await fs.promises.readFile(file);
     const isHtml = file.endsWith(".html");
     const scriptHashes = isHtml ? inlineScriptHashes(body.toString("utf8")) : [];
+    const styleAttributeHashes = isHtml ? inlineStyleAttributeHashes(body.toString("utf8")) : [];
     return new Response(body, {
       headers: {
         ...headers,
         "Content-Type": mimeTypeOf(file),
-        "Content-Security-Policy": buildCsp({ apiBaseUrl: runtime.config.apiBaseUrl || "http://localhost:8080", scriptHashes }),
+        "Content-Security-Policy": buildCsp({ apiBaseUrl: runtime.config.apiBaseUrl || "http://localhost:8080", scriptHashes, styleAttributeHashes }),
       },
     });
   });
@@ -63,12 +65,18 @@ function openExternally(url) {
 }
 
 function createWindow() {
+  // The size and position of the last run (the default size the first time, or when the old screen is gone).
+  const stateFile = path.join(app.getPath("userData"), FILE_NAME);
+  // The test drivers always start from the default size and never write into the real profile.
+  const state = testHooks ? restoreWindowState(null, []) : readWindowState(stateFile, screen.getAllDisplays());
   const window = new BrowserWindow({
-    width: 1360,
-    height: 860,
-    minWidth: 1200,
-    minHeight: 700,
+    width: state.width,
+    height: state.height,
+    ...(state.x !== undefined && state.y !== undefined ? { x: state.x, y: state.y } : {}),
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     show: false,
+    backgroundColor: BACKGROUND,
     title: "JuryFlow",
     icon: path.join(__dirname, "..", "build", "icon.png"),
     webPreferences: {
@@ -82,7 +90,10 @@ function createWindow() {
     },
   });
   if (process.platform !== "darwin") window.removeMenu();
-  window.once("ready-to-show", () => window.show());
+  if (state.maximized) window.maximize();
+  if (!testHooks) trackWindowState(window, stateFile);
+  // Nothing is shown until the first page is ready, and then it fades in (the test drivers skip the fade).
+  window.once("ready-to-show", () => (testHooks ? window.show() : showWithFade(window)));
 
   // Links to other sites open in the system browser; the app window never leaves the app.
   window.webContents.setWindowOpenHandler(({ url }) => {

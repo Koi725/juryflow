@@ -34,4 +34,8 @@ export const deliverableSubmissionContent = {
   backHref: routes.projectDetail,
   proposalHref: routes.proposalForm,
   noProjectAction: "Submit a proposal",
+  noProjectWhy: "Work is submitted for a project, and a project exists only after a proposal. Submit your proposal first; deliverables open once a professor approves it.",
+  finalInfo: "The final submission belongs to the milestone of type Final. Intermediate milestones can be replaced until the supervisor acknowledges them; the defence is scheduled only after the final one.",
+  uploading: (name: string) => `Uploading ${name}...`,
+  uploadLabel: "Upload progress",
 };

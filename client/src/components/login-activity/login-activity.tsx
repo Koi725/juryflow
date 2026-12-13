@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useActor } from "@/components/auth";
+import { Stagger } from "@/components/motion";
 import { Alert, Badge, Button, Card, EmptyState, Loading, PageHeader, Table } from "@/components/ui";
 import { loginActivityContent as c } from "@/data/login-activity/login-activity-content";
 import { useAsync } from "@/hooks/use-async";
@@ -16,16 +17,16 @@ export function LoginActivity() {
   const [page, setPage] = useState(0);
   const list = useAsync(() => audit.listLogins(actor, page, PAGE_SIZE), [page]);
 
-  if (list.loading && !list.data) return <Loading />;
+  if (list.loading && !list.data) return <Loading variant="table" />;
   if (list.error || !list.data) return <Alert tone="danger" title={c.loadError}>{list.error}</Alert>;
   const { items, totalElements, totalPages } = list.data;
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={c.subtitle} />
       <Card title={c.card}>
         {items.length === 0 ? (
-          <EmptyState title={c.empty} />
+          <EmptyState title={c.empty} illustration="shield">{c.emptyBody}</EmptyState>
         ) : (
           <Table head={c.columns}>
             {items.map((attempt, index) => (
@@ -47,6 +48,6 @@ export function LoginActivity() {
           <Button variant="ghost" disabled={page + 1 >= totalPages} onClick={() => setPage(page + 1)}>{c.next}</Button>
         </div>
       </Card>
-    </div>
+    </Stagger>
   );
 }

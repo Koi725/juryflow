@@ -27,4 +27,5 @@ export const deliverableReviewContent = {
   closedNote: "This deliverable was acknowledged and is read-only.",
   loadError: "The submission could not be loaded",
   dashboardHref: routes.professorDashboard,
+  emptyBody: "A group you supervise shows up here when it submits a milestone or its final work. Deliverables you already acknowledged are no longer listed.",
 };

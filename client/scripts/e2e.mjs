@@ -78,6 +78,7 @@ let step = 0;
 /** A signed-in person: own browser context and page, started on the login screen. */
 async function signIn(label, username, password, { expectDashboard = true } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  await context.addInitScript(() => { try { window.localStorage.setItem("juryflow.tour.disabled", "1"); } catch { /* storage blocked */ } }); // the first-run tour would cover the screens
   const page = await context.newPage();
   page.on("pageerror", (error) => problems.push(`${label}: page error: ${error.message}`));
   page.on("response", (response) => {

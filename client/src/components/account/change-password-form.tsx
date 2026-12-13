@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth";
-import { Alert, Card, Field } from "@/components/ui";
+import { Button, Alert, Card, Field } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { accountContent as c } from "@/data/account/account-content";
 import { useServices } from "@/hooks/use-services";
 import { validateChangePassword } from "@/services/auth/auth-validation";
@@ -52,7 +53,7 @@ export function ChangePasswordForm({ title = c.passwordCard, onChanged }: { titl
 
   return (
     <form className="stack" onSubmit={submit} noValidate>
-      {done && <Alert tone="success">{c.success}</Alert>}
+      <Notify message={done ? c.success : null} />
       {failure && <Alert tone="danger">{failure}</Alert>}
       <Card title={title}>
         <div className="account__form">
@@ -61,7 +62,7 @@ export function ChangePasswordForm({ title = c.passwordCard, onChanged }: { titl
           <Field label={c.confirmation} error={errors.confirmation} required>{({ id, invalid }) => password("confirmation", id, invalid)}</Field>
         </div>
         <div className="form-actions">
-          <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? c.submitting : c.submit}</button>
+          <Button type="submit" variant="primary" busy={busy}>{busy ? c.submitting : c.submit}</Button>
         </div>
       </Card>
     </form>

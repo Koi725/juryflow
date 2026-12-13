@@ -62,4 +62,6 @@ export const editionAdminContent = {
   formula: "Grade formula",
   formulaText: "Weighted average of the criteria per jury member, then the average across jury members.",
   loadError: "The editions could not be loaded",
+  criteriaInfo: "The weights are percentages and must total exactly 100 before a jury can grade. Once any jury member has submitted a sheet, the criteria are locked: a new edition is needed to change them.",
+  milestoneTypeInfo: "Students submit the final work to the milestone of type Final; the defence can be scheduled only after that. Every edition needs one Final milestone.",
 };

@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useActor } from "@/components/auth";
 import { StatusBadge } from "@/components/status-badge";
+import { Stagger } from "@/components/motion";
 import { Alert, Button, Card, EmptyState, Field, KeyValue, Loading, PageHeader, Table } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { proposalReviewContent as c } from "@/data/proposal-review/proposal-review-content";
 import { statusContent } from "@/data/status-badge/status-badge-content";
 import { useAsync } from "@/hooks/use-async";
@@ -89,7 +91,7 @@ function DecisionForm({ project, professors, onDone }: { project: ProjectDetail;
         </Field>
       </Card>
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? c.submitting : c.submit}</button>
+        <Button type="submit" variant="primary" busy={busy}>{busy ? c.submitting : c.submit}</Button>
         <Button href={c.dashboardHref}>{c.cancel}</Button>
       </div>
     </form>
@@ -115,16 +117,16 @@ export function ProposalReview() {
     };
   }, [actor.userId, idParam]);
 
-  if (view.loading) return <Loading />;
+  if (view.loading) return <Loading variant="detail" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { pending, project, events, professors } = view.data;
   if (!project) {
     return (
-      <div className="stack">
+      <Stagger className="stack">
         <PageHeader title={c.title} />
-        <EmptyState title={c.emptyTitle}><div className="pt-3"><Button href={c.dashboardHref}>{c.cancel}</Button></div></EmptyState>
-      </div>
+        <EmptyState title={c.emptyTitle} illustration="inbox" action={<Button href={c.dashboardHref}>{c.cancel}</Button>}>{c.emptyBody}</EmptyState>
+      </Stagger>
     );
   }
 
@@ -140,9 +142,9 @@ export function ProposalReview() {
   };
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={project.theme} actions={<StatusBadge state={project.state} />} />
-      {message && <Alert tone="success">{message}</Alert>}
+      <Notify message={message} />
       {failure && <Alert tone="danger">{failure}</Alert>}
 
       {pending.length > 1 && (
@@ -199,6 +201,6 @@ export function ProposalReview() {
       {project.state !== "PROPOSED" && project.state !== "UNDER_EVALUATION" && (
         <Alert tone="neutral" title={c.readOnlyTitle}>{c.readOnlyBody(statusContent[project.state].label)}</Alert>
       )}
-    </div>
+    </Stagger>
   );
 }

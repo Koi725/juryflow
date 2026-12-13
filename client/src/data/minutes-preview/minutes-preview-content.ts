@@ -5,7 +5,7 @@ export const minutesPreviewContent = {
   title: "Jury minutes preview",
   subtitle: "Review the minutes, download the official PDF, or print this page. The PDF is a draft until every jury member has graded.",
   emptyTitle: "No minutes available",
-  emptyBody: "Minutes are available after the defence session was closed.",
+  emptyBody: "Minutes are created when the defence session is closed, and stay a draft until all three jury members have graded. No defence has reached that point yet.",
   pickLabel: "Defence",
   institution: "Institution name",
   heading: "Defence minutes",
@@ -37,4 +37,5 @@ export const minutesPreviewContent = {
   back: "Back to dashboard",
   loadError: "The minutes could not be loaded",
   dashboardHref: routes.professorDashboard,
+  draftInfo: "Grades are only provisional until all three jury members have submitted their scores. The PDF carries a draft mark until then, and the project cannot be closed.",
 };

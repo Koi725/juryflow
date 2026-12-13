@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useActor } from "@/components/auth";
+import { Stagger } from "@/components/motion";
 import { Alert, Button, Card, EmptyState, Field, Loading, PageHeader, Table } from "@/components/ui";
 import { proposalFormContent as c } from "@/data/proposal-form/proposal-form-content";
 import { useAsync } from "@/hooks/use-async";
@@ -75,7 +76,7 @@ function ProposalEditor({ authorId, editionId, existing, candidates }: EditorPro
         </Field>
       </Card>
 
-      <Card title={c.groupCard}>
+      <Card title={c.groupCard} info={c.groupInfo}>
         <p className="proposal__hint">{c.groupHint}</p>
         <Table head={c.columns}>
           {memberIds.map((id) => {
@@ -126,9 +127,9 @@ function ProposalEditor({ authorId, editionId, existing, candidates }: EditorPro
       </Card>
 
       <div className="form-actions">
-        <button type="submit" className="btn btn--primary" disabled={busy}>
+        <Button type="submit" variant="primary" busy={busy}>
           {busy ? c.submitting : editing ? c.submitEdit : c.submitNew}
-        </button>
+        </Button>
         <Button href={c.cancelHref}>{c.cancel}</Button>
       </div>
     </form>
@@ -144,22 +145,22 @@ export function ProposalForm() {
     return { project, editionId, candidates: await projects.listCandidateMembers(actor, editionId) };
   }, [actor.userId]);
 
-  if (view.loading) return <Loading />;
+  if (view.loading) return <Loading variant="form" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { project, candidates, editionId } = view.data;
   const blocked = project !== null && project.state !== "CHANGES_REQUESTED";
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={project ? c.titleEdit : c.titleNew} subtitle={c.subtitle} />
       {blocked ? (
-        <EmptyState title={c.blockedTitle}>
+        <EmptyState title={c.blockedTitle} illustration="lock" action={<Button variant="primary" href={c.projectHref}>{c.blockedAction}</Button>}>
           <p>{c.blockedBody}</p>
-          <div className="pt-3"><Button variant="primary" href={c.projectHref}>{c.blockedAction}</Button></div>
+          <p>{c.blockedWhy}</p>
         </EmptyState>
       ) : (
         <ProposalEditor authorId={actor.userId} editionId={editionId} existing={project} candidates={candidates} />
       )}
-    </div>
+    </Stagger>
   );
 }

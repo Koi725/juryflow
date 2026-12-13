@@ -14,8 +14,10 @@ describe("ProjectDetail", () => {
     expect(await screen.findByRole("heading", { level: 1, name: c.title })).toBeInTheDocument();
     expect(await screen.findByText("Smart campus occupancy monitor", { selector: "p" })).toBeInTheDocument();
 
-    const current = screen.getByRole("listitem", { current: "step" });
-    expect(current).toHaveTextContent("In progress");
+    // Two lists mark a current step: the lifecycle stepper and the status timeline.
+    const [stepper, timeline] = screen.getAllByRole("listitem", { current: "step" });
+    expect(stepper).toHaveTextContent("Deliverables");
+    expect(timeline).toHaveTextContent("In progress");
 
     const history = within(screen.getByRole("heading", { name: c.history }).closest("section")!);
     expect(history.getByText("Submitted proposal")).toBeInTheDocument();

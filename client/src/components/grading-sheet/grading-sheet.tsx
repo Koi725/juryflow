@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useActor } from "@/components/auth";
 import { StatusBadge } from "@/components/status-badge";
+import { Stagger } from "@/components/motion";
 import { Alert, Button, Card, EmptyState, Field, KeyValue, Loading, PageHeader, Table } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { gradingSheetContent as c } from "@/data/grading-sheet/grading-sheet-content";
 import { useAsync } from "@/hooks/use-async";
 import { useNumberParam } from "@/hooks/use-query-param";
@@ -57,14 +59,14 @@ function SheetEditor({ sheet, onChanged }: { sheet: GradingSheet; onChanged: (me
 
   const shown = { ...liveErrors, ...errors };
   return (
-    <div className="stack">
+    <Stagger className="stack">
       {failure && <Alert tone="danger">{failure}</Alert>}
       {mine?.submitted && <Alert tone="neutral">{c.lockedNote}</Alert>}
       {!mine && <Alert tone="neutral">{c.readOnlyNote}</Alert>}
       {errors.sheet && <Alert tone="danger">{errors.sheet}</Alert>}
 
       {mine && (
-        <Card title={c.scoresCard}>
+        <Card title={c.scoresCard} info={c.scoresInfo}>
           <Table head={[c.criterion, c.weight, ...sheet.students.map((s) => s.fullName)]}>
             {sheet.criteria.map((criterion) => (
               <tr key={criterion.id}>
@@ -130,14 +132,14 @@ function SheetEditor({ sheet, onChanged }: { sheet: GradingSheet; onChanged: (me
       <div className="form-actions">
         {editable && (
           <>
-            <Button variant="primary" disabled={busy} onClick={() => void run(true)}>{busy ? c.submitting : c.submit}</Button>
-            <Button disabled={busy} onClick={() => void run(false)}>{c.saveDraft}</Button>
+            <Button variant="primary" busy={busy} onClick={() => run(true)}>{busy ? c.submitting : c.submit}</Button>
+            <Button disabled={busy} onClick={() => run(false)}>{c.saveDraft}</Button>
           </>
         )}
         <Button href={`${c.minutesHref}?id=${sheet.projectId}`}>{c.minutes}</Button>
         <Button variant="ghost" href={c.dashboardHref}>{c.back}</Button>
       </div>
-    </div>
+    </Stagger>
   );
 }
 
@@ -155,23 +157,23 @@ export function GradingSheetScreen() {
     return { juries: eligible, sheet: id ? await grading.getSheet(actor, id) : null };
   }, [actor.userId, idParam]);
 
-  if (view.loading && !view.data) return <Loading />;
+  if (view.loading && !view.data) return <Loading variant="form" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { juries, sheet } = view.data;
   if (!sheet) {
     return (
-      <div className="stack">
+      <Stagger className="stack">
         <PageHeader title={c.title} />
-        <EmptyState title={c.emptyTitle}><p>{c.emptyBody}</p></EmptyState>
-      </div>
+        <EmptyState title={c.emptyTitle} illustration="gavel" action={<Button href={c.dashboardHref}>{c.back}</Button>}>{c.emptyBody}</EmptyState>
+      </Stagger>
     );
   }
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={sheet.projectTitle} actions={<StatusBadge state={sheet.projectState} />} />
-      {message && <Alert tone="success">{message}</Alert>}
+      <Notify message={message} />
       {juries.length > 1 && (
         <Field label={c.pickLabel}>
           {({ id }) => (
@@ -195,6 +197,6 @@ export function GradingSheetScreen() {
           view.reload();
         }}
       />
-    </div>
+    </Stagger>
   );
 }

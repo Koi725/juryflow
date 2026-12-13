@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useActor, useAuth } from "@/components/auth";
 import { StatusBadge } from "@/components/status-badge";
-import { Alert, Card, Loading, PageHeader, Table } from "@/components/ui";
+import { Stagger } from "@/components/motion";
+import { ClipboardCheck, Gavel, Hourglass, Users } from "lucide-react";
+import { Alert, Card, EmptyState, KpiGrid, Loading, PageHeader, Table, Button } from "@/components/ui";
 import { professorDashboardContent as c } from "@/data/professor-dashboard/professor-dashboard-content";
 import { useAsync } from "@/hooks/use-async";
 import { useServices } from "@/hooks/use-services";
@@ -27,7 +29,7 @@ export function ProfessorDashboard() {
     return { pending, supervised, awaiting, juries, active };
   }, [actor.userId]);
 
-  if (view.loading) return <Loading />;
+  if (view.loading) return <Loading variant="cards" />;
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { pending, supervised, awaiting, juries, active } = view.data;
@@ -42,12 +44,21 @@ export function ProfessorDashboard() {
   };
 
   return (
-    <div className="stack">
+    <Stagger className="stack">
       <PageHeader title={c.title} subtitle={c.welcome(user?.fullName ?? "")} />
+
+      <KpiGrid
+        items={[
+          { label: c.kpis.pending, value: pending.length, icon: ClipboardCheck, tone: "accent", note: c.kpis.pendingNote },
+          { label: c.kpis.supervised, value: supervised.length, icon: Users, tone: "info", note: c.kpis.supervisedNote },
+          { label: c.kpis.waiting, value: supervised.reduce((total, item) => total + waitingFor(item).length, 0), icon: Hourglass, tone: "warning", note: c.kpis.waitingNote },
+          { label: c.kpis.juries, value: juries.length, icon: Gavel, tone: "success", note: c.kpis.juriesNote },
+        ]}
+      />
 
       <Card title={c.pendingCard}>
         {pending.length === 0 ? (
-          <p>{c.pendingEmpty}</p>
+          <EmptyState title={c.pendingEmpty} illustration="inbox">{c.pendingWhy}</EmptyState>
         ) : (
           <Table head={c.pendingColumns}>
             {pending.map((project) => (
@@ -64,7 +75,7 @@ export function ProfessorDashboard() {
 
       <Card title={c.supervisedCard}>
         {supervised.length === 0 ? (
-          <p>{c.supervisedEmpty}</p>
+          <EmptyState title={c.supervisedEmpty} illustration="people">{c.supervisedWhy}</EmptyState>
         ) : (
           <Table head={c.supervisedColumns}>
             {supervised.map((item) => {
@@ -91,7 +102,7 @@ export function ProfessorDashboard() {
       {actor.admin && (
         <Card title={c.activeCard}>
           {active.length === 0 ? (
-            <p>{c.activeEmpty}</p>
+            <EmptyState title={c.activeEmpty} illustration="chart">{c.activeWhy}</EmptyState>
           ) : (
             <Table head={c.activeColumns}>
               {active.map((project) => (
@@ -109,7 +120,7 @@ export function ProfessorDashboard() {
 
       <Card title={c.juriesCard}>
         {juries.length === 0 ? (
-          <p>{c.juriesEmpty}</p>
+          <EmptyState title={c.juriesEmpty} illustration="gavel" action={<Button variant="secondary" href={c.schedulingHref}>{c.juriesAction}</Button>}>{c.juriesWhy}</EmptyState>
         ) : (
           <Table head={c.juriesColumns}>
             {juries.map(({ defence, project }) => {
@@ -131,6 +142,6 @@ export function ProfessorDashboard() {
           </Table>
         )}
       </Card>
-    </div>
+    </Stagger>
   );
 }

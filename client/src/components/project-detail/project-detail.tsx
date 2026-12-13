@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useActor } from "@/components/auth";
 import { StatusBadge } from "@/components/status-badge";
 import { SupervisorReassignment } from "./supervisor-reassignment";
+import { WhatHappensNext, WorkflowStepper } from "./workflow-stepper";
+import { Stagger, StaggerItem } from "@/components/motion";
 import { Alert, Badge, Button, Card, EmptyState, KeyValue, Loading, PageHeader, Table } from "@/components/ui";
 import { ConflictError } from "@/services/common/service-errors";
 import { deliverableStatusContent } from "@/data/deliverable/deliverable-content";
@@ -49,26 +51,26 @@ export function ProjectDetailScreen() {
     }
   }, [actor.userId, requestedId]);
 
-  if (view.loading && !view.data) return <Loading />; // a reload keeps the screen (and its messages) in place
+  if (view.loading && !view.data) return <Loading variant="detail" />; // a reload keeps the screen (and its messages) in place
   if (view.error || !view.data) return <Alert tone="danger" title={c.loadError}>{view.error}</Alert>;
 
   const { project, rows, events, edition, grade, professors } = view.data;
   const isStudent = actor.role === "STUDENT";
   if (!project) {
     return (
-      <div className="stack">
+      <Stagger className="stack">
         <PageHeader title={c.title} />
-        <EmptyState title={c.noProjectTitle}>
-          <div className="pt-3"><Button variant="primary" href={c.proposalHref}>{c.noProjectAction}</Button></div>
+        <EmptyState title={c.noProjectTitle} illustration="document" action={<Button variant="primary" href={c.proposalHref}>{c.noProjectAction}</Button>}>
+          {c.noProjectWhy}
         </EmptyState>
-      </div>
+      </Stagger>
     );
   }
 
   const now = clock.now();
   return (
-    <div className="stack">
-      <PageHeader title={c.title} subtitle={project.theme} actions={<StatusBadge state={project.state} />} />
+    <Stagger className="stack">
+      <PageHeader title={c.title} subtitle={project.theme} actions={<StatusBadge state={project.state} focusable />} />
 
       {project.state === "CHANGES_REQUESTED" && (
         <Alert tone="warning" title={c.changesTitle}>
@@ -78,16 +80,19 @@ export function ProjectDetailScreen() {
       )}
       {project.state === "REJECTED" && <Alert tone="danger" title={c.rejectedTitle}>{project.reviewComment}</Alert>}
 
+      <WorkflowStepper state={project.state} />
+      <WhatHappensNext state={project.state} />
+
       <div className="row">
         <Card title={c.status}>
-          <ol className="timeline">
+          <Stagger as="ol" className="timeline">
             {timelineSteps(project.state).map((step) => (
-              <li key={step.state} className={`timeline__step timeline__step--${step.status}`} aria-current={step.status === "current" ? "step" : undefined}>
+              <StaggerItem as="li" key={step.state} className={`timeline__step timeline__step--${step.status}`} aria-current={step.status === "current" ? "step" : undefined}>
                 <span className="timeline__dot" aria-hidden="true" />
                 {statusContent[step.state].label}
-              </li>
+              </StaggerItem>
             ))}
-          </ol>
+          </Stagger>
         </Card>
         <Card title={c.summary}>
           <KeyValue
@@ -166,6 +171,6 @@ export function ProjectDetailScreen() {
         </Table>
         <p className="history__note">{c.historyNote}</p>
       </Card>
-    </div>
+    </Stagger>
   );
 }

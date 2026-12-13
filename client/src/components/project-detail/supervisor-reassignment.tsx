@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Card, Field, Button } from "@/components/ui";
+import { Notify } from "@/components/toast";
 import { projectDetailContent as c } from "@/data/project-detail/project-detail-content";
 import { useServices } from "@/hooks/use-services";
 import { errorMessage, fieldErrorsOf } from "@/services/common/service-errors";
@@ -46,7 +47,7 @@ export function SupervisorReassignment({ actor, project, professors, onChanged }
   return (
     <Card title={c.supervisor.card}>
       <p>{c.supervisor.current(project.supervisor?.fullName ?? c.noSupervisor)}</p>
-      {message && <Alert tone="success">{message}</Alert>}
+      <Notify message={message} />
       {failure && <Alert tone="danger">{failure}</Alert>}
       {open ? (
         <div className="supervisor__form">
@@ -58,7 +59,7 @@ export function SupervisorReassignment({ actor, project, professors, onChanged }
               </select>
             )}
           </Field>
-          <Button variant="primary" disabled={busy} onClick={save}>{busy ? c.supervisor.submitting : c.supervisor.submit}</Button>
+          <Button variant="primary" busy={busy} onClick={save}>{busy ? c.supervisor.submitting : c.supervisor.submit}</Button>
         </div>
       ) : (
         <p className="supervisor__locked">{c.supervisor.locked}</p>
