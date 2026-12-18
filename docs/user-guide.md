@@ -1,6 +1,6 @@
 # User guide
 
-How to use JuryFlow as a student, as a professor (supervisor or jury member) and as an administrator. Button and heading names are the ones on the screens. Terms are explained in the [glossary](glossary.md); the exact rules and error codes are in [domain.md](domain.md) and [api.md](api.md). The screenshots are the ones kept in `client-fx/screenshots/` (taken by `scripts/fx-capture.sh`; TODO: the images appear after the final capture run).
+How to use JuryFlow as a student, as a professor (supervisor or jury member) and as an administrator. Button and heading names are the ones on the screens. Terms are explained in the [glossary](glossary.md); the exact rules and error codes are in [domain.md](domain.md) and [api.md](api.md). The screenshots are the ones kept in `client-fx/screenshots/` (taken by `scripts/fx-capture.sh` against the demo server: the main set is in `client-fx/screenshots/`, role-specific views in `client-fx/screenshots/extra/`, long pages at full height in `client-fx/screenshots/full/`).
 
 ## Contents
 
@@ -84,7 +84,7 @@ Shows your project (theme, status, supervisor, group, next deadline), the table 
 3. Under "Group members", pick students in **Add a student** and click **Add member**. You are already in the group. The list only offers students who are enrolled in your edition, active, and not already in a project.
 4. Click **Submit proposal**.
 
-![Proposal form](../client-fx/screenshots/03-proposal-form.png)
+![Proposal form](../client-fx/screenshots/extra/student-proposal-form.png)
 
 Rules: the group has 2 to 5 different students; a student can be in only one project per edition. If you already have a project, the form says "You already have a project" and offers **Open my project**.
 
@@ -120,6 +120,8 @@ To replace a file, choose the milestone again and click **Replace submission**. 
 - Submitting the first deliverable moves the project from *Supervisor assigned* to *In progress*; submitting the final one moves it to *Final submitted*.
 
 ### Task: read your final grade
+
+![Closed project with the final grade](../client-fx/screenshots/extra/student-closed-project.png)
 
 When the project is **Closed**, **Project** shows the card "Your final grade" with your own grade out of 20 and the closing date. Before that it says the grade is available after the project is closed. The grade is yours alone: nothing about the other students or about each jury member's scores is shown. Grades are individual, so members of one group can have different grades.
 
@@ -190,7 +192,7 @@ Rules: the defence must be in the future; the project must be *Final submitted* 
 4. Write a note on each student's behaviour (optional, up to 1000 characters).
 5. Click **Save record** as often as you need. When the defence is over, click **Close session**.
 
-![Defence session record](../client-fx/screenshots/11-defence-session.png)
+![Defence session record](../client-fx/screenshots/extra/jury-session-fill-in.png)
 
 Rules: closing needs at least one student and one jury member marked present; a closed record cannot be changed; closing moves the project to *Defended*.
 
@@ -200,7 +202,7 @@ Rules: closing needs at least one student and one jury member marked present; a 
 2. Enter a score for each cell. The score must be inside the criterion's scale. **Save draft** keeps your work without locking it.
 3. When every cell is filled, click **Submit my scores**. Your sheet is locked.
 
-![Grading sheet](../client-fx/screenshots/12-grading-sheet.png)
+![Grading sheet](../client-fx/screenshots/extra/jury-grading-fill-in.png)
 
 You see your own sheet and the sheets of members who already submitted; the final grade shown is provisional until all three have submitted. When the third member submits, the project becomes *Graded* and the final grades are stored for good.
 
@@ -286,7 +288,7 @@ Rules: you cannot remove your own administrator rights; the last active administ
 
 Open the project (from the dashboard card "Projects in progress (administrator)"). In the "Supervisor" card choose a professor in **New supervisor** and click **Reassign supervisor**. The change is recorded in the history and the new supervisor can review at once.
 
-![Supervisor reassignment](../client-fx/screenshots/14-project-staff.png)
+![Supervisor reassignment](../client-fx/screenshots/extra/admin-project-supervisor.png)
 
 Rules: possible only while a supervisor exists and the defence is not scheduled (states *Supervisor assigned*, *In progress* and *Final submitted*); the new supervisor must be an active professor other than the current one. If someone schedules the defence at the same moment, one of the two actions waits for the other, and a reassignment that comes second is refused.
 
