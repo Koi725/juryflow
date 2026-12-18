@@ -10,13 +10,13 @@ Every suite, what it covers, how to run it, and the results of the last full run
 | JavaFX lifecycle e2e | `./scripts/fx-e2e.sh` | **10 passed**, 0 failed, 0 skipped, 2026-12-18, real server on port 8091, throwaway PostgreSQL 16 database, through the service classes |
 | JavaFX UI tests (TestFX, headless) | `cd client-fx && ./mvnw test` | **11 passed**: `LoginFlowTest` 5, `ShellNavigationTest` 6 (screens of the role pages not covered yet: their FXML was not merged when this was written) |
 | JavaFX screenshots | `./scripts/fx-capture.sh` | dry run passed (19 PNG, 1440 x 900), but most screens were still placeholders; **final run pending** |
-| Windows installer | TODO(Agent C) | not run by this branch |
+| Windows installer (CI workflow `windows-installer.yml`) | build, silent install, `JuryFlowSmoke`, silent uninstall on `windows-latest` | **not run by this branch** (needs Windows and WiX); TODO: result of the first Windows CI run |
 | Workflow files | `actionlint .github/workflows/*.yml` | no findings (rerun 2026-12-13) |
 | Compose smoke (the CI job `compose-smoke`) | `./scripts/compose-smoke.sh` | not rerun in the 2026-12-13 pass (passed on 2026-11-08): health, login as `ana` and `marta`, dump, restore into a fresh volume, health and login again |
 | Demo scripts | `./scripts/demo-up.sh`, `./scripts/demo-down.sh`, `./scripts/demo-down.sh --reset` | not rerun as a suite in the 2026-12-13 pass (passed on 2026-11-08; `demo-up.sh` and `demo-down.sh --reset` ran inside the delivery package build): start, rerun, stop with data kept, reset, restart with a custom `DEMO_PASSWORD`, refusal of a different password on existing data |
 | Delivery package | `./scripts/package-delivery.sh` | **passed** (run with `ALLOW_DIRTY=1`, source ZIP from `HEAD` 8e8a222): product archive 24,787,385 bytes, installer archive 121,922,103 bytes; the checksums in the archives and in `SHA256SUMS` verified |
 
-The server rows are unchanged from the 1.1.0 pass (the server was not modified for 1.2.0). The Electron/Next.js client and its suites (Vitest, desktop shell, Playwright e2e, installed-app smoke) are removed together with `client/` and `desktop/`; their last results are in the git history of this file.
+The server rows are unchanged from the 1.1.0 pass (the server was not modified for 1.2.0). The previous web and desktop client suites were removed with the old client; their last results are in the git history of this file.
 
 ## Server (`server/`)
 
@@ -56,7 +56,9 @@ Real result of the last run (2026-12-18): `Tests run: 10, Failures: 0, Errors: 0
 
 ## Windows installer
 
-TODO(Agent C): how the installer is built and smoke-tested, and what was and was not run.
+`.github/workflows/windows-installer.yml` (tags `v*`, manual dispatch, pull requests touching `client-fx/`) on `windows-latest`: installs WiX 3 if missing, runs `build-installer.ps1`, uploads the msi, starts the runner's PostgreSQL and creates a throwaway role and database, installs the msi silently (per user), checks that `JuryFlow.exe`, `JuryFlowSmoke.exe`, `runtime\bin\java.exe`, `server\juryflow-server.jar` and `juryflow.properties` exist, runs `JuryFlowSmoke.exe` in local mode with a temporary config (`JURYFLOW_CONFIG`) and requires a `SMOKE OK ... UP` line and no leftover server process, uninstalls silently and checks the folder is gone; logs are uploaded. `ci.yml` has the `client-fx` job (`./mvnw -B verify`, headless) and the `server` job.
+
+**Checked by me:** the workflow YAML was read, not executed. `build-installer.sh` (app-image dry run on macOS/Linux) exists but I did not run it. **Not checked:** the msi build, the silent install and uninstall, the smoke run on Windows, and `-PerMachine`. TODO: add the run id and result once the Windows run has passed.
 
 ## Demo, compose and delivery scripts
 
