@@ -830,3 +830,67 @@
     -fx-font-size: 15px;
     -fx-font-weight: bold;
 }
+
+/* == defence and admin screens == */
+
+.pick-list {
+    -fx-spacing: 8;
+}
+
+.pick-row {
+    -fx-background-color: -jf-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -jf-line;
+    -fx-border-radius: 10;
+    -fx-padding: 12 16;
+}
+
+.score-grid {
+    -fx-hgap: 0;
+    -fx-vgap: 0;
+}
+
+.score-head {
+    -fx-background-color: -jf-surface-soft;
+    -fx-border-color: transparent transparent -jf-line transparent;
+    -fx-padding: 10 14;
+    -fx-spacing: 2;
+    -fx-alignment: center-left;
+}
+
+.score-head-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -jf-ink-soft;
+}
+
+.score-student {
+    -fx-padding: 8 14;
+    -fx-alignment: center-left;
+    -fx-border-color: transparent transparent #f1f5f9 transparent;
+}
+
+.score-cell {
+    -fx-padding: 6 10;
+    -fx-alignment: center-left;
+    -fx-spacing: 2;
+    -fx-border-color: transparent transparent #f1f5f9 transparent;
+}
+
+.score-input {
+    -fx-pref-width: 90px;
+    -fx-alignment: center-right;
+}
+
+.score-grade {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -jf-accent-dark;
+    -fx-padding: 8 14;
+    -fx-alignment: center-right;
+    -fx-border-color: transparent transparent #f1f5f9 transparent;
+}
+
+.score-grade-empty {
+    -fx-text-fill: -jf-muted;
+    -fx-font-weight: normal;
+}
