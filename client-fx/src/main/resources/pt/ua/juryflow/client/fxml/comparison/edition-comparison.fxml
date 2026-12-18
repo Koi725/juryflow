@@ -32,16 +32,16 @@
         <HBox spacing="18">
             <VBox styleClass="card" HBox.hgrow="ALWAYS">
                 <Label text="Grade distribution (students)" styleClass="card-title"/>
-                <BarChart fx:id="gradeChart" animated="false" legendVisible="true" prefHeight="320">
+                <BarChart fx:id="gradeChart" animated="false" legendVisible="true" minHeight="380" prefHeight="380">
                     <xAxis><CategoryAxis/></xAxis>
-                    <yAxis><NumberAxis minorTickVisible="false" tickUnit="1" forceZeroInRange="true"/></yAxis>
+                    <yAxis><NumberAxis minorTickVisible="false" minorTickCount="0" tickUnit="1" forceZeroInRange="true"/></yAxis>
                 </BarChart>
             </VBox>
             <VBox styleClass="card" HBox.hgrow="ALWAYS">
                 <Label text="Projects by state" styleClass="card-title"/>
-                <BarChart fx:id="stateChart" animated="false" legendVisible="true" prefHeight="320">
+                <BarChart fx:id="stateChart" animated="false" legendVisible="true" minHeight="380" prefHeight="380">
                     <xAxis><CategoryAxis/></xAxis>
-                    <yAxis><NumberAxis minorTickVisible="false" tickUnit="1" forceZeroInRange="true"/></yAxis>
+                    <yAxis><NumberAxis minorTickVisible="false" minorTickCount="0" tickUnit="1" forceZeroInRange="true"/></yAxis>
                 </BarChart>
             </VBox>
         </HBox>

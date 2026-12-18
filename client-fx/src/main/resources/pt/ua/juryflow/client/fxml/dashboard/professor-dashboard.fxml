@@ -9,6 +9,7 @@
     <VBox styleClass="page-header">
         <Label fx:id="title" text="Dashboard" styleClass="page-title"/>
         <Label text="What needs your attention." styleClass="page-subtitle"/>
+        <Label fx:id="zoneHint" styleClass="field-hint"/>
     </VBox>
 
     <HBox fx:id="stats" spacing="14"/>

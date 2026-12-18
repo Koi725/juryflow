@@ -37,6 +37,7 @@ public class EditionComparisonController extends BaseController {
     @Override
     public void onShow(Object param) {
         ScreenKit.fit(metrics);
+        ScreenKit.placeholder(metrics, "Nothing to compare", "This course has no editions yet.");
         coursePicker.setConverter(new StringConverter<>() {
             @Override
             public String toString(CourseChoice choice) {
@@ -102,8 +103,7 @@ public class EditionComparisonController extends BaseController {
         rows.add(row("Days to approval (average)", editions, e -> e.averageDaysToApproval() == null ? Formats.EMPTY
                 : String.format(java.util.Locale.UK, "%.1f", e.averageDaysToApproval())));
         rows.add(row("Final grade (average, 0 to 20)", editions, e -> Formats.grade(e.averageFinalGrade())));
-        metrics.setItems(FXCollections.observableArrayList(rows));
-        metrics.setPrefHeight(60 + 38.0 * rows.size());
+        ScreenKit.fill(metrics, rows);
 
         gradeChart.getData().clear();
         for (EditionComparisonResponse e : editions) {
@@ -125,6 +125,38 @@ public class EditionComparisonController extends BaseController {
             states.forEach(s -> series.getData().add(new XYChart.Data<>(label(s), e.projects().byState().getOrDefault(s, 0L))));
             stateChart.getData().add(series);
         }
+        integerAxis(gradeChart);
+        integerAxis(stateChart);
+    }
+
+    /** Whole-number ticks only: fixed bounds from the largest count, a step of 1 or more, no minor ticks. */
+    private static void integerAxis(BarChart<String, Number> chart) {
+        long max = 0;
+        for (XYChart.Series<String, Number> series : chart.getData()) {
+            for (XYChart.Data<String, Number> point : series.getData()) {
+                max = Math.max(max, point.getYValue().longValue());
+            }
+        }
+        javafx.scene.chart.NumberAxis axis = (javafx.scene.chart.NumberAxis) chart.getYAxis();
+        long step = Math.max(1, (long) Math.ceil(max / 8.0));
+        long upper = Math.max(step, ((max + step - 1) / step) * step);
+        axis.setAutoRanging(false);
+        axis.setLowerBound(0);
+        axis.setUpperBound(upper);
+        axis.setTickUnit(step);
+        axis.setMinorTickCount(0);
+        axis.setMinorTickVisible(false);
+        axis.setTickLabelFormatter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(Number value) {
+                return String.valueOf(value.longValue());
+            }
+
+            @Override
+            public Number fromString(String text) {
+                return Long.parseLong(text);
+            }
+        });
     }
 
     private static String label(String state) {

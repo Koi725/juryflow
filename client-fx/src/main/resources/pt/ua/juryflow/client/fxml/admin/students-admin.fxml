@@ -26,7 +26,6 @@
             <Label fx:id="editionHint" styleClass="field-hint"/>
         </HBox>
         <TableView fx:id="enrolledTable" fixedCellSize="44" prefHeight="200"/>
-        <VBox fx:id="enrolledEmpty" managed="false" visible="false"/>
     </VBox>
 
     <VBox styleClass="card, card-accent">
@@ -100,7 +99,6 @@
             <Button text="Search" onAction="#onSearch" styleClass="button"/>
         </HBox>
         <TableView fx:id="studentsTable" fixedCellSize="44" prefHeight="360"/>
-        <VBox fx:id="studentsEmpty" managed="false" visible="false"/>
         <HBox styleClass="toolbar">
             <Button fx:id="previousButton" text="Previous" onAction="#onPrevious" styleClass="button"/>
             <Label fx:id="pageLabel" styleClass="muted"/>

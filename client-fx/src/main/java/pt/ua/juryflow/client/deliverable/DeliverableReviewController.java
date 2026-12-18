@@ -27,6 +27,8 @@ import pt.ua.juryflow.client.workflow.Ui;
 public class DeliverableReviewController extends BaseController {
 
     @FXML
+    private Label zoneHint;
+    @FXML
     private Label title;
     @FXML
     private Label subtitle;
@@ -63,6 +65,7 @@ public class DeliverableReviewController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        zoneHint.setText(Ui.zoneHint().getText());
         clearMessages();
         if (param instanceof Long id) {
             openSubmission(id);

@@ -1,7 +1,7 @@
 package pt.ua.juryflow.client.admin;
 
 import java.math.BigDecimal;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,9 +40,9 @@ import pt.ua.juryflow.client.defence.model.DefenceValidation;
 public class EditionAdminController extends BaseController {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final ZoneId ZONE = ZoneId.systemDefault();
 
     @FXML private TableView<CourseResponse> coursesTable;
-    @FXML private VBox coursesEmpty;
     @FXML private TextField courseCode;
     @FXML private TextField courseName;
     @FXML private Label courseCodeError;
@@ -50,7 +50,6 @@ public class EditionAdminController extends BaseController {
     @FXML private Button courseSaveButton;
     @FXML private Label editionsTitle;
     @FXML private TableView<EditionResponse> editionsTable;
-    @FXML private VBox editionsEmpty;
     @FXML private TextField yearField;
     @FXML private Label yearError;
     @FXML private Button editionSaveButton;
@@ -58,12 +57,12 @@ public class EditionAdminController extends BaseController {
     @FXML private VBox editionCard;
     @FXML private Label editionCardTitle;
     @FXML private TableView<MilestoneResponse> milestonesTable;
-    @FXML private VBox milestonesEmpty;
     @FXML private TextField milestoneName;
     @FXML private DatePicker milestoneDate;
     @FXML private TextField milestoneTime;
     @FXML private ComboBox<MilestoneType> milestoneType;
     @FXML private TextField milestoneDescription;
+    @FXML private Label zoneHint;
     @FXML private Label milestoneNameError;
     @FXML private Label milestoneDeadlineError;
     @FXML private Label milestoneTypeError;
@@ -141,6 +140,7 @@ public class EditionAdminController extends BaseController {
     @Override
     public void onShow(Object param) {
         ScreenKit.isoDates(milestoneDate);
+        zoneHint.setText("Times are in " + ZONE.getId() + " (your computer's time zone).");
         ScreenKit.fit(coursesTable);
         ScreenKit.fit(editionsTable);
         ScreenKit.fit(milestonesTable);
@@ -165,6 +165,12 @@ public class EditionAdminController extends BaseController {
         milestonesTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> fillMilestone(now));
         milestoneType.setItems(FXCollections.observableArrayList(MilestoneType.values()));
         milestoneType.setValue(MilestoneType.INTERMEDIATE);
+        ScreenKit.placeholder(coursesTable, "No course yet", "Add the first course below, then create its editions.");
+        ScreenKit.placeholder(editionsTable, "No edition yet", "Add an edition for an academic year, for example 2026/2027.");
+        ScreenKit.placeholder(milestonesTable, "No milestone yet", "Add the deadlines students deliver against. One of them can be the final submission.");
+        editionDeleteButton.setDisable(true);
+        editionSaveButton.setDisable(true);
+        milestoneDeleteButton.setDisable(true);
         loadCourses(null);
     }
 
@@ -173,14 +179,10 @@ public class EditionAdminController extends BaseController {
     private void loadCourses(Long keep) {
         run(() -> app.services().editionAdmin().courses(), list -> {
             courses = list;
-            coursesTable.setItems(FXCollections.observableArrayList(list));
-            coursesTable.setPrefHeight(60 + 38.0 * Math.max(1, list.size()));
-            ScreenKit.setShown(coursesTable, !list.isEmpty());
-            coursesEmpty.getChildren().setAll(list.isEmpty() ? List.of(ScreenKit.emptyState("No course yet",
-                    "Add the first course below, then create its editions.")) : List.of());
-            ScreenKit.setShown(coursesEmpty, list.isEmpty());
-            if (keep != null) {
-                list.stream().filter(c -> c.id().equals(keep)).findFirst().ifPresent(c -> coursesTable.getSelectionModel().select(c));
+            ScreenKit.fill(coursesTable, list);
+            Long target = keep != null ? keep : list.isEmpty() ? null : list.get(0).id();
+            if (target != null) {
+                list.stream().filter(c -> c.id().equals(target)).findFirst().ifPresent(c -> coursesTable.getSelectionModel().select(c));
             }
         });
     }
@@ -190,6 +192,7 @@ public class EditionAdminController extends BaseController {
         courseCode.setText(selected.code());
         courseName.setText(selected.name());
         courseSaveButton.setText("Save course");
+        editionSaveButton.setDisable(false);
         editionsTitle.setText("Editions of " + selected.code());
         edition = null;
         ScreenKit.setShown(editionCard, false);
@@ -203,6 +206,7 @@ public class EditionAdminController extends BaseController {
         courseCode.clear();
         courseName.clear();
         courseSaveButton.setText("Add course");
+        editionSaveButton.setDisable(true);
         ScreenKit.fieldError(courseCodeError, "");
         ScreenKit.fieldError(courseNameError, "");
     }
@@ -236,14 +240,10 @@ public class EditionAdminController extends BaseController {
         Long courseId = course.id();
         run(() -> app.services().editionAdmin().editions(courseId), list -> {
             editions = list;
-            editionsTable.setItems(FXCollections.observableArrayList(list));
-            editionsTable.setPrefHeight(60 + 38.0 * Math.max(1, list.size()));
-            ScreenKit.setShown(editionsTable, !list.isEmpty());
-            editionsEmpty.getChildren().setAll(list.isEmpty() ? List.of(ScreenKit.emptyState("No edition yet",
-                    "Add an edition for an academic year, for example 2026/2027.")) : List.of());
-            ScreenKit.setShown(editionsEmpty, list.isEmpty());
-            if (keep != null) {
-                list.stream().filter(e -> e.id().equals(keep)).findFirst().ifPresent(e -> editionsTable.getSelectionModel().select(e));
+            ScreenKit.fill(editionsTable, list);
+            Long target = keep != null ? keep : list.isEmpty() ? null : list.get(0).id();
+            if (target != null) {
+                list.stream().filter(e -> e.id().equals(target)).findFirst().ifPresent(e -> editionsTable.getSelectionModel().select(e));
             } else {
                 onNewEdition();
             }
@@ -268,6 +268,7 @@ public class EditionAdminController extends BaseController {
         yearField.clear();
         editionSaveButton.setText("Add edition");
         editionDeleteButton.setDisable(true);
+        editionSaveButton.setDisable(course == null);
         ScreenKit.fieldError(yearError, "");
         ScreenKit.setShown(editionCard, false);
     }
@@ -328,12 +329,7 @@ public class EditionAdminController extends BaseController {
         Long id = edition.id();
         run(() -> app.services().milestones().list(id), list -> {
             milestones = list;
-            milestonesTable.setItems(FXCollections.observableArrayList(list));
-            milestonesTable.setPrefHeight(60 + 38.0 * Math.max(1, list.size()));
-            ScreenKit.setShown(milestonesTable, !list.isEmpty());
-            milestonesEmpty.getChildren().setAll(list.isEmpty() ? List.of(ScreenKit.emptyState("No milestone yet",
-                    "Add the deadlines students deliver against. One of them can be the final submission.")) : List.of());
-            ScreenKit.setShown(milestonesEmpty, list.isEmpty());
+            ScreenKit.fill(milestonesTable, list);
             onNewMilestone();
         });
     }
@@ -344,8 +340,8 @@ public class EditionAdminController extends BaseController {
         }
         milestoneName.setText(m.name());
         milestoneDescription.setText(m.description() == null ? "" : m.description());
-        milestoneDate.setValue(m.deadline().atZone(ZoneOffset.UTC).toLocalDate());
-        milestoneTime.setText(TIME.format(m.deadline().atZone(ZoneOffset.UTC)));
+        milestoneDate.setValue(m.deadline().atZone(ZONE).toLocalDate());
+        milestoneTime.setText(TIME.format(m.deadline().atZone(ZONE)));
         milestoneType.setValue(m.type());
         milestoneSaveButton.setText("Save milestone");
         milestoneDeleteButton.setDisable(false);
@@ -373,7 +369,7 @@ public class EditionAdminController extends BaseController {
         }
         MilestoneResponse editing = milestonesTable.getSelectionModel().getSelectedItem();
         String date = milestoneDate.getValue() == null ? "" : milestoneDate.getValue().toString();
-        java.time.Instant deadline = DefenceValidation.toInstant(date, milestoneTime.getText() == null ? "" : milestoneTime.getText().trim());
+        java.time.Instant deadline = DefenceValidation.toInstant(date, milestoneTime.getText() == null ? "" : milestoneTime.getText().trim(), ZONE);
         List<MilestoneResponse> others = milestones.stream().filter(m -> editing == null || !m.id().equals(editing.id())).toList();
         Map<String, String> errors = AdminValidation.validateMilestone(milestoneName.getText(), milestoneDescription.getText(),
                 deadline, milestoneType.getValue(), others);

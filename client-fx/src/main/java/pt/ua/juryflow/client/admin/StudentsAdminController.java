@@ -42,7 +42,6 @@ public class StudentsAdminController extends BaseController {
     @FXML private ComboBox<EditionResponse> editionPicker;
     @FXML private Label editionHint;
     @FXML private TableView<UserResponse> enrolledTable;
-    @FXML private VBox enrolledEmpty;
     @FXML private TextField importPath;
     @FXML private Button dryRunButton;
     @FXML private Button commitButton;
@@ -63,7 +62,6 @@ public class StudentsAdminController extends BaseController {
     @FXML private Label passwordError;
     @FXML private TextField search;
     @FXML private TableView<UserResponse> studentsTable;
-    @FXML private VBox studentsEmpty;
     @FXML private Button previousButton;
     @FXML private Button nextButton;
     @FXML private Label pageLabel;
@@ -118,6 +116,9 @@ public class StudentsAdminController extends BaseController {
                 }),
                 ScreenKit.column("Message", 280, r -> Formats.orDash(r.message())),
                 passwordColumn());
+        ScreenKit.placeholder(enrolledTable, "Nobody is enrolled yet", "Enrol students from the list below, or import a class from Excel.");
+        ScreenKit.placeholder(reportTable, "No report yet", "Run a dry run to see what the import would do.");
+        ScreenKit.fill(enrolledTable, List.of());
         page = 0;
         run(() -> app.services().editions().mine(), editions -> {
             editionPicker.setItems(FXCollections.observableArrayList(editions));
@@ -193,17 +194,12 @@ public class StudentsAdminController extends BaseController {
     private void loadEnrolled() {
         EditionResponse edition = editionPicker.getValue();
         if (edition == null) {
-            enrolledTable.setItems(FXCollections.observableArrayList());
+            ScreenKit.fill(enrolledTable, List.of());
             return;
         }
         run(() -> app.services().editionAdmin().students(edition.id()), students -> {
-            enrolledTable.setItems(FXCollections.observableArrayList(students));
-            enrolledTable.setPrefHeight(60 + 44.0 * Math.max(1, students.size()));
+            ScreenKit.fill(enrolledTable, students);
             editionHint.setText(students.size() + " students enrolled");
-            ScreenKit.setShown(enrolledTable, !students.isEmpty());
-            enrolledEmpty.getChildren().setAll(students.isEmpty() ? List.of(ScreenKit.emptyState("Nobody is enrolled yet",
-                    "Enrol students from the list below, or import a class from Excel.")) : List.of());
-            ScreenKit.setShown(enrolledEmpty, students.isEmpty());
         });
     }
 
@@ -216,13 +212,10 @@ public class StudentsAdminController extends BaseController {
         shown = result.items();
         page = result.page();
         totalPages = Math.max(1, result.totalPages());
-        studentsTable.setItems(FXCollections.observableArrayList(shown));
-        studentsTable.setPrefHeight(60 + 44.0 * Math.max(1, shown.size()));
-        ScreenKit.setShown(studentsTable, !shown.isEmpty());
+        ScreenKit.fill(studentsTable, shown);
         String q = search.getText();
-        studentsEmpty.getChildren().setAll(shown.isEmpty() ? List.of(ScreenKit.emptyState("No students found",
-                q == null || q.isBlank() ? "Register the first student above, or import a class from Excel." : "No student matches your search.")) : List.of());
-        ScreenKit.setShown(studentsEmpty, shown.isEmpty());
+        ScreenKit.placeholder(studentsTable, "No students found",
+                q == null || q.isBlank() ? "Register the first student above, or import a class from Excel." : "No student matches your search.");
         pageLabel.setText("Page " + (page + 1) + " of " + totalPages + "  ·  " + result.totalElements() + " students");
         previousButton.setDisable(page <= 0);
         nextButton.setDisable(page + 1 >= totalPages);
@@ -407,8 +400,7 @@ public class StudentsAdminController extends BaseController {
                 + (report.dryRun() && report.errors() == 0 ? ". Nothing was written; you can import now." : "."));
         boolean passwords = report.committed() && report.rows().stream().anyMatch(r -> r.initialPassword() != null);
         ScreenKit.setShown(passwordNotice, passwords);
-        reportTable.setItems(FXCollections.observableArrayList(report.rows()));
-        reportTable.setPrefHeight(60 + 40.0 * Math.min(8, Math.max(1, report.rows().size())));
+        ScreenKit.fill(reportTable, report.rows(), 8);
         reportTable.refresh();
     }
 

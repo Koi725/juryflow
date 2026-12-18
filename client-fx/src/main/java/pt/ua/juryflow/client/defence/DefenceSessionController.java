@@ -23,7 +23,6 @@ import pt.ua.juryflow.client.common.ui.Screen;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
 import pt.ua.juryflow.client.common.ui.StatusBadge;
 import pt.ua.juryflow.client.defence.model.DefenceValidation;
-import pt.ua.juryflow.client.defence.model.DefenceWithProjectResponse;
 import pt.ua.juryflow.client.defence.model.SessionRequest;
 import pt.ua.juryflow.client.defence.model.SessionResponse;
 
@@ -72,11 +71,7 @@ public class DefenceSessionController extends BaseController {
             SessionResponse loaded = app.services().defences().session(projectId);
             String title = "Project " + projectId;
             try {
-                for (DefenceWithProjectResponse d : app.services().defences().jury()) {
-                    if (d.defence().projectId().equals(projectId) && d.project() != null) {
-                        title = d.project().theme();
-                    }
-                }
+                title = app.services().projects().get(projectId).theme();
             } catch (ApiException ignored) {
                 // The title is a nicety.
             }
@@ -132,6 +127,10 @@ public class DefenceSessionController extends BaseController {
             timesBox.getChildren().add(row);
         }
         notesBox.getChildren().clear();
+        if (session.behaviour().isEmpty()) {
+            notesBox.getChildren().add(ScreenKit.emptyState("No behaviour notes to write",
+                    "Notes are kept per student. None of the students of this project is on the record yet."));
+        }
         for (SessionResponse.Behaviour b : session.behaviour()) {
             TextArea area = new TextArea(b.note() == null ? "" : b.note());
             area.setId("note-" + b.student().id());

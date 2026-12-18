@@ -25,7 +25,6 @@
         <VBox styleClass="card" HBox.hgrow="ALWAYS">
             <Label text="Courses" styleClass="card-title"/>
             <TableView fx:id="coursesTable" fixedCellSize="38" prefHeight="200"/>
-            <VBox fx:id="coursesEmpty" managed="false" visible="false"/>
             <HBox styleClass="toolbar">
                 <VBox styleClass="field">
                     <Label text="Code" styleClass="field-label" labelFor="$courseCode"/>
@@ -47,9 +46,8 @@
         <VBox styleClass="card" HBox.hgrow="ALWAYS">
             <Label fx:id="editionsTitle" text="Editions" styleClass="card-title"/>
             <TableView fx:id="editionsTable" fixedCellSize="38" prefHeight="200"/>
-            <VBox fx:id="editionsEmpty" managed="false" visible="false"/>
             <VBox styleClass="field">
-                <Label text="Academic year (2026/2027)" styleClass="field-label" labelFor="$yearField"/>
+                <Label text="Academic year" styleClass="field-label" labelFor="$yearField"/>
                 <TextField fx:id="yearField" promptText="2026/2027"/>
                 <Label fx:id="yearError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
             </VBox>
@@ -67,7 +65,7 @@
             <Tab text="Milestones">
                 <VBox spacing="12" styleClass="tab-body">
                     <TableView fx:id="milestonesTable" fixedCellSize="38" prefHeight="180"/>
-                    <VBox fx:id="milestonesEmpty" managed="false" visible="false"/>
+                    <Label fx:id="zoneHint" styleClass="field-hint" wrapText="true"/>
                     <GridPane styleClass="form-grid">
                         <columnConstraints>
                             <ColumnConstraints percentWidth="34"/>
@@ -81,12 +79,12 @@
                             <Label fx:id="milestoneNameError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
                         </VBox>
                         <VBox styleClass="field" GridPane.columnIndex="1" GridPane.rowIndex="0">
-                            <Label text="Deadline date (UTC)" styleClass="field-label" labelFor="$milestoneDate"/>
+                            <Label text="Deadline date" styleClass="field-label" labelFor="$milestoneDate"/>
                             <DatePicker fx:id="milestoneDate" maxWidth="Infinity"/>
                             <Label fx:id="milestoneDeadlineError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
                         </VBox>
                         <VBox styleClass="field" GridPane.columnIndex="2" GridPane.rowIndex="0">
-                            <Label text="Time (hh:mm, UTC)" styleClass="field-label" labelFor="$milestoneTime"/>
+                            <Label text="Time (hh:mm)" styleClass="field-label" labelFor="$milestoneTime"/>
                             <TextField fx:id="milestoneTime" text="23:59"/>
                         </VBox>
                         <VBox styleClass="field" GridPane.columnIndex="3" GridPane.rowIndex="0">
