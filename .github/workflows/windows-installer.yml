@@ -1,0 +1,150 @@
+name: Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    name: Build, install, smoke test, uninstall
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      SMOKE_PORT: "8092"
+      SMOKE_DB: juryflow_smoke
+      SMOKE_DB_USER: juryflow_smoke
+      SMOKE_DB_PASSWORD: smoke-password-1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: |
+            server/pom.xml
+            client-fx/pom.xml
+
+      # jpackage 21 builds .msi with WiX 3.x. The runner image normally has it; install it from Chocolatey when it does not.
+      - name: Make sure WiX 3 is available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            $found = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $found) {
+              choco install wixtoolset --no-progress -y
+              $found = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*\bin\candle.exe' | Select-Object -First 1
+            }
+            $found.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
+
+      - name: Build the installer
+        shell: pwsh
+        run: .\client-fx\packaging\build-installer.ps1
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: JuryFlow-windows-installer
+          path: client-fx/target/installer/*.msi
+          if-no-files-found: error
+
+      # The runner has PostgreSQL installed (service stopped; superuser postgres, password root; PGBIN points to its bin folder).
+      - name: Start PostgreSQL and create the database
+        shell: pwsh
+        run: |
+          $svc = Get-Service -Name 'postgresql*' | Select-Object -First 1
+          if (-not $svc) { throw 'No PostgreSQL service on this runner' }
+          Set-Service -Name $svc.Name -StartupType Manual
+          Start-Service -Name $svc.Name
+          $bin = $env:PGBIN
+          if (-not $bin) { $bin = (Get-ChildItem 'C:\Program Files\PostgreSQL\*\bin\psql.exe' | Select-Object -Last 1).DirectoryName }
+          Write-Host "PostgreSQL service $($svc.Name), bin $bin"
+          $env:PGPASSWORD = 'root'
+          & "$bin\psql.exe" -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE $env:SMOKE_DB_USER LOGIN PASSWORD '$env:SMOKE_DB_PASSWORD'"
+          & "$bin\psql.exe" -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $env:SMOKE_DB OWNER $env:SMOKE_DB_USER"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create the database' }
+
+      - name: Install silently (per user)
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem client-fx\target\installer\*.msi | Select-Object -First 1).FullName
+          $log = Join-Path $env:RUNNER_TEMP 'install.log'
+          $p = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/qn', '/l*v', "`"$log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "msiexec /i exit code $($p.ExitCode)" }
+          $dir = Join-Path $env:LOCALAPPDATA 'JuryFlow'
+          foreach ($f in 'JuryFlow.exe', 'JuryFlowSmoke.exe', 'runtime\bin\java.exe', 'server\juryflow-server.jar', 'juryflow.properties') {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "Missing after install: $dir\$f" }
+          }
+          Get-ChildItem $dir | Format-Table Name
+          "JURYFLOW_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # JURYFLOW_CONFIG points at a properties file for local mode; the installed JuryFlowSmoke.exe (console launcher) starts the
+      # bundled server on the bundled runtime, calls /api/health, stops the server and returns 0 only when the status is UP.
+      - name: Smoke test the installed app (local mode)
+        shell: pwsh
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP 'juryflow.properties'
+          @"
+          mode=local
+          local.port=$env:SMOKE_PORT
+          local.db.url=jdbc:postgresql://localhost:5432/$env:SMOKE_DB
+          local.db.user=$env:SMOKE_DB_USER
+          local.db.password=$env:SMOKE_DB_PASSWORD
+          local.startup-timeout-seconds=180
+          local.admin.username=admin
+          local.admin.password=smoke-admin-1
+          local.admin.email=admin@example.org
+          local.admin.full-name=Smoke Admin
+          "@ -split "`n" | ForEach-Object { $_.Trim() } | Set-Content -Path $cfg -Encoding ascii
+          $env:JURYFLOW_CONFIG = $cfg
+          $out = Join-Path $env:RUNNER_TEMP 'smoke.out'
+          $p = Start-Process (Join-Path $env:JURYFLOW_DIR 'JuryFlowSmoke.exe') -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'smoke.err')
+          Get-Content $out
+          Get-Content (Join-Path $env:RUNNER_TEMP 'smoke.err') -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "JuryFlowSmoke exit code $($p.ExitCode)" }
+          if (-not (Select-String -Path $out -Pattern 'SMOKE OK.*UP' -Quiet)) { throw 'No "SMOKE OK ... UP" line in the output' }
+          # The app must have stopped its server again.
+          $left = Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -like '*juryflow-server.jar*' }
+          if ($left) { throw "The server process is still running after the app exited (pid $($left.ProcessId))" }
+
+      - name: Uninstall silently
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem client-fx\target\installer\*.msi | Select-Object -First 1).FullName
+          $log = Join-Path $env:RUNNER_TEMP 'uninstall.log'
+          $p = Start-Process msiexec.exe -ArgumentList '/x', "`"$msi`"", '/qn', '/l*v', "`"$log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "msiexec /x exit code $($p.ExitCode)" }
+          if (Test-Path $env:JURYFLOW_DIR) {
+            Get-ChildItem -Recurse $env:JURYFLOW_DIR | Select-Object -First 20 FullName
+            throw "The install folder is still there: $env:JURYFLOW_DIR"
+          }
+          Write-Host 'Install folder removed.'
+
+      - name: Collect logs
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force logs | Out-Null
+          foreach ($f in 'install.log', 'uninstall.log', 'smoke.out', 'smoke.err', 'juryflow.properties') {
+            $path = Join-Path $env:RUNNER_TEMP $f
+            if (Test-Path $path) { Copy-Item $path logs }
+          }
+          $server = Join-Path $env:APPDATA 'JuryFlow\logs\server.log'
+          if (Test-Path $server) { Copy-Item $server logs }
+          # The smoke properties file holds throw-away passwords of a runner that is deleted after the job; drop it anyway.
+          Remove-Item logs\juryflow.properties -ErrorAction SilentlyContinue
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: JuryFlow-installer-logs
+          path: logs/
+          if-no-files-found: warn
