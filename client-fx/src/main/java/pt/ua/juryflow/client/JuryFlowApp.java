@@ -1,6 +1,8 @@
 package pt.ua.juryflow.client;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -16,6 +18,8 @@ import pt.ua.juryflow.client.common.session.Session;
 import pt.ua.juryflow.client.common.ui.Navigator;
 import pt.ua.juryflow.client.common.ui.StartupView;
 import pt.ua.juryflow.client.common.ui.TaskRunner;
+import pt.ua.juryflow.client.diagnostics.GuiCheck;
+import pt.ua.juryflow.client.diagnostics.GuiCheckOptions;
 import pt.ua.juryflow.client.local.StartupCoordinator;
 
 /**
@@ -38,7 +42,7 @@ public class JuryFlowApp extends Application {
         stage.setMinHeight(700);
         stage.setScene(scene);
         stage.show();
-        connect(scene, startup, getParameters().getRaw().toArray(String[]::new));
+        connect(stage, scene, startup, getParameters().getRaw().toArray(String[]::new));
     }
 
     @Override
@@ -47,7 +51,8 @@ public class JuryFlowApp extends Application {
     }
 
     /** Loads the configuration and prepares the server off the JavaFX thread. */
-    private void connect(Scene scene, StartupView startup, String[] args) {
+    private void connect(Stage stage, Scene scene, StartupView startup, String[] args) {
+        Optional<GuiCheckOptions> guiCheck = GuiCheckOptions.parse(List.of(args), System.getenv());
         Task<String> task = new Task<>() {
             @Override
             protected String call() {
@@ -55,9 +60,12 @@ public class JuryFlowApp extends Application {
                 return StartupCoordinator.prepare(config, message -> Platform.runLater(() -> startup.progress(message)));
             }
         };
-        task.setOnSucceeded(event -> createContext(scene, task.getValue()).navigator().showLogin(null));
+        task.setOnSucceeded(event -> {
+            createContext(scene, task.getValue()).navigator().showLogin(null);
+            guiCheck.ifPresent(options -> GuiCheck.start(options, stage));
+        });
         task.setOnFailed(event -> startup.failed(task.getException().getMessage(),
-                () -> connect(scene, startup, args), Platform::exit));
+                () -> connect(stage, scene, startup, args), Platform::exit));
         TaskRunner.submit(task);
     }
 
