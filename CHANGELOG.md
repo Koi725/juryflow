@@ -18,6 +18,8 @@ All notable changes to JuryFlow. Versions follow `server/pom.xml` and `client-fx
 
 ### Fixed
 - The F1 help shortcut was never installed after sign-in.
+- The edition comparison counted rejected proposals as 0 days in `averageDaysToApproval`; it now averages only the projects that were approved (null when none was), as `docs/api.md` says.
+- The demo data now has a finished 2025/2026 edition and a project in every workflow state in 2026/2027 (demo profile only).
 
 ### Removed
 - The previous web client, its desktop shell and their scripts.

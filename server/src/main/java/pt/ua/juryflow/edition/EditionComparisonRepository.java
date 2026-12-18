@@ -75,7 +75,7 @@ public class EditionComparisonRepository {
                 select p.edition_id,
                        count(*) as decided,
                        count(d.approved_at) as approved,
-                       avg(greatest(extract(epoch from (d.approved_at - p.created_at)), 0)) as avg_seconds
+                       avg(greatest(extract(epoch from (d.approved_at - p.created_at)), 0)) filter (where d.approved_at is not null) as avg_seconds
                 from projects p
                          join editions e on e.id = p.edition_id
                          join (select project_id, min(created_at) filter (where to_state = 'APPROVED') as approved_at
