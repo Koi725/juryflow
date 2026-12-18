@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.project.ProposalReviewController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <Label fx:id="title" text="Proposal review" styleClass="page-title" wrapText="true"/>
+            <Label fx:id="stateBadge"/>
+        </HBox>
+        <Label fx:id="subtitle" styleClass="page-subtitle" wrapText="true"/>
+    </VBox>
+
+    <VBox fx:id="empty" managed="false" visible="false"/>
+
+    <VBox fx:id="body" spacing="18" managed="false" visible="false">
+        <VBox styleClass="card">
+            <Label text="Proposal" styleClass="card-title"/>
+            <Label fx:id="summary" wrapText="true"/>
+            <Label text="Group" styleClass="field-label"/>
+            <Label fx:id="members" wrapText="true"/>
+        </VBox>
+
+        <VBox fx:id="startCard" styleClass="card, card-accent" managed="false" visible="false">
+            <Label text="Start the evaluation" styleClass="card-title"/>
+            <Label text="Take the proposal so the other professors know someone is reading it. Then you can approve, reject or ask for changes."
+                   styleClass="muted" wrapText="true"/>
+            <HBox styleClass="actions">
+                <Button fx:id="startButton" text="Start evaluation" styleClass="button-primary" onAction="#onStart"/>
+            </HBox>
+        </VBox>
+
+        <VBox fx:id="decisionCard" styleClass="card" managed="false" visible="false">
+            <Label text="Your decision" styleClass="card-title"/>
+            <HBox spacing="18">
+                <fx:define>
+                    <ToggleGroup fx:id="decisionGroup"/>
+                </fx:define>
+                <RadioButton fx:id="approve" text="Approve" toggleGroup="$decisionGroup" selected="true"/>
+                <RadioButton fx:id="requestChanges" text="Request changes" toggleGroup="$decisionGroup"/>
+                <RadioButton fx:id="reject" text="Reject" toggleGroup="$decisionGroup"/>
+            </HBox>
+            <VBox fx:id="supervisorField" styleClass="field">
+                <Label text="Supervisor" styleClass="field-label"/>
+                <ComboBox fx:id="supervisor" promptText="Choose the supervisor" prefWidth="320" accessibleText="Supervisor"/>
+                <Label fx:id="supervisorError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <VBox fx:id="commentField" styleClass="field" managed="false" visible="false">
+                <Label fx:id="commentLabel" text="Comment for the group" styleClass="field-label"/>
+                <TextArea fx:id="comment" wrapText="true" prefRowCount="4" accessibleText="Comment"/>
+                <Label text="5 to 1000 characters" styleClass="field-hint"/>
+                <Label fx:id="commentError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <HBox styleClass="actions">
+                <Button fx:id="decideButton" text="Approve proposal" styleClass="button-primary" onAction="#onDecide"/>
+            </HBox>
+        </VBox>
+
+        <VBox fx:id="doneCard" styleClass="card" managed="false" visible="false">
+            <Label text="Already decided" styleClass="card-title"/>
+            <Label fx:id="doneText" wrapText="true" styleClass="muted"/>
+            <HBox styleClass="actions">
+                <Button text="Open the project" styleClass="button-ghost" onAction="#onOpenProject"/>
+            </HBox>
+        </VBox>
+    </VBox>
+</VBox>
