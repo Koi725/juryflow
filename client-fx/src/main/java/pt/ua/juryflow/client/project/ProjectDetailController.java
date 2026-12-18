@@ -174,7 +174,7 @@ public class ProjectDetailController extends BaseController {
             int diff = state.compareTo(current);
             if (diff == 0) {
                 step.getStyleClass().add(current == WorkflowState.REJECTED ? "step-stopped" : "step-current");
-            } else if (diff < 0) {
+            } else if (diff < 0 && state != WorkflowState.CHANGES_REQUESTED && state != WorkflowState.REJECTED) {
                 step.getStyleClass().add("step-done");
             } else {
                 step.getStyleClass().add("step-todo");
