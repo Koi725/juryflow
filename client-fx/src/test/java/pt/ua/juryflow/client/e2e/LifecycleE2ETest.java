@@ -285,18 +285,86 @@ class LifecycleE2ETest {
         assertThat(mine.finalGrade().doubleValue()).isBetween(14.0, 16.0);
         assertThat(mine.scale()).isEqualTo(20);
         assertThat(mine.studentId()).isEqualTo(aliceId);
+    }
 
-        String stateFile = System.getProperty("e2e.stateFile");
-        if (stateFile != null && !stateFile.isBlank()) {
-            java.util.Properties state = new java.util.Properties();
-            state.setProperty("student", ALICE);
-            state.setProperty("password", CHOSEN);
-            state.setProperty("projectId", Long.toString(projectId));
-            try (var out = Files.newOutputStream(Path.of(stateFile))) {
-                state.store(out, "lifecycle state for the screenshot run");
-            } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException(e);
+    private static long defendedProjectId;
+    private static long scheduledProjectId;
+
+    /**
+     * Two more projects for the screenshots: one left at DEFENDED (the jury can fill in the grading sheet) and one at
+     * DEFENCE_SCHEDULED (the session record can be filled in).
+     */
+    @Test
+    @Order(11)
+    void twoMoreProjectsAreLeftOpenForTheScreenshots(@TempDir Path dir) throws Exception {
+        defendedProjectId = projectUpTo("d", true, dir);
+        scheduledProjectId = projectUpTo("s", false, dir);
+        assertThat(rui.projects().get(defendedProjectId).state()).isEqualTo(WorkflowState.DEFENDED);
+        assertThat(rui.projects().get(scheduledProjectId).state()).isEqualTo(WorkflowState.DEFENCE_SCHEDULED);
+    }
+
+    private long projectUpTo(String tag, boolean closeSession, Path dir) throws Exception {
+        List<Long> ids = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (String who : List.of("p", "q")) {
+            String username = who + tag + "." + SUFFIX;
+            names.add(username);
+            ids.add(admin.users().createStudent(new RegisterStudentRequest(username, INITIAL, "Student " + username,
+                    username + "@students.example", "E" + SUFFIX + tag + who)).id());
+        }
+        admin.editionAdmin().enrol(editionId, ids);
+        AppServices owner = login(names.get(0), INITIAL);
+        owner.auth().changePassword(INITIAL, CHOSEN);
+        owner = login(names.get(0), CHOSEN);
+        String theme = "FX " + (closeSession ? "defended" : "scheduled") + " project " + SUFFIX;
+        long id = owner.projects().createProposal(new CreateProposalRequest(editionId, theme,
+                "A second project of the end-to-end run, kept open so that the jury screens can be captured.",
+                List.of(ids.get(1)))).id();
+        marta.projects().startEvaluation(id);
+        marta.projects().decide(id, new DecisionRequest(DecisionKind.APPROVE, "Fine.", carlosId));
+        List<DeliverableRowResponse> rows = owner.deliverables().list(id);
+        long finalMilestone = rows.stream().filter(r -> r.milestone().type() == MilestoneType.FINAL)
+                .findFirst().orElseThrow().milestone().id();
+        Path zipFile = Files.write(dir.resolve("final-" + tag + ".zip"), zip());
+        owner.deliverables().upload(id, finalMilestone, zipFile, null);
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int attempt = 0; ; attempt++) {
+            try {
+                supervisor.defences().schedule(id, new ScheduleDefenceRequest(
+                        "2027-08-%02d".formatted(1 + random.nextInt(28)), "%02d:00".formatted(8 + random.nextInt(10)),
+                        "Room C2", 45, List.of(ruiId, sofiaId, martaId)));
+                break;
+            } catch (ApiException e) {
+                if (attempt > 8 || !"JURY_DOUBLE_BOOKED".equals(e.code())) {
+                    throw e;
+                }
             }
+        }
+        if (closeSession) {
+            SessionResponse session = rui.defences().session(id);
+            SessionRequest request = new SessionRequest(
+                    session.attendance().stream().map(a -> new SessionRequest.Attendance(a.person().id(), a.role(), true)).toList(),
+                    session.times().stream().map(t -> new SessionRequest.Time(t.party(), t.plannedMin(), t.plannedMin())).toList(),
+                    List.of());
+            rui.defences().closeSession(id, request);
+        }
+        return id;
+    }
+
+    /** Written for scripts/fx-capture.sh: who and what the screenshot run should open. */
+    @Test
+    @Order(12)
+    void writeTheStateFile() throws Exception {
+        String stateFile = System.getProperty("e2e.stateFile");
+        Assumptions.assumeTrue(stateFile != null && !stateFile.isBlank(), "no -De2e.stateFile");
+        java.util.Properties state = new java.util.Properties();
+        state.setProperty("student", ALICE);
+        state.setProperty("password", CHOSEN);
+        state.setProperty("projectId", Long.toString(projectId));
+        state.setProperty("defendedProjectId", Long.toString(defendedProjectId));
+        state.setProperty("scheduledProjectId", Long.toString(scheduledProjectId));
+        try (var out = Files.newOutputStream(Path.of(stateFile))) {
+            state.store(out, "lifecycle state for the screenshot run");
         }
     }
 }
