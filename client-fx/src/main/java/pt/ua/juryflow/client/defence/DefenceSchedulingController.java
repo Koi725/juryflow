@@ -14,6 +14,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
@@ -95,15 +97,44 @@ public class DefenceSchedulingController extends BaseController {
                 ScreenKit.column("Project", 280, d -> d.project() == null ? "Project " + d.defence().projectId() : d.project().theme()),
                 ScreenKit.column("Room", 120, d -> d.defence().room()),
                 ScreenKit.column("Jury", 320, d -> d.defence().jury().stream().map(PersonRef::fullName).collect(Collectors.joining(", "))),
-                ScreenKit.column("State", 150, d -> d.project() == null || d.project().state() == null ? Formats.EMPTY
-                        : d.project().state().name().replace('_', ' ').toLowerCase()));
+                stateColumn());
         ScreenKit.placeholder(overview, "No defence has been scheduled", "Pick a project from the ready list above to schedule its first defence.");
         overview.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
             if (now != null && !isBusy()) {
+                if (!canReschedule(now)) {
+                    showInfo("This defence is no longer open for changes: the project is past the scheduled stage.");
+                    ScreenKit.setShown(formCard, false);
+                    return;
+                }
                 projectId = now.defence().projectId();
                 fillForm(now.defence(), now.project() == null ? "Project " + projectId : now.project().theme());
             }
         });
+    }
+
+    private static boolean canReschedule(DefenceWithProjectResponse item) {
+        return item.project() == null || item.project().state() == null || item.project().state() == WorkflowState.DEFENCE_SCHEDULED;
+    }
+
+    private TableColumn<DefenceWithProjectResponse, DefenceWithProjectResponse> stateColumn() {
+        TableColumn<DefenceWithProjectResponse, DefenceWithProjectResponse> column = new TableColumn<>("State");
+        column.setPrefWidth(190);
+        column.setSortable(false);
+        column.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue()));
+        column.setCellFactory(c -> new TableCell<>() {
+            @Override
+            protected void updateItem(DefenceWithProjectResponse item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item.project() == null || item.project().state() == null) {
+                    setGraphic(null);
+                    setText(empty || item == null ? null : Formats.EMPTY);
+                    return;
+                }
+                setText(null);
+                setGraphic(pt.ua.juryflow.client.common.ui.StatusBadge.of(item.project().state()));
+            }
+        });
+        return column;
     }
 
     private void load() {
@@ -138,7 +169,12 @@ public class DefenceSchedulingController extends BaseController {
                 combo.setItems(FXCollections.observableArrayList(professors));
             }
             ScreenKit.fill(overview, loaded.defences());
-            if (projectId != null) {
+            boolean open = loaded.project() == null || loaded.project().state() == WorkflowState.FINAL_SUBMITTED
+                    || loaded.project().state() == WorkflowState.DEFENCE_SCHEDULED;
+            if (projectId != null && !open) {
+                ScreenKit.setShown(formCard, false);
+                showInfo(loaded.project().theme() + " cannot be scheduled any more: its defence has taken place or the project is not ready.");
+            } else if (projectId != null) {
                 String title = loaded.project() != null ? loaded.project().theme()
                         : loaded.defences().stream().filter(d -> d.defence().projectId().equals(projectId)
                         && d.project() != null).map(d -> d.project().theme()).findFirst().orElse("Project " + projectId);
