@@ -45,7 +45,7 @@ Stop with `./scripts/dev-down.sh` (add `--volumes` to also delete the database).
 
 ### Demo profile
 
-For a ready-made course (professors `marta` (admin), `carlos`, `rui`, `sofia`; students `ana`, `bruno`, ... ; one edition with milestones and criteria; three projects at different steps) start the server with the demo profile. Every demo account gets the password from `DEMO_PASSWORD` (there is no default):
+For a ready-made course (professors `marta` (admin), `carlos`, `rui`, `sofia`; students `ana`, `bruno`, ...; one course with two editions, milestones and criteria. 2026/2027 has a project in every workflow state (proposed to closed) and 2025/2026 is a finished edition with nine projects, rejections, approvals spread over days and final grades, so the edition comparison has something to compare; accounts and projects in [docs/demo-guide.md](docs/demo-guide.md)) start the server with the demo profile. Every demo account gets the password from `DEMO_PASSWORD` (there is no default):
 
 ```bash
 # in .env

@@ -20,17 +20,40 @@ Start one client window per role (run the app twice), so that you can switch per
 
 ## The demo data
 
-| Account | Role | In the demo data |
-| --- | --- | --- |
-| `marta` | professor and administrator | decided on the first project; will be the third jury member |
-| `carlos` | professor | supervisor of "Smart campus occupancy monitor" |
-| `rui`, `sofia` | professors | free, used as jury members |
-| `ana`, `carla`, `diogo` | students | group of "Smart campus occupancy monitor" (In progress; Milestone 1 submitted and commented by Carlos) |
-| `bruno`, `eva` | students | "Library seat booking app" (Proposed, waiting for a decision) |
-| `filipe`, `gina` | students | "Student wellbeing check-in" (Under evaluation) |
-| `hugo` | student | enrolled, no group |
+One course ("Project course") with two editions, three milestones each (Milestone 1 and 2 intermediate, Final submission) and four criteria (Report quality 30, Technical solution 30, Presentation 20, Answers to questions 20: 100 in total; grades are on a 0 to 20 scale). Professors: `marta` (also administrator), `carlos`, `rui`, `sofia`. Every account has the same password.
 
-One course ("Project course"), one edition (2026/2027), three milestones (Milestone 1 and 2 intermediate, Final submission, deadlines in 2027) and four criteria (Report quality 30, Technical solution 30, Presentation 20, Answers to questions 20: 100 in total; grades are on a 0 to 20 scale).
+### Edition 2026/2027 (current): a project in every workflow state
+
+| Project | State | Students (first = author) | Supervisor | Jury | Who sees what |
+| --- | --- | --- | --- | --- | --- |
+| Library seat booking app | Proposed | `bruno`, `eva` | none yet | none | `marta` and the other professors: waiting for a decision (the path below approves it) |
+| Student wellbeing check-in | Under evaluation | `filipe`, `gina` | none yet | none | professors: evaluation started, decision open |
+| Peer tutoring marketplace | Changes requested | `iris`, `joao` | none | none | `iris`, `joao` see the request and can resubmit |
+| Smart campus occupancy monitor | In progress | `ana`, `carla`, `diogo` | `carlos` | none | `carlos`: Milestone 1 awaiting review (already commented); the student path starts here |
+| Accessible route planner for the campus | Final submitted | `katia`, `luis` | `rui` | none | `rui`: the final report is waiting, the defence can be scheduled |
+| Energy dashboard for student residences | Defence scheduled (in ten days) | `marco`, `nuno`, `olga` | `sofia` | `carlos`, `rui`, `marta` | the jury sees it under "My juries"; the session is not recorded yet |
+| Lost and found platform | Defended (grading open) | `paulo`, `rita` | `carlos` | `marta`, `rui`, `sofia` | the three jury members can grade now; nobody has submitted a sheet |
+| Campus bike sharing analytics | Closed | `sara`, `tiago`, `ursula` | `rui` | `carlos`, `marta`, `sofia` | minutes are official; grades 16.10, 15.40 and 14.80 (students see only their own) |
+
+`hugo` is enrolled without a group (to submit a new proposal). Because a sheet has been submitted in this edition, its criteria are locked (the **Editions** screen says so). That is consistent: the criteria are complete and unchanged, and the "Lost and found platform" can still be graded with them.
+
+### Edition 2025/2026 (finished): history for the comparison
+
+Twenty other students (`andre`, `beatriz`, `claudio`, `daniela`, `emanuel`, `fabio`, `graca`, `henrique`, `ines`, `jorge`, `laura`, `miguel`, `nadia`, `oscar`, `patricia`, `ricardo`, `simao`, `telma`, `vasco`, `xavier`) and nine projects, all dated in the 2025/2026 academic year (proposals in October and November 2025, defences in June 2026):
+
+| Project | Outcome | Approved after | Supervisor | Final grades |
+| --- | --- | --- | --- | --- |
+| Smart parking guidance | Closed | 3 days | `carlos` | 15.30, 15.70, 15.00 |
+| Hospital queue predictor | Rejected | | | |
+| Recycling bin telemetry | Closed | 7 days | `rui` | 12.60, 13.00, 12.30 |
+| Open-data air quality map | Closed | 2 days | `sofia` | 17.40, 17.80 |
+| Exam scheduling optimiser | Closed | 12 days | `marta` | 8.90, 9.30, 8.60 |
+| Gamified onboarding app | Rejected | | | |
+| Greenhouse monitoring kit | Closed | 5 days | `carlos` | 11.20, 11.60 |
+| Podcast transcription tool | Closed | 9 days | `rui` | 14.10, 14.50 |
+| Crowd-sourced campus map | In progress (never finished) | 6 days | `marta` | |
+
+The **Edition comparison** (professor menu) then shows 2025/2026 with an approval rate of 78 %, about 4.9 days to approval, an average grade of 13.15 and grades in all four buckets (3, 5, 5 and 2 students), next to 2026/2027 with its projects in eight different states.
 
 ## The path
 
@@ -78,10 +101,10 @@ Show, in the **Administration** menu:
 
 ```bash
 ./scripts/demo-down.sh --reset     # stops the containers, deletes the database volume and .demo/
-./scripts/demo-up.sh               # seeds the three projects again, with a new generated password
+./scripts/demo-up.sh               # seeds both editions again, with a new generated password
 ```
 
-`./scripts/demo-down.sh` without `--reset` only stops the containers: the data (including what you did in the demo) is kept and `./scripts/demo-up.sh` continues from it. Run the reset before every presentation if you want the starting point of this guide, because the path above moves the "Smart campus occupancy monitor" project to Closed.
+`./scripts/demo-down.sh` without `--reset` only stops the containers: the data (including what you did in the demo) is kept and `./scripts/demo-up.sh` continues from it. Run the reset before every presentation if you want the starting point of this guide, because the path above moves the "Smart campus occupancy monitor" project to Closed (and uses the date 2027-06-15, which is free for every jury).
 
 If `demo-up.sh` complains that the demo data exists with another password, a database from an earlier start is still there: use `--reset`.
 
