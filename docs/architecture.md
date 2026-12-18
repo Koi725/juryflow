@@ -38,17 +38,18 @@ FXML view ── Controller (thin) ──► Service (blocking, one method per e
 ```
 juryflow.properties ──► ConfigLoader ──► AppConfig(mode = LOCAL | REMOTE)
                                             │
-      REMOTE: base URL = server-url         │        LOCAL: StartupCoordinator ──► LocalServer
+      REMOTE: base URL = server.url         │        LOCAL: StartupCoordinator ──► LocalServer
                                             │              java -jar server.jar (child process, 127.0.0.1:<port>,
                                             ▼                      env: DB_URL, DB_USER, DB_PASSWORD, profile, admin bootstrap)
                                        ApiClient          waits for GET /api/health = UP, appends its output to a log file,
                                                           destroys the process tree when the app exits
 ```
 
-- **Configuration** is `juryflow.properties`, the first existing of: `--config=<path>`, `JURYFLOW_CONFIG`, next to the installed app, `%APPDATA%\JuryFlow\` (`~/.juryflow/` on other systems), built-in defaults (remote, `http://localhost:8080`).
-- **Local mode** is what the Windows installer sets up: the jpackage image contains the client, a Java runtime and the server jar. The launcher starts the jar with the bundled runtime, binds it to `127.0.0.1` only, passes the database settings and the admin bootstrap through environment variables, and waits for the health endpoint. If a server already answers on the port, it is used and left running. If the process dies or does not answer in time, the user gets the reason (recognised PostgreSQL problems: not reachable, wrong password, missing database, port in use), the log file path and the last log lines. PostgreSQL is not bundled: it must be reachable at `local.db.url`. TODO(Agent C): confirm whether the installer provisions the database or documents it as a prerequisite.
-- **Remote mode** uses `server-url`; nothing runs locally. CORS does not apply to the JavaFX client (it is not a browser); the server setting stays for other web clients.
-- Packaging: `jpackage` Windows installer built by CI on `windows-latest`. TODO(Agent C): installer type (exe/msi), file name, CI workflow name.
+- **Configuration** is `juryflow.properties` (keys documented in `client-fx/packaging/juryflow.properties`), the first existing of: `--config=<path>`, `JURYFLOW_CONFIG`, in the installation folder, `%APPDATA%\JuryFlow\` (`~/.juryflow/` on other systems), built-in defaults (remote, `http://localhost:8080`).
+- **Local mode** is what the Windows installer sets up: the jpackage image contains the client, a Java runtime and the server jar. The launcher starts the jar with the bundled runtime, binds it to `127.0.0.1` only, passes the database settings and the admin bootstrap through environment variables, and waits for the health endpoint. If a server already answers on the port, it is used and left running. If the process dies or does not answer in time, the user gets the reason (recognised PostgreSQL problems: not reachable, wrong password, missing database, port in use), the log file path and the last log lines. PostgreSQL is not bundled: it must be reachable at `local.db.url`. The installer does not provision it; it is a documented prerequisite ([deployment.md](deployment.md), "Without Docker"). The server log goes to `%APPDATA%\JuryFlow\logs\server.log`.
+- **Remote mode** uses `server.url`; nothing runs locally. CORS does not apply to the JavaFX client (it is not a browser); the server setting stays for other web clients.
+- **Packaging**: `client-fx/packaging/build-installer.ps1` runs `jlink` (runtime without `--strip-native-commands`, because the app starts the server with `runtime\bin\java.exe`) and `jpackage`, producing `JuryFlow-1.2.0.msi`, per user by default (`%LOCALAPPDATA%\JuryFlow`, `-PerMachine` for Program Files). The server jar and `juryflow.properties` are added as app content next to `JuryFlow.exe`. A second console launcher, `JuryFlowSmoke`, runs `--smoke`: it loads the configuration, starts the server in local mode, calls `/api/health` and exits 0 only when it is UP. The workflow `windows-installer.yml` builds the msi on `windows-latest`, installs it silently, runs `JuryFlowSmoke` against a throwaway PostgreSQL database, checks that no server process is left, uninstalls and checks the folder is gone.
+- **Server without Docker**: `scripts/start-server.sh` / `start-server.bat` read `scripts/server.env` and run the server jar.
 
 ## Server layers
 
