@@ -6,10 +6,10 @@ Every suite, what it covers, how to run it, and the results of the last full run
 | --- | --- | --- |
 | Server unit tests | `./scripts/test.sh` (surefire) | **397 passed**, 0 failed |
 | Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **187 passed**, 0 failed, `BUILD SUCCESS` in 1:53 min |
-| JavaFX client tests (offline) | `cd client-fx && ./mvnw -B test` | **10 passed**, 0 failed, 10 skipped (the 10 skipped are `LifecycleE2ETest`, which needs a server), 2026-12-18 on branch `feature/fx-tests-docs` (only `ApiClientTest` existed there; tests of the other branches are not counted yet) |
-| JavaFX lifecycle e2e | `./scripts/fx-e2e.sh` | **10 passed**, 0 failed, 0 skipped, 2026-12-18, real server on port 8091, throwaway PostgreSQL 16 database; calls go through `ApiClient` with raw JSON, not yet through the service classes (see below) |
-| JavaFX UI tests (TestFX, headless) | `cd client-fx && ./mvnw test` | **not run yet** (waiting for the UI shell) |
-| JavaFX screenshots | `./scripts/fx-capture.sh` | **not run yet** |
+| JavaFX client tests (offline) | `cd client-fx && ./mvnw -B test` | **103 passed**, 0 failed, 11 skipped (10 `LifecycleE2ETest` + 1 `ScreenCaptureTest`, both need a server); 114 tests in 25 classes, 2026-12-18, branch `feature/fx-tests-docs` with the skeleton, `fx-workflow` and `fx-defence-admin` merged. Of these 11 are TestFX tests (below) |
+| JavaFX lifecycle e2e | `./scripts/fx-e2e.sh` | **10 passed**, 0 failed, 0 skipped, 2026-12-18, real server on port 8091, throwaway PostgreSQL 16 database, through the service classes |
+| JavaFX UI tests (TestFX, headless) | `cd client-fx && ./mvnw test` | **11 passed**: `LoginFlowTest` 5, `ShellNavigationTest` 6 (screens of the role pages not covered yet: their FXML was not merged when this was written) |
+| JavaFX screenshots | `./scripts/fx-capture.sh` | dry run passed (19 PNG, 1440 x 900), but most screens were still placeholders; **final run pending** |
 | Windows installer | TODO(Agent C) | not run by this branch |
 | Workflow files | `actionlint .github/workflows/*.yml` | no findings (rerun 2026-12-13) |
 | Compose smoke (the CI job `compose-smoke`) | `./scripts/compose-smoke.sh` | not rerun in the 2026-12-13 pass (passed on 2026-11-08): health, login as `ana` and `marta`, dump, restore into a fresh volume, health and login again |
@@ -27,7 +27,8 @@ The server rows are unchanged from the 1.1.0 pass (the server was not modified f
 ## JavaFX client (`client-fx/`)
 
 - **Service and HTTP-layer tests** (JUnit 5 + AssertJ): `ApiClientTest` runs the real `ApiClient` against `support/StubServer` (a local `com.sun.net.httpserver` that answers canned JSON and records every request): bearer header, JSON and multipart bodies, error mapping (`code`, `fieldErrors`, 401, 403 `PASSWORD_CHANGE_REQUIRED`, 429 `Retry-After`, 204), downloads and the file name. Service tests of the feature branches follow the same pattern.
-- **UI tests** (TestFX 4.0.18, headless Monocle, `ApplicationExtension` and `@Start`): sign-in screen (render, wrong credentials, 429 lock-out message, forced password change route) and at least one screen per role, against a `StubServer`. TODO: add the counts once the UI is merged.
+- **Service tests** (one class per service, against `StubServer`): project, deliverable, defence, grading, minutes, comparison and the admin services (edition, user, milestone, criteria, import, audit), plus pure validation and grade-preview tests.
+- **UI tests** (TestFX 4.0.18, headless Monocle, `ApplicationExtension` and `@Start`, against a `StubServer`): `LoginFlowTest` (wrong password, 429 lock-out with `Retry-After`, forced password change, shell with the admin menu) and `ShellNavigationTest` (student, professor and administrator menus, F1 toggling the help panel, Sign out back to the login with its notice, a 401 returning to the login with "Your session ended"). `ShellNavigationTest` found that the F1 shortcut was never installed (the shell is attached to the scene before its listener was registered); fixed in `ShellController`. TODO: add the role screens (student dashboard, professor dashboard or proposal review, an admin screen) when their FXML is merged.
 - Run: `cd client-fx && ./mvnw -B test`. Headless is the default (system properties `glass.platform=Monocle`, `monocle.platform=Headless`, `prism.order=sw` in the pom); `-Dheadless=false` shows real windows. Tests tagged `e2e` skip themselves unless `-De2e.baseUrl` is set, so the normal run needs no server.
 
 ## JavaFX lifecycle e2e (`./scripts/fx-e2e.sh`)
@@ -47,11 +48,11 @@ The server rows are unchanged from the 1.1.0 pass (the server was not modified f
 9. all three jury members submit scores (`GRADED`); the final grades lie between the scores given
 10. minutes JSON (`official`) and PDF (`%PDF-` header, more than 1000 bytes), the project is closed, and the student's `my-grade` returns the grade on the scale of 20
 
-Real result of the last run (2026-12-18): `Tests run: 10, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`; the database and role were dropped afterwards. Limitation: the steps call `ApiClient` with raw JSON because the feature services were still stubs on this branch. TODO: switch to `ProjectService`, `DeliverableService`, `DefenceService`, `GradingService` and `MinutesService` after the merge, and re-run.
+Real result of the last run (2026-12-18): `Tests run: 10, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`, with the steps written against `AuthService`, `ProjectService`, `DeliverableService`, `DefenceService`, `GradingService`, `MinutesService` and the admin services; the database and role were dropped afterwards.
 
 ## JavaFX screenshots (`./scripts/fx-capture.sh`)
 
-TODO: not run yet. It will start the same throwaway demo server, run the lifecycle, and write one 1440 x 900 PNG per screen into `client-fx/screenshots/` (`NN-<screen>.png`).
+`scripts/fx-capture.sh` starts the throwaway demo server (as `fx-e2e.sh up`), runs the lifecycle e2e first so that projects exist in several states, then runs `ScreenCaptureTest` (tag `capture`, skipped without `-Dcapture.baseUrl`). The test signs in as `ana` (student), `carlos` (professor) and `marta` (administrator), opens every `Screen` enum entry the role may see, and writes `NN-<screen>.png` (1440 x 900, `Snapshots`) into `client-fx/screenshots/`. Dry run 2026-12-18: 19 PNG written; most screens were placeholders ("This screen is not available yet") because their FXML was not merged. The final run is pending.
 
 ## Windows installer
 
