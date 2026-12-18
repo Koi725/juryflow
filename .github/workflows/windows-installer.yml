@@ -5,6 +5,11 @@ on:
   push:
     tags:
       - "v*"
+  pull_request:
+    paths:
+      - "client-fx/**"
+      - "server/pom.xml"
+      - ".github/workflows/windows-installer.yml"
 
 permissions:
   contents: read
