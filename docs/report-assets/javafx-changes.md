@@ -17,9 +17,9 @@ The other files of this pack describe the 1.1.0 state (Next.js static export + E
 | Configuration | JSON config file (`juryflow.config.json`) / env | `juryflow.properties` (`--config`, `JURYFLOW_CONFIG`, app folder, `%APPDATA%\JuryFlow`) | |
 | CORS | must allow `app://juryflow` | not needed by the JavaFX client (not a browser); server setting unchanged | `docs/deployment.md` |
 | Server | Spring Boot 4, Java 21 | unchanged | |
-| Installer | `JuryFlow-Setup-1.1.0-x64.exe` (NSIS, unsigned) | TODO(Agent C): installer name, type, version 1.2.0, signing | |
+| Installer | previous unsigned Windows installer 1.1.0 | `JuryFlow-1.2.0.msi` (jlink runtime + jpackage, per user `%LOCALAPPDATA%\JuryFlow`, `-PerMachine` optional, not code-signed); TODO: file size and SHA-256 from the Windows CI run | `client-fx/packaging/` |
 | Repository modules | `server/`, `client/`, `desktop/` | `server/`, `client-fx/` (`client/` and `desktop/` removed by Agent C) | `AGENTS.md`, `README.md` |
-| Windows CI | `desktop-windows.yml` (install, launch, CDP check, uninstall) | TODO(Agent C) | |
+| Windows CI | previous installer workflow | `windows-installer.yml` (build msi, silent install, `JuryFlowSmoke` against a throwaway PostgreSQL, uninstall); `ci.yml` has the `client-fx` job | |
 
 ## Tests (real numbers, 2026-12-18)
 
