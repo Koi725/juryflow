@@ -1,19 +1,27 @@
 package pt.ua.juryflow.client;
 
 import java.time.Duration;
-import java.util.List;
 import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
-import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import pt.ua.juryflow.client.common.AppContext;
 import pt.ua.juryflow.client.common.AppServices;
 import pt.ua.juryflow.client.common.api.ApiClient;
+import pt.ua.juryflow.client.common.config.AppConfig;
+import pt.ua.juryflow.client.common.config.ConfigLoader;
 import pt.ua.juryflow.client.common.session.Session;
 import pt.ua.juryflow.client.common.ui.Navigator;
+import pt.ua.juryflow.client.common.ui.StartupView;
+import pt.ua.juryflow.client.common.ui.TaskRunner;
+import pt.ua.juryflow.client.local.StartupCoordinator;
 
-/** The JavaFX application: builds the services, the window and opens the sign-in view. */
+/**
+ * The JavaFX application. Reads juryflow.properties; in local mode starts the bundled server and waits for it,
+ * then opens the sign-in view. The local server is stopped when the window closes.
+ */
 public class JuryFlowApp extends Application {
 
     public static final String THEME = "/pt/ua/juryflow/client/css/theme.css";
@@ -21,21 +29,41 @@ public class JuryFlowApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        String serverUrl = serverUrl(getParameters().getRaw());
         Scene scene = createScene();
-        AppContext context = createContext(scene, serverUrl);
+        StartupView startup = new StartupView();
+        scene.setRoot(startup);
         stage.setTitle("JuryFlow");
         stage.getIcons().add(new Image(JuryFlowApp.class.getResourceAsStream("/pt/ua/juryflow/client/img/icon.png")));
         stage.setMinWidth(1100);
         stage.setMinHeight(700);
         stage.setScene(scene);
-        context.navigator().showLogin(null);
         stage.show();
+        connect(scene, startup, getParameters().getRaw().toArray(String[]::new));
+    }
+
+    @Override
+    public void stop() {
+        StartupCoordinator.shutdown();
+    }
+
+    /** Loads the configuration and prepares the server off the JavaFX thread. */
+    private void connect(Scene scene, StartupView startup, String[] args) {
+        Task<String> task = new Task<>() {
+            @Override
+            protected String call() {
+                AppConfig config = ConfigLoader.forThisProcess().load(args);
+                return StartupCoordinator.prepare(config, message -> Platform.runLater(() -> startup.progress(message)));
+            }
+        };
+        task.setOnSucceeded(event -> createContext(scene, task.getValue()).navigator().showLogin(null));
+        task.setOnFailed(event -> startup.failed(task.getException().getMessage(),
+                () -> connect(scene, startup, args), Platform::exit));
+        TaskRunner.submit(task);
     }
 
     /** One scene for the whole app with the theme; the navigator swaps its root. */
     public static Scene createScene() {
-        Scene scene = new Scene(new StackPane(), 1440, 900);
+        Scene scene = new Scene(new javafx.scene.layout.StackPane(), 1440, 900);
         scene.getStylesheets().add(JuryFlowApp.class.getResource(THEME).toExternalForm());
         return scene;
     }
@@ -46,16 +74,5 @@ public class JuryFlowApp extends Application {
         AppContext context = new AppContext(services, new Session(), navigator);
         navigator.init(context);
         return context;
-    }
-
-    /** {@code --server=<url>} or the JURYFLOW_SERVER variable; the config file comes with standalone mode. */
-    private static String serverUrl(List<String> args) {
-        for (String arg : args) {
-            if (arg.startsWith("--server=")) {
-                return arg.substring("--server=".length());
-            }
-        }
-        String env = System.getenv("JURYFLOW_SERVER");
-        return env == null || env.isBlank() ? "http://localhost:8080" : env;
     }
 }
