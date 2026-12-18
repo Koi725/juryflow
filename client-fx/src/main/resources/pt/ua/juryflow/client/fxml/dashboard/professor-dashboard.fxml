@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.dashboard.ProfessorDashboardController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <Label fx:id="title" text="Dashboard" styleClass="page-title"/>
+        <Label text="What needs your attention." styleClass="page-subtitle"/>
+    </VBox>
+
+    <HBox fx:id="stats" spacing="14"/>
+
+    <VBox styleClass="card">
+        <Label text="Proposals to evaluate" styleClass="card-title"/>
+        <VBox fx:id="pending"/>
+    </VBox>
+
+    <VBox styleClass="card">
+        <Label text="Projects you supervise" styleClass="card-title"/>
+        <VBox fx:id="supervised"/>
+    </VBox>
+
+    <VBox styleClass="card">
+        <Label text="My juries" styleClass="card-title"/>
+        <VBox fx:id="juries"/>
+    </VBox>
+
+    <VBox fx:id="inProgressCard" styleClass="card" managed="false" visible="false">
+        <Label text="Projects in progress" styleClass="card-title"/>
+        <VBox fx:id="inProgress"/>
+    </VBox>
+</VBox>
