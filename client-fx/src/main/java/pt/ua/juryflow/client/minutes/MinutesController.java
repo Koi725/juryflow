@@ -88,10 +88,10 @@ public class MinutesController extends BaseController {
         nodes.add(facts);
 
         nodes.add(ScreenKit.label("Students", "section-title"));
-        TableView<MinutesResponse.StudentLine> students = table(m.students().size());
+        TableView<MinutesResponse.StudentLine> students = table();
         students.getColumns().add(ScreenKit.column("Name", 320, MinutesResponse.StudentLine::fullName));
         students.getColumns().add(ScreenKit.column("Student number", 160, MinutesResponse.StudentLine::studentNumber));
-        students.setItems(FXCollections.observableArrayList(m.students()));
+        ScreenKit.fill(students, m.students());
         nodes.add(students);
 
         nodes.add(ScreenKit.label("Attendance", "section-title"));
@@ -101,11 +101,11 @@ public class MinutesController extends BaseController {
         if (m.times().isEmpty()) {
             nodes.add(ScreenKit.label("Not recorded.", "muted"));
         } else {
-            TableView<pt.ua.juryflow.client.defence.model.SessionResponse.Time> times = table(m.times().size());
+            TableView<pt.ua.juryflow.client.defence.model.SessionResponse.Time> times = table();
             times.getColumns().add(ScreenKit.column("Party", 280, t -> t.party()));
             times.getColumns().add(ScreenKit.column("Planned (min)", 140, t -> String.valueOf(t.plannedMin())));
             times.getColumns().add(ScreenKit.column("Used (min)", 140, t -> String.valueOf(t.usedMin())));
-            times.setItems(FXCollections.observableArrayList(m.times()));
+            ScreenKit.fill(times, m.times());
             nodes.add(times);
         }
 
@@ -123,12 +123,12 @@ public class MinutesController extends BaseController {
         }
 
         nodes.add(ScreenKit.label(m.official() ? "Final grades" : "Grades so far", "section-title"));
-        TableView<pt.ua.juryflow.client.grading.model.FinalGradeResponse> finals = table(m.finals().size());
+        TableView<pt.ua.juryflow.client.grading.model.FinalGradeResponse> finals = table();
         finals.setId("finalsTable");
         finals.getColumns().add(ScreenKit.column("Student", 320, f -> f.student().fullName()));
         finals.getColumns().add(ScreenKit.column("Final grade (0 to " + ScreenKit.plain(m.scaleMax()) + ")", 220,
                 f -> Formats.grade(f.finalGrade())));
-        finals.setItems(FXCollections.observableArrayList(m.finals()));
+        ScreenKit.fill(finals, m.finals());
         nodes.add(m.finals().isEmpty() ? ScreenKit.label("No grades yet.", "muted") : finals);
         return nodes;
     }
@@ -141,15 +141,14 @@ public class MinutesController extends BaseController {
     }
 
     private Node criteria(MinutesResponse m) {
-        TableView<PersonRef> table = table(m.students().size());
+        TableView<PersonRef> table = table();
         table.getColumns().add(ScreenKit.column("Student", 240, PersonRef::fullName));
         for (CriterionSummaryResponse c : m.criteria()) {
             table.getColumns().add(ScreenKit.column(c.name() + " (" + ScreenKit.plain(c.weight()) + "%)", 170, student ->
                     c.averages().stream().filter(a -> a.student().id().equals(student.id())).findFirst()
                             .map(a -> Formats.grade(a.average())).orElse(Formats.EMPTY)));
         }
-        table.setItems(FXCollections.observableArrayList(m.students().stream()
-                .map(s -> new PersonRef(s.id(), s.fullName())).toList()));
+        ScreenKit.fill(table, m.students().stream().map(s -> new PersonRef(s.id(), s.fullName())).toList());
         return table;
     }
 
@@ -157,11 +156,9 @@ public class MinutesController extends BaseController {
         return people.isEmpty() ? Formats.EMPTY : people.stream().map(PersonRef::fullName).collect(Collectors.joining(", "));
     }
 
-    private static <T> TableView<T> table(int rows) {
+    private static <T> TableView<T> table() {
         TableView<T> table = new TableView<>();
         table.setFixedCellSize(38);
-        table.setPrefHeight(46 + 38.0 * Math.max(1, rows));
-        table.setMinHeight(table.getPrefHeight());
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         return table;
     }

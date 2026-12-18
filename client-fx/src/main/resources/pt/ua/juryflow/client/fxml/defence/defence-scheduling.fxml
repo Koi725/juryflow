@@ -21,8 +21,9 @@
 
     <VBox fx:id="formCard" styleClass="card, card-accent" managed="false" visible="false">
         <Label fx:id="formTitle" styleClass="card-title"/>
+        <Label fx:id="zoneHint" styleClass="field-hint" wrapText="true"/>
         <Label styleClass="field-hint" wrapText="true"
-               text="Date and time are in UTC. The jury is exactly three different professors. The supervisor may be one of them, and nobody can sit on two defences that overlap in time."/>
+               text="The jury is exactly three different professors. The supervisor may be one of them, and nobody can sit on two defences that overlap in time."/>
         <GridPane styleClass="form-grid">
             <columnConstraints>
                 <ColumnConstraints percentWidth="33"/>
@@ -30,12 +31,12 @@
                 <ColumnConstraints percentWidth="33"/>
             </columnConstraints>
             <VBox styleClass="field" GridPane.columnIndex="0" GridPane.rowIndex="0">
-                <Label text="Date (UTC)" styleClass="field-label" labelFor="$datePicker"/>
+                <Label text="Date" styleClass="field-label" labelFor="$datePicker"/>
                 <DatePicker fx:id="datePicker" maxWidth="Infinity" promptText="yyyy-mm-dd"/>
                 <Label fx:id="dateError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
             </VBox>
             <VBox styleClass="field" GridPane.columnIndex="1" GridPane.rowIndex="0">
-                <Label text="Start time (hh:mm, UTC)" styleClass="field-label" labelFor="$timeField"/>
+                <Label text="Start time (hh:mm)" styleClass="field-label" labelFor="$timeField"/>
                 <TextField fx:id="timeField" promptText="14:30"/>
                 <Label fx:id="timeError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
             </VBox>
@@ -81,6 +82,5 @@
         <Label fx:id="overviewHint" styleClass="field-hint" wrapText="true"
                text="Pick a defence to reschedule it."/>
         <TableView fx:id="overview" fixedCellSize="38" prefHeight="220"/>
-        <VBox fx:id="overviewEmpty" managed="false" visible="false"/>
     </VBox>
 </VBox>

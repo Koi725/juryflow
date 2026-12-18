@@ -49,11 +49,19 @@ class EditionAdminScreenTest {
     }
 
     private void openEdition(FxRobot robot) {
-        settle(robot);
-        robot.clickOn("PTDA");
-        settle(robot);
-        robot.clickOn("2026/2027");
-        settle(robot);
+        settle(robot);   // the first course and its newest edition are selected on open
+    }
+
+    @Test
+    void opensWithTheNewestEditionSelectedAndActionsFollowTheSelection(FxRobot robot) {
+        openEdition(robot);
+        assertThat(robot.lookup("#editionCard").queryAs(VBox.class).isVisible()).isTrue();
+        assertThat(robot.lookup("#editionDeleteButton").queryAs(Button.class).isDisabled()).isFalse();
+        assertThat(robot.lookup("#milestoneDeleteButton").queryAs(Button.class).isDisabled()).isTrue();
+        assertThat(robot.lookup("#yearField").queryAs(TextField.class).getText()).isEqualTo("2026/2027");
+        robot.clickOn("New edition");
+        assertThat(robot.lookup("#editionDeleteButton").queryAs(Button.class).isDisabled()).isTrue();
+        assertThat(robot.lookup("#editionCard").queryAs(VBox.class).isVisible()).isFalse();
     }
 
     @Test
@@ -73,6 +81,7 @@ class EditionAdminScreenTest {
     @Test
     void criteriaOffByOneAreRefusedBeforeTheServer(FxRobot robot) {
         stub.on("GET", "/api/editions/7/criteria", 200, String.format(CRITERIA, "false"));
+        robot.interact(() -> harness.context.navigator().refresh(null));
         openEdition(robot);
         robot.clickOn("Grading criteria");
         settle(robot);

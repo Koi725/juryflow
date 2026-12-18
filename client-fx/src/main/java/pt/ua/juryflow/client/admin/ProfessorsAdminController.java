@@ -37,7 +37,6 @@ public class ProfessorsAdminController extends BaseController {
     @FXML private Button createButton;
     @FXML private TextField search;
     @FXML private TableView<UserResponse> table;
-    @FXML private VBox emptyBox;
 
     private List<UserResponse> professors = List.of();
 
@@ -51,6 +50,7 @@ public class ProfessorsAdminController extends BaseController {
                 ScreenKit.column("Role", 120, u -> u.admin() ? "Administrator" : "Professor"),
                 ScreenKit.column("Status", 90, u -> u.active() ? "Active" : "Inactive"),
                 actions());
+        ScreenKit.placeholder(table, "No professors found", "Create the first professor above, or change your search.");
         load();
     }
 
@@ -92,13 +92,8 @@ public class ProfessorsAdminController extends BaseController {
         String q = search.getText();
         run(() -> app.services().users().list(Role.PROFESSOR, null, q, 0, 100), page -> {
             professors = page.items();
-            table.setItems(FXCollections.observableArrayList(professors));
+            ScreenKit.fill(table, professors);
             boolean empty = professors.isEmpty();
-            ScreenKit.setShown(table, !empty);
-            table.setPrefHeight(60 + 44.0 * Math.max(1, professors.size()));
-            emptyBox.getChildren().setAll(empty ? List.of(ScreenKit.emptyState("No professors found",
-                    q == null || q.isBlank() ? "Create the first professor above." : "No professor matches your search.")) : List.of());
-            ScreenKit.setShown(emptyBox, empty);
         });
     }
 

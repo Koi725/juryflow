@@ -14,6 +14,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
@@ -40,9 +42,11 @@ public class DefenceSchedulingController extends BaseController {
     }
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final java.time.ZoneId ZONE = java.time.ZoneId.systemDefault();
 
     @FXML private VBox formCard;
     @FXML private Label formTitle;
+    @FXML private Label zoneHint;
     @FXML private DatePicker datePicker;
     @FXML private TextField timeField;
     @FXML private TextField durationField;
@@ -58,7 +62,6 @@ public class DefenceSchedulingController extends BaseController {
     @FXML private Button saveButton;
     @FXML private Button cancelButton;
     @FXML private TableView<DefenceWithProjectResponse> overview;
-    @FXML private VBox overviewEmpty;
     @FXML private VBox readyBox;
 
     private Long projectId;
@@ -68,6 +71,7 @@ public class DefenceSchedulingController extends BaseController {
     @Override
     public void onShow(Object param) {
         ScreenKit.isoDates(datePicker);
+        zoneHint.setText("Times are in " + ZONE.getId() + " (your computer's time zone). The server stores them in UTC.");
         ScreenKit.fit(overview);
         projectId = param instanceof Long id ? id : null;
         setupOverview();
@@ -93,14 +97,44 @@ public class DefenceSchedulingController extends BaseController {
                 ScreenKit.column("Project", 280, d -> d.project() == null ? "Project " + d.defence().projectId() : d.project().theme()),
                 ScreenKit.column("Room", 120, d -> d.defence().room()),
                 ScreenKit.column("Jury", 320, d -> d.defence().jury().stream().map(PersonRef::fullName).collect(Collectors.joining(", "))),
-                ScreenKit.column("State", 150, d -> d.project() == null || d.project().state() == null ? Formats.EMPTY
-                        : d.project().state().name().replace('_', ' ').toLowerCase()));
+                stateColumn());
+        ScreenKit.placeholder(overview, "No defence has been scheduled", "Pick a project from the ready list above to schedule its first defence.");
         overview.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
             if (now != null && !isBusy()) {
+                if (!canReschedule(now)) {
+                    showInfo("This defence is no longer open for changes: the project is past the scheduled stage.");
+                    ScreenKit.setShown(formCard, false);
+                    return;
+                }
                 projectId = now.defence().projectId();
                 fillForm(now.defence(), now.project() == null ? "Project " + projectId : now.project().theme());
             }
         });
+    }
+
+    private static boolean canReschedule(DefenceWithProjectResponse item) {
+        return item.project() == null || item.project().state() == null || item.project().state() == WorkflowState.DEFENCE_SCHEDULED;
+    }
+
+    private TableColumn<DefenceWithProjectResponse, DefenceWithProjectResponse> stateColumn() {
+        TableColumn<DefenceWithProjectResponse, DefenceWithProjectResponse> column = new TableColumn<>("State");
+        column.setPrefWidth(190);
+        column.setSortable(false);
+        column.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue()));
+        column.setCellFactory(c -> new TableCell<>() {
+            @Override
+            protected void updateItem(DefenceWithProjectResponse item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item.project() == null || item.project().state() == null) {
+                    setGraphic(null);
+                    setText(empty || item == null ? null : Formats.EMPTY);
+                    return;
+                }
+                setText(null);
+                setGraphic(pt.ua.juryflow.client.common.ui.StatusBadge.of(item.project().state()));
+            }
+        });
+        return column;
     }
 
     private void load() {
@@ -134,14 +168,13 @@ public class DefenceSchedulingController extends BaseController {
             for (ComboBox<UserResponse> combo : List.of(jury1, jury2, jury3)) {
                 combo.setItems(FXCollections.observableArrayList(professors));
             }
-            overview.setItems(FXCollections.observableArrayList(loaded.defences()));
-            overview.setPrefHeight(60 + 38.0 * Math.max(1, loaded.defences().size()));
-            ScreenKit.setShown(overview, !loaded.defences().isEmpty());
-            overviewEmpty.getChildren().setAll(loaded.defences().isEmpty()
-                    ? List.of(ScreenKit.emptyState("No defence has been scheduled",
-                    "Pick a project from the ready list above to schedule its first defence.")) : List.of());
-            ScreenKit.setShown(overviewEmpty, loaded.defences().isEmpty());
-            if (projectId != null) {
+            ScreenKit.fill(overview, loaded.defences());
+            boolean open = loaded.project() == null || loaded.project().state() == WorkflowState.FINAL_SUBMITTED
+                    || loaded.project().state() == WorkflowState.DEFENCE_SCHEDULED;
+            if (projectId != null && !open) {
+                ScreenKit.setShown(formCard, false);
+                showInfo(loaded.project().theme() + " cannot be scheduled any more: its defence has taken place or the project is not ready.");
+            } else if (projectId != null) {
                 String title = loaded.project() != null ? loaded.project().theme()
                         : loaded.defences().stream().filter(d -> d.defence().projectId().equals(projectId)
                         && d.project() != null).map(d -> d.project().theme()).findFirst().orElse("Project " + projectId);
@@ -195,8 +228,8 @@ public class DefenceSchedulingController extends BaseController {
             }
             return;
         }
-        datePicker.setValue(current.startsAt().atZone(ZoneOffset.UTC).toLocalDate());
-        timeField.setText(TIME.format(current.startsAt().atZone(ZoneOffset.UTC)));
+        datePicker.setValue(current.startsAt().atZone(ZONE).toLocalDate());
+        timeField.setText(TIME.format(current.startsAt().atZone(ZONE)));
         roomField.setText(current.room());
         durationField.setText(String.valueOf(current.durationMin()));
         List<ComboBox<UserResponse>> combos = List.of(jury1, jury2, jury3);
@@ -224,7 +257,10 @@ public class DefenceSchedulingController extends BaseController {
         for (ComboBox<UserResponse> combo : List.of(jury1, jury2, jury3)) {
             jury.add(combo.getValue() == null ? null : combo.getValue().id());
         }
-        return new ScheduleDefenceRequest(date == null ? "" : date.toString(), timeField.getText() == null ? "" : timeField.getText().trim(),
+        String localDate = date == null ? "" : date.toString();
+        String localTime = timeField.getText() == null ? "" : timeField.getText().trim();
+        String[] utc = DefenceValidation.toUtc(localDate, localTime, ZONE);
+        return new ScheduleDefenceRequest(utc == null ? localDate : utc[0], utc == null ? localTime : utc[1],
                 roomField.getText() == null ? "" : roomField.getText().trim(), duration, jury);
     }
 

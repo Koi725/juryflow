@@ -47,6 +47,9 @@ public class GradingSheetController extends BaseController {
     @FXML private VBox notice;
     @FXML private Label noticeText;
     @FXML private GridPane matrix;
+    @FXML private VBox editCard;
+    @FXML private VBox readOnlyCard;
+    @FXML private VBox readOnlyBox;
     @FXML private Label matrixError;
     @FXML private Button saveButton;
     @FXML private Button submitButton;
@@ -113,7 +116,16 @@ public class GradingSheetController extends BaseController {
         ScreenKit.setShown(sheetBox, true);
         projectTitle.setText(sheet.projectTitle());
         StatusBadge.apply(stateBadge, sheet.projectState());
-        buildMatrix();
+        boolean onJury = mine() != null;
+        subtitle.setText(onJury ? "Score every student on every criterion. Each criterion has its own scale; the grade is shown on the 0 to 20 scale."
+                : "Follow the sheets the jury members submitted. Nothing can be changed here.");
+        ScreenKit.setShown(editCard, onJury);
+        ScreenKit.setShown(readOnlyCard, !onJury);
+        if (onJury) {
+            buildMatrix();
+        } else {
+            buildReadOnly();
+        }
         boolean editable = editable();
         saveButton.setDisable(!editable);
         submitButton.setDisable(!editable);
@@ -133,6 +145,53 @@ public class GradingSheetController extends BaseController {
         ScreenKit.setShown(minutesButton, sheet.projectState() == WorkflowState.DEFENDED
                 || sheet.projectState() == WorkflowState.GRADED || sheet.projectState() == WorkflowState.CLOSED);
         ScreenKit.fieldError(matrixError, "");
+    }
+
+    /** For a supervisor or an administrator: the submitted sheets as plain tables, nothing to edit. */
+    private void buildReadOnly() {
+        readOnlyBox.getChildren().clear();
+        fields.clear();
+        gradeLabels.clear();
+        List<GradingSheetResponse.MemberScores> visible = sheet.members().stream()
+                .filter(m -> m.submitted() && m.scores() != null).toList();
+        if (visible.isEmpty()) {
+            readOnlyBox.getChildren().add(ScreenKit.emptyState("No sheet submitted yet",
+                    "The scores of a jury member appear here once they submit their sheet."));
+            return;
+        }
+        for (GradingSheetResponse.MemberScores member : visible) {
+            GridPane grid = new GridPane();
+            grid.getStyleClass().add("score-grid");
+            grid.add(headCell("Student", null), 0, 0);
+            List<GradingCriterionResponse> criteria = sheet.criteria();
+            for (int c = 0; c < criteria.size(); c++) {
+                GradingCriterionResponse criterion = criteria.get(c);
+                grid.add(headCell(criterion.name(), "weight " + ScreenKit.plain(criterion.weight()) + "%  ·  scale "
+                        + ScreenKit.plain(criterion.scaleMin()) + " to " + ScreenKit.plain(criterion.scaleMax())), c + 1, 0);
+            }
+            grid.add(headCell("Grade", null), criteria.size() + 1, 0);
+            int row = 1;
+            for (PersonRef student : sheet.students()) {
+                grid.add(ScreenKit.label(student.fullName(), "score-student"), 0, row);
+                Map<Long, BigDecimal> cells = member.scores().getOrDefault(student.id(), Map.of());
+                for (int c = 0; c < criteria.size(); c++) {
+                    Label value = ScreenKit.label(cells.get(criteria.get(c).id()) == null ? Formats.EMPTY : ScreenKit.plain(cells.get(criteria.get(c).id())), "score-cell");
+                    value.setMaxWidth(Double.MAX_VALUE);
+                    grid.add(value, c + 1, row);
+                }
+                Label grade = ScreenKit.label(Formats.grade(GradePreview.grade(criteria, sheet.scale(), cells)), "score-grade");
+                grade.setMaxWidth(Double.MAX_VALUE);
+                grid.add(grade, criteria.size() + 1, row);
+                row++;
+            }
+            for (int i = 0; i <= criteria.size() + 1; i++) {
+                javafx.scene.layout.ColumnConstraints constraints = new javafx.scene.layout.ColumnConstraints();
+                constraints.setHgrow(i == 0 ? Priority.ALWAYS : Priority.SOMETIMES);
+                constraints.setMinWidth(i == 0 ? 160 : 120);
+                grid.getColumnConstraints().add(constraints);
+            }
+            readOnlyBox.getChildren().addAll(ScreenKit.label(member.member().fullName(), "section-title"), grid);
+        }
     }
 
     private void buildMatrix() {
@@ -330,6 +389,7 @@ public class GradingSheetController extends BaseController {
         ScreenKit.setShown(gradesCard, show);
         gradesTitle.setText(final_ ? "Final grades" : "Grades from the submitted sheets so far");
         ScreenKit.fit(gradesTable);
+        ScreenKit.placeholder(gradesTable, "No grades yet", "Grades appear once a jury member has submitted a sheet.");
         gradesTable.getColumns().clear();
         gradesTable.getColumns().add(ScreenKit.column("Student", 240, g -> g.student().fullName()));
         for (int i = 0; i < sheet.members().size(); i++) {
@@ -338,8 +398,7 @@ public class GradingSheetController extends BaseController {
                     g -> index < g.memberGrades().size() ? Formats.grade(g.memberGrades().get(index)) : Formats.EMPTY));
         }
         gradesTable.getColumns().add(ScreenKit.column("Final grade", 120, g -> Formats.grade(g.finalGrade())));
-        gradesTable.setItems(javafx.collections.FXCollections.observableArrayList(new ArrayList<>(grades)));
-        gradesTable.setPrefHeight(60 + 38.0 * Math.max(1, grades.size()));
+        ScreenKit.fill(gradesTable, new ArrayList<>(grades));
     }
 
     @FXML

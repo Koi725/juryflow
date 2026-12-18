@@ -29,6 +29,22 @@ class DefenceValidationTest {
     }
 
     @Test
+    void convertsLocalTimeToUtcAcrossZones() {
+        java.time.ZoneId tokyo = java.time.ZoneId.of("Asia/Tokyo");
+        java.time.ZoneId newYork = java.time.ZoneId.of("America/New_York");
+        java.time.ZoneId lisbon = java.time.ZoneId.of("Europe/Lisbon");
+        assertThat(DefenceValidation.toUtc("2027-02-01", "09:15", tokyo)).containsExactly("2027-02-01", "00:15");
+        assertThat(DefenceValidation.toUtc("2027-02-01", "02:00", tokyo)).containsExactly("2027-01-31", "17:00");
+        assertThat(DefenceValidation.toUtc("2027-02-01", "22:30", newYork)).containsExactly("2027-02-02", "03:30");
+        assertThat(DefenceValidation.toUtc("2027-02-01", "10:00", lisbon)).containsExactly("2027-02-01", "10:00");
+        // summer time: Lisbon is UTC+1
+        assertThat(DefenceValidation.toUtc("2027-07-01", "10:00", lisbon)).containsExactly("2027-07-01", "09:00");
+        assertThat(DefenceValidation.toInstant("2027-07-01", "10:00", lisbon)).isEqualTo(Instant.parse("2027-07-01T09:00:00Z"));
+        assertThat(DefenceValidation.toUtc("2027-02-30", "10:00", lisbon)).isNull();
+        assertThat(DefenceValidation.toUtc("2027-02-01", "25:00", lisbon)).isNull();
+    }
+
+    @Test
     void rejectsBadFormatsAndThePast() {
         assertThat(DefenceValidation.validateSchedule(request("", "", "B101", 60, List.of(1L, 2L, 3L)), NOW))
                 .containsKeys("date", "time");

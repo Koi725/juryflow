@@ -25,7 +25,13 @@
         <VBox fx:id="notice" styleClass="alert, alert-info" managed="false" visible="false">
             <Label fx:id="noticeText" wrapText="true"/>
         </VBox>
-        <VBox styleClass="card">
+        <VBox fx:id="readOnlyCard" styleClass="card" managed="false" visible="false">
+            <Label text="Submitted sheets" styleClass="card-title"/>
+            <Label styleClass="field-hint" wrapText="true"
+                   text="Read only. Only the sheets that jury members already submitted are shown."/>
+            <VBox fx:id="readOnlyBox" spacing="18"/>
+        </VBox>
+        <VBox fx:id="editCard" styleClass="card">
             <Label text="Scores" styleClass="card-title"/>
             <GridPane fx:id="matrix" styleClass="score-grid"/>
             <Label fx:id="matrixError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>

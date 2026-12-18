@@ -77,4 +77,21 @@ class GradingSheetScreenTest {
         StubServer.Recorded put = stub.requests().stream().filter(r -> r.method().equals("PUT")).findFirst().orElseThrow();
         assertThat(put.bodyText()).contains("\"9\":{").contains("\"10\":{\"1\":null,\"2\":null}");
     }
+
+    @Test
+    void aSupervisorSeesSubmittedSheetsReadOnly(FxRobot robot) {
+        String others = SHEET.replace("\"callerId\":5", "\"callerId\":99")
+                .replace("{\"member\":{\"id\":6,\"fullName\":\"Paulo Reis\"},\"submitted\":true,\"scores\":{}}",
+                        "{\"member\":{\"id\":6,\"fullName\":\"Paulo Reis\"},\"submitted\":true,\"scores\":{\"9\":{\"1\":18,\"2\":9},\"10\":{\"1\":12,\"2\":6}}}")
+                .replace("\"scores\":{\"9\":{\"1\":15,\"2\":8},\"10\":{}}", "\"scores\":null");
+        stub.on("GET", "/api/projects/5/grading", 200, others);
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        assertThat(robot.lookup(".text-field").queryAll().stream().filter(n -> n.getId() != null && n.getId().startsWith("cell-"))).isEmpty();
+        assertThat(robot.lookup("#editCard").queryAs(javafx.scene.layout.VBox.class).isVisible()).isFalse();
+        assertThat(robot.lookup("#readOnlyCard").queryAs(javafx.scene.layout.VBox.class).isVisible()).isTrue();
+        assertThat(robot.lookup("Paulo Reis").tryQuery()).isPresent();
+        assertThat(robot.lookup("18.00").tryQuery()).isPresent();   // 0.9*0.6 + 0.9*0.4 = 0.9 -> 18.00
+        robot.interact(() -> harness.snapshot("grading-readonly"));
+    }
 }

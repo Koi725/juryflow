@@ -26,6 +26,8 @@ class DefenceSessionScreenTest {
 
     private final StubServer stub = ScreenHarness.stub()
             .on("GET", "/api/defences/jury", 200, "[]")
+            .on("GET", "/api/projects/5", 200, "{\"id\":5,\"editionId\":7,\"theme\":\"Smart campus\",\"summary\":\"s\",\"state\":\"DEFENCE_SCHEDULED\","
+                    + "\"members\":[],\"supervisor\":null,\"reviewComment\":null,\"createdAt\":\"2026-10-01T10:00:00Z\",\"updatedAt\":\"2026-10-01T10:00:00Z\"}")
             .on("GET", "/api/projects/5/session", 200, SESSION)
             .on("PUT", "/api/projects/5/session", 200, SESSION)
             .on("POST", "/api/projects/5/session/close", 200, SESSION.replace("\"closed\":false", "\"closed\":true"));
@@ -44,6 +46,17 @@ class DefenceSessionScreenTest {
     private void settle(FxRobot robot) {
         robot.sleep(400);
         WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    @Test
+    void theHeadingShowsTheThemeAndEmptyNotesHaveAnExplanation(FxRobot robot) {
+        settle(robot);
+        assertThat(robot.lookup("#projectTitle").queryAs(Label.class).getText()).isEqualTo("Smart campus");
+        stub.on("GET", "/api/projects/5/session", 200, SESSION.replace(
+                "\"behaviour\":[{\"student\":{\"id\":9,\"fullName\":\"Student One\"},\"note\":\"\"}]", "\"behaviour\":[]"));
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        assertThat(robot.lookup("No behaviour notes to write").tryQuery()).isPresent();
     }
 
     @Test
