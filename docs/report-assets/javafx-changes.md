@@ -1,13 +1,13 @@
 # Facts that changed with the JavaFX client (version 1.2.0)
 
-The other files of this pack describe the 1.1.0 state (Next.js static export + Electron). This file lists every fact that is different now, so that the report can be corrected in one pass. Rows marked TODO depend on work that was not finished when this file was written.
+The other files of this pack describe the 1.1.0 state (Next.js static export + Electron). This file lists every fact that is different now, so that the report can be corrected in one pass.
 
 ## Technology
 
 | Topic | Before (1.1.0) | Now (1.2.0) | Where |
 | --- | --- | --- | --- |
 | Client technology | Next.js 16 static export, React 19, TypeScript, Tailwind | JavaFX desktop application, Java 21, FXML + one CSS theme | `client-fx/` |
-| Desktop shell | Electron 45, electron-builder (NSIS), `app://juryflow` | none: the JavaFX app is the desktop app; packaged with `jpackage` (bundled Java runtime) | `client-fx/packaging/`, TODO(Agent C) |
+| Desktop shell | Electron 45, electron-builder (NSIS), `app://juryflow` | none: the JavaFX app is the desktop app; packaged with `jpackage` (bundled Java runtime) | `client-fx/packaging/` |
 | UI toolkit version | - | OpenJFX 21.0.13.1 (newest line that runs on Java 21) | `client-fx/pom.xml` |
 | Client libraries | `fetch`, Vitest, React Testing Library, Playwright | `java.net.http` (ApiClient), Jackson 2.23.1, JUnit 5.14.5, AssertJ 3.27.7, TestFX 4.0.18, Monocle 21.0.2 | `client-fx/pom.xml` |
 | Client and server version | 1.1.0 | 1.2.0 (`client-fx/pom.xml`; the server is bumped to 1.2.0 by Agent C) | `GET /api/health` reports `version` |
