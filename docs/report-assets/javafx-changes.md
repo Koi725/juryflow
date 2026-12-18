@@ -25,15 +25,24 @@ The other files of this pack describe the 1.1.0 state (Next.js static export + E
 
 | Suite | Result |
 | --- | --- |
-| `cd client-fx && ./mvnw -B test` (feature/fx-recapture) | 182 tests in 38 classes: 169 passed, 13 skipped (need a server), 0 failed |
-| TestFX UI tests (part of the above) | 51 passed in 14 classes |
+| `cd client-fx && ./mvnw -B test` (final 1.2.0 code) | 186 tests: 173 passed, 13 skipped (need a server), 0 failed |
+| TestFX UI tests (part of the above) | 52 passed in 14 classes |
 | `./scripts/fx-e2e.sh` (`LifecycleE2ETest`, through the services) | 11 passed, 1 skipped (state-file step), 0 failed, server on :8091, throwaway PostgreSQL 16 database |
 | `./scripts/fx-capture.sh` | passed on the seeded demo data: 19 main + 16 extra + 21 full-page PNG |
 | Windows installer workflow (run 50297679329, dev `7f634fb`) | success: silent install, `SMOKE OK: http://127.0.0.1:8092/api/health -> UP version=1.2.0`, silent uninstall |
-| Server suites (dev `7f634fb`, 2026-12-18, `./scripts/test.sh`) | 397 unit + 187 integration passed, 0 failed, `BUILD SUCCESS` in 1:46 min |
+| Server suites (final 1.2.0 code, 2026-12-18, `./scripts/test.sh`) | 397 unit + 191 integration passed, 0 failed, `BUILD SUCCESS` in 1:39 min |
+| Windows GUI check (`windows-gui.yml`, run 50311951507) | success: installed msi, local mode with demo data, real window driven as `ana` and `rui`, 6 real-window screenshots in `client-fx/screenshots/windows/`, uninstall |
+| Demo scripts on macOS (`demo-up.sh`, `demo-app.sh`, `demo-down.sh --reset`) | passed, see docs/testing.md |
 | Removed with the old client | Vitest (524 tests, 63 files), desktop shell tests (42), Playwright browser e2e (38 screenshots), Electron e2e, admin smoke, installed-app smoke |
 
 Coverage figures of the old client (lines 93.27%) no longer apply; there is no coverage measurement for `client-fx` yet.
+
+## Demo data and comparison (1.2.0)
+
+- The demo profile seeds two editions of the course: 2025/2026 (finished: 9 projects, 2 rejected, 6 closed, approvals 2 to 12 days after the proposal, 17 final grades from 8.60 to 17.80) and 2026/2027 (one project in each state from Proposed to Closed). Accounts and projects: docs/demo-guide.md.
+- Edition comparison with this data: 2025/2026 approval 77.8%, 6.3 days to approval, average grade 13.15; 2026/2027 approval 100%, 5.2 days, average grade 15.43.
+- Fix: the average days to approval now counts approved projects only (before, rejected projects counted as 0 days).
+- Milestone types are shown as "Intermediate" and "Final" (were the raw values).
 
 ## Screens and screenshots
 
