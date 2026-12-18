@@ -95,4 +95,25 @@ class DefenceSchedulingScreenTest {
         settle(robot);
         assertThat(robot.lookup("A jury member has another defence at that time. Pick another time or another jury member.").tryQuery()).isPresent();
     }
+
+    @Test
+    void aDefendedProjectCannotBeRescheduledAndShowsABadge(FxRobot robot) {
+        String defended = PROJECT.replace("DEFENCE_SCHEDULED", "CLOSED");
+        stub.on("GET", "/api/defences", 200, "[{\"defence\":" + DEFENCE + ",\"project\":" + defended + "}]");
+        stub.on("GET", "/api/projects/5", 200, defended);
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        assertThat(robot.lookup("#formCard").queryAs(javafx.scene.layout.VBox.class).isVisible()).isFalse();
+        assertThat(robot.lookup("Closed").tryQuery()).isPresent();
+        robot.clickOn("Smart campus");
+        settle(robot);
+        assertThat(robot.lookup("#formCard").queryAs(javafx.scene.layout.VBox.class).isVisible()).isFalse();
+    }
+
+    @Test
+    void theFormNamesTheLocalTimeZone(FxRobot robot) {
+        settle(robot);
+        assertThat(robot.lookup("#zoneHint").queryAs(Label.class).getText())
+                .contains(java.time.ZoneId.systemDefault().getId()).contains("your computer's time zone");
+    }
 }
