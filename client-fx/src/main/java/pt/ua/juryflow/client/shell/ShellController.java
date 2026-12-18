@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import javafx.concurrent.ScheduledService;
 import javafx.concurrent.Task;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -27,6 +28,7 @@ import pt.ua.juryflow.client.help.HelpPanel;
 /** The frame around every screen: menu by role, top bar with the server connection, the help panel (F1). */
 public class ShellController extends BaseController {
 
+    private static final String SHORTCUT_KEY = ShellController.class.getName() + ".shortcuts";
     private static final Duration HEALTH_PERIOD = Duration.seconds(30);
 
     @FXML
@@ -60,6 +62,7 @@ public class ShellController extends BaseController {
         setHelpVisible(false);
         helpButton.setOnAction(e -> setHelpVisible(!helpPanel.isVisible()));
         content.sceneProperty().addListener((obs, old, scene) -> installShortcuts(scene));
+        installShortcuts(content.getScene());
         startHealthChecks();
     }
 
@@ -131,7 +134,14 @@ public class ShellController extends BaseController {
         if (scene == null) {
             return;
         }
-        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+        // The scene outlives the shells: drop the filter of the previous shell so F1 toggles once.
+        Object previous = scene.getProperties().remove(SHORTCUT_KEY);
+        if (previous instanceof EventHandler<?> old) {
+            @SuppressWarnings("unchecked")
+            EventHandler<KeyEvent> handler = (EventHandler<KeyEvent>) old;
+            scene.removeEventFilter(KeyEvent.KEY_PRESSED, handler);
+        }
+        EventHandler<KeyEvent> filter = event -> {
             if (event.getCode() == KeyCode.F1) {
                 setHelpVisible(!helpPanel.isVisible());
                 event.consume();
@@ -139,7 +149,9 @@ public class ShellController extends BaseController {
                 setHelpVisible(false);
                 event.consume();
             }
-        });
+        };
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, filter);
+        scene.getProperties().put(SHORTCUT_KEY, filter);
     }
 
     private void setHelpVisible(boolean visible) {
