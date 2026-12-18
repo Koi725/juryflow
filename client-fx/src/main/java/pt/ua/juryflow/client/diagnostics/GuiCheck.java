@@ -53,8 +53,14 @@ public final class GuiCheck {
         try {
             Files.createDirectories(options.outputDir());
             fx(() -> {
-                stage.setX(0);
-                stage.setY(0);
+                // Small runner screens (1024x768): shrink the window to the screen so the whole window is in the grab.
+                Rectangle2D bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+                stage.setMinWidth(Math.min(stage.getMinWidth(), bounds.getWidth()));
+                stage.setMinHeight(Math.min(stage.getMinHeight(), bounds.getHeight()));
+                stage.setWidth(Math.min(1440, bounds.getWidth()));
+                stage.setHeight(Math.min(932, bounds.getHeight()));
+                stage.setX(bounds.getMinX());
+                stage.setY(bounds.getMinY());
                 stage.toFront();
                 return null;
             });
