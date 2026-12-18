@@ -5,21 +5,17 @@
     "who": "Students, professors and administrators.",
     "steps": [
       "Use the menu on the left to move between screens.",
-      "Open the Help menu to restart the guided tour."
+      "Press F1 on any screen to read what it is for."
     ]
   },
   "shortcuts": [
     [
-      "Ctrl+K or Cmd+K",
-      "Open the command palette"
-    ],
-    [
       "F1",
-      "Open this help panel"
+      "Open or close this help panel"
     ],
     [
       "Esc",
-      "Close a panel, menu or dialog"
+      "Close the help panel or a dialog"
     ]
   ],
   "screens": {

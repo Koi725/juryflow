@@ -147,6 +147,8 @@
                                 <testfx.headless>true</testfx.headless>
                                 <glass.platform>Monocle</glass.platform>
                                 <monocle.platform>Headless</monocle.platform>
+                                <!-- The virtual screen must be larger than the 1440x900 window. -->
+                                <headless.geometry>1600x1000-32</headless.geometry>
                                 <prism.order>sw</prism.order>
                                 <prism.text>t2k</prism.text>
                                 <java.awt.headless>true</java.awt.headless>
