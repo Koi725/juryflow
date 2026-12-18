@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.chart.BarChart?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.comparison.EditionComparisonController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <Label text="Edition comparison" styleClass="page-title"/>
+        <Label styleClass="page-subtitle" wrapText="true"
+               text="Compare the editions of one course: students, projects, approval, time to approval and grades."/>
+    </VBox>
+
+    <HBox styleClass="toolbar">
+        <Label text="Course" styleClass="field-label"/>
+        <ComboBox fx:id="coursePicker" prefWidth="360" promptText="Choose a course"/>
+    </HBox>
+
+    <VBox fx:id="emptyBox" managed="false" visible="false"/>
+
+    <VBox fx:id="resultBox" spacing="18" managed="false" visible="false">
+        <VBox styleClass="card">
+            <Label text="Side by side" styleClass="card-title"/>
+            <TableView fx:id="metrics" fixedCellSize="38" prefHeight="300"/>
+        </VBox>
+        <HBox spacing="18">
+            <VBox styleClass="card" HBox.hgrow="ALWAYS">
+                <Label text="Grade distribution (students)" styleClass="card-title"/>
+                <BarChart fx:id="gradeChart" animated="false" legendVisible="true" prefHeight="320">
+                    <xAxis><CategoryAxis/></xAxis>
+                    <yAxis><NumberAxis minorTickVisible="false" tickUnit="1" forceZeroInRange="true"/></yAxis>
+                </BarChart>
+            </VBox>
+            <VBox styleClass="card" HBox.hgrow="ALWAYS">
+                <Label text="Projects by state" styleClass="card-title"/>
+                <BarChart fx:id="stateChart" animated="false" legendVisible="true" prefHeight="320">
+                    <xAxis><CategoryAxis/></xAxis>
+                    <yAxis><NumberAxis minorTickVisible="false" tickUnit="1" forceZeroInRange="true"/></yAxis>
+                </BarChart>
+            </VBox>
+        </HBox>
+    </VBox>
+</VBox>

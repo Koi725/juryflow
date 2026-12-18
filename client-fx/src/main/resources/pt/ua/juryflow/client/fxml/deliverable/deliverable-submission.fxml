@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.deliverable.DeliverableSubmissionController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <Label text="Submit a deliverable" styleClass="page-title"/>
+        <Label fx:id="subtitle" styleClass="page-subtitle" wrapText="true"/>
+    </VBox>
+
+    <VBox fx:id="empty" managed="false" visible="false"/>
+
+    <VBox fx:id="body" spacing="18" managed="false" visible="false">
+        <VBox fx:id="lockedAlert" styleClass="alert, alert-info" managed="false" visible="false">
+            <Label fx:id="lockedTitle" styleClass="alert-title"/>
+            <Label fx:id="lockedText" wrapText="true"/>
+        </VBox>
+
+        <VBox styleClass="card">
+            <Label text="Deliverable" styleClass="card-title"/>
+            <VBox styleClass="field">
+                <Label text="Milestone" styleClass="field-label"/>
+                <ComboBox fx:id="milestone" maxWidth="Infinity" accessibleText="Milestone"/>
+            </VBox>
+            <Label fx:id="deadline" styleClass="muted" wrapText="true"/>
+            <VBox fx:id="current" spacing="4"/>
+        </VBox>
+
+        <VBox fx:id="formCard" styleClass="card">
+            <Label fx:id="formTitle" text="New file" styleClass="card-title"/>
+            <VBox styleClass="field">
+                <Label text="File (PDF or ZIP, up to 25 MB)" styleClass="field-label"/>
+                <HBox styleClass="actions">
+                    <Button fx:id="chooseButton" text="Choose file..." styleClass="button-ghost" onAction="#onChoose"/>
+                    <Label fx:id="fileName" text="No file chosen" styleClass="muted"/>
+                </HBox>
+                <Label fx:id="fileError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <VBox styleClass="field">
+                <Label text="Notes (optional)" styleClass="field-label"/>
+                <TextArea fx:id="notes" wrapText="true" prefRowCount="3" accessibleText="Notes"/>
+                <Label fx:id="notesCount" styleClass="field-hint"/>
+                <Label fx:id="notesError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <HBox styleClass="actions">
+                <Button fx:id="submitButton" text="Submit" styleClass="button-primary" onAction="#onSubmit"/>
+            </HBox>
+        </VBox>
+
+        <VBox styleClass="card">
+            <Label text="Comments from the supervisor" styleClass="card-title"/>
+            <VBox fx:id="comments"/>
+        </VBox>
+    </VBox>
+</VBox>
