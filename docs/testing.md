@@ -7,7 +7,7 @@ Every suite, what it covers, how to run it, and the results of the last full run
 | Server unit tests | `./scripts/test.sh` (surefire) | **397 passed**, 0 failed |
 | Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **187 passed**, 0 failed, `BUILD SUCCESS` in 1:53 min |
 | JavaFX client tests (offline) | `cd client-fx && ./mvnw -B test` | **103 passed**, 0 failed, 11 skipped (10 `LifecycleE2ETest` + 1 `ScreenCaptureTest`, both need a server); 114 tests in 25 classes, 2026-12-18, branch `feature/fx-tests-docs` with the skeleton, `fx-workflow` and `fx-defence-admin` merged. Of these 11 are TestFX tests (below) |
-| JavaFX lifecycle e2e | `./scripts/fx-e2e.sh` | **10 passed**, 0 failed, 0 skipped, 2026-12-18, real server on port 8091, throwaway PostgreSQL 16 database, through the service classes |
+| JavaFX lifecycle e2e | `./scripts/fx-e2e.sh` | **11 passed**, 0 failed, 1 skipped (the state-file step, only active under `fx-capture.sh`), 2026-12-18, real server on port 8091, throwaway PostgreSQL 16 database, through the service classes |
 | JavaFX UI tests (TestFX, headless) | `cd client-fx && ./mvnw test` | **11 passed**: `LoginFlowTest` 5, `ShellNavigationTest` 6 (screens of the role pages not covered yet: their FXML was not merged when this was written) |
 | JavaFX screenshots | `./scripts/fx-capture.sh` | dry run passed (19 PNG, 1440 x 900), but most screens were still placeholders; **final run pending** |
 | Windows installer (CI workflow `windows-installer.yml`) | build, silent install, `JuryFlowSmoke`, silent uninstall on `windows-latest` | **not run by this branch** (needs Windows and WiX); TODO: result of the first Windows CI run |
@@ -35,7 +35,7 @@ The server rows are unchanged from the 1.1.0 pass (the server was not modified f
 
 `scripts/fx-e2e.sh` builds the server jar (`server/mvnw -DskipTests package`), creates a throwaway role and database (`juryflow_e2e`) on the local PostgreSQL, starts the jar with the `demo` profile on port 8091 with a random `DEMO_PASSWORD` and random admin credentials kept in a temp folder, waits for `GET /api/health`, runs `LifecycleE2ETest` with `-De2e.baseUrl`, and then (always) stops the server and drops the database and role. The repository's `.env` is never read. The `up`, `down` and `keep` sub-commands leave the server running for other scripts.
 
-`LifecycleE2ETest` (10 ordered steps, no UI):
+`LifecycleE2ETest` (10 ordered steps, no UI, plus two helper steps that leave a project at `DEFENDED` and one at `DEFENCE_SCHEDULED` and write the state file for the screenshots):
 
 1. health is `UP`; the admin signs in; the demo edition is found
 2. the admin registers and enrols two students
@@ -48,11 +48,11 @@ The server rows are unchanged from the 1.1.0 pass (the server was not modified f
 9. all three jury members submit scores (`GRADED`); the final grades lie between the scores given
 10. minutes JSON (`official`) and PDF (`%PDF-` header, more than 1000 bytes), the project is closed, and the student's `my-grade` returns the grade on the scale of 20
 
-Real result of the last run (2026-12-18): `Tests run: 10, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`, with the steps written against `AuthService`, `ProjectService`, `DeliverableService`, `DefenceService`, `GradingService`, `MinutesService` and the admin services; the database and role were dropped afterwards.
+Real result of the last run (2026-12-18): `Tests run: 12, Failures: 0, Errors: 0, Skipped: 1`, `BUILD SUCCESS`, with the steps written against `AuthService`, `ProjectService`, `DeliverableService`, `DefenceService`, `GradingService`, `MinutesService` and the admin services; the database and role were dropped afterwards.
 
 ## JavaFX screenshots (`./scripts/fx-capture.sh`)
 
-`scripts/fx-capture.sh` starts the throwaway demo server (as `fx-e2e.sh up`), runs the lifecycle e2e first so that projects exist in several states, then runs `ScreenCaptureTest` (tag `capture`, skipped without `-Dcapture.baseUrl`). The test signs in as `ana` (student), `carlos` (professor) and `marta` (administrator), opens every `Screen` enum entry the role may see, and writes `NN-<screen>.png` (1440 x 900, `Snapshots`) into `client-fx/screenshots/`. Dry run 2026-12-18: 19 PNG written; most screens were placeholders ("This screen is not available yet") because their FXML was not merged. The final run is pending.
+`scripts/fx-capture.sh` starts the throwaway demo server (as `fx-e2e.sh up`), runs the lifecycle e2e first (a closed project, one left at `DEFENDED`, one at `DEFENCE_SCHEDULED`; it writes a state file), then runs `ScreenCaptureTest` (tag `capture`, skipped without `-Dcapture.baseUrl`). The test signs in as `ana` (student), `carlos` (professor) and `marta` (administrator) and opens every `Screen` entry the role may see, writing `NN-<screen>.png` (1440 x 900, `Snapshots`) into `client-fx/screenshots/`. The edition screen is captured with a course and an edition selected. Pages taller than the window are also written at full height (1440 px wide) into `client-fx/screenshots/full/`. With the state file it adds role views to `client-fx/screenshots/extra/`: the student's closed project with the final grade card, a student with no project (proposal form), the admin's supervisor reassignment card on an in-progress project, minutes, the jury grading sheet and session record both filled in and submitted/closed, a draft minutes view, and the supervisor's read-only view. Dry run 2026-12-18: all captured; the final run, and committing the PNGs, are pending.
 
 ## Windows installer
 
