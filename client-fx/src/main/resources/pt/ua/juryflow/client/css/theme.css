@@ -907,3 +907,9 @@
     -fx-spacing: 12;
     -fx-padding: 24 28;
 }
+
+/* == workflow screens == */
+
+.table-row-cell .table-cell {
+    -fx-alignment: center-left;
+}
