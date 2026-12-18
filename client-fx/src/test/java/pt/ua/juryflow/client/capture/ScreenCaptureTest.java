@@ -86,7 +86,12 @@ class ScreenCaptureTest {
                     Object param = needsProject(screen) ? projectId : null;
                     onFx(() -> context.navigator().go(screen, param));
                     pause(robot, 1200);
-                    shoot(robot, "%02d-%s".formatted(screen.ordinal() + 2, screen.name().toLowerCase().replace('_', '-')));
+                    if (screen == Screen.EDITION_ADMIN) {
+                        selectCourseAndEdition(robot);
+                    }
+                    String name = "%02d-%s".formatted(screen.ordinal() + 2, screen.name().toLowerCase().replace('_', '-'));
+                    shoot(robot, name);
+                    shootFull(robot, name);
                     done.put(screen, true);
                 } catch (RuntimeException e) {
                     problems.add(screen + ": " + e);
@@ -123,18 +128,24 @@ class ScreenCaptureTest {
             return;
         }
         Long project = Long.valueOf(state.getProperty("projectId"));
-        String[][] steps = {
-            {"alice", "STUDENT_DASHBOARD", "student-closed-dashboard"},
-            {"alice", "PROJECT_DETAIL", "student-closed-project"},
-            {"hugo", "PROPOSAL_FORM", "student-proposal-form"},
-            {"marta", "PROJECT_STAFF", "admin-project-supervisor"},
-            {"marta", "MINUTES", "admin-minutes"},
-            {"rui", "GRADING_SHEET", "jury-grading-sheet"},
-            {"rui", "DEFENCE_SESSION", "jury-session"},
-            {"sofia", "PROFESSOR_DASHBOARD", "jury-dashboard"},
+        Long defended = Long.valueOf(state.getProperty("defendedProjectId", state.getProperty("projectId")));
+        Long scheduled = Long.valueOf(state.getProperty("scheduledProjectId", state.getProperty("projectId")));
+        Object[][] steps = {
+            {"alice", "STUDENT_DASHBOARD", "student-closed-dashboard", project},
+            {"alice", "PROJECT_DETAIL", "student-closed-project", project},
+            {"hugo", "PROPOSAL_FORM", "student-proposal-form", null},
+            {"marta", "PROJECT_STAFF", "admin-project-supervisor", "IN_PROGRESS"},
+            {"marta", "MINUTES", "admin-minutes", project},
+            {"rui", "GRADING_SHEET", "jury-grading-fill-in", defended},
+            {"rui", "GRADING_SHEET", "jury-grading-submitted", project},
+            {"rui", "DEFENCE_SESSION", "jury-session-fill-in", scheduled},
+            {"rui", "DEFENCE_SESSION", "jury-session-closed", project},
+            {"rui", "MINUTES", "jury-minutes-draft", defended},
+            {"sofia", "PROFESSOR_DASHBOARD", "jury-dashboard", null},
+            {"carlos", "GRADING_SHEET", "supervisor-grading-readonly", defended},
         };
         String current = null;
-        for (String[] step : steps) {
+        for (Object[] step : steps) {
             try {
                 if (!step[0].equals(current)) {
                     if (current != null) {
@@ -147,20 +158,41 @@ class ScreenCaptureTest {
                     if (step[0].equals("alice")) {
                         signInWith(robot, state.getProperty("student"), state.getProperty("password"));
                     } else {
-                        signIn(robot, step[0]);
+                        signIn(robot, (String) step[0]);
                     }
-                    current = step[0];
+                    current = (String) step[0];
                 }
-                Screen screen = Screen.valueOf(step[1]);
-                Object param = needsProject(screen) ? project : null;
-                onFx(() -> context.navigator().go(screen, param));
+                Screen screen = Screen.valueOf((String) step[1]);
+                Object param = step[3];
+                if ("IN_PROGRESS".equals(param)) {
+                    param = context.services().projects().list(pt.ua.juryflow.client.common.model.WorkflowState.IN_PROGRESS)
+                            .stream().findFirst().map(ProjectResponse::id).orElse(null);
+                }
+                Object target = param;
+                onFx(() -> context.navigator().go(screen, target));
                 pause(robot, 1200);
                 robot.interact(() -> Snapshots.write(scene, out.resolve("extra").resolve(step[2] + ".png")));
                 System.out.println("CAPTURED extra/" + step[2]);
+                shootFull(robot, "extra-" + step[2]);
             } catch (RuntimeException e) {
                 problems.add("extra " + step[2] + ": " + e);
             }
         }
+    }
+
+    /** The edition screen shows milestones and criteria only after a course and an edition were picked. */
+    @SuppressWarnings("unchecked")
+    private void selectCourseAndEdition(FxRobot robot) {
+        onFx(() -> {
+            var courses = (javafx.scene.control.TableView<Object>) scene.lookup("#coursesTable");
+            courses.getSelectionModel().select(0);
+        });
+        pause(robot, 800);
+        onFx(() -> {
+            var editions = (javafx.scene.control.TableView<Object>) scene.lookup("#editionsTable");
+            editions.getSelectionModel().select(0);
+        });
+        pause(robot, 1200);
     }
 
     private static boolean needsProject(Screen screen) {
@@ -207,6 +239,29 @@ class ScreenCaptureTest {
             throw new AssertionError("cannot sign in as " + username, failure.get());
         }
         pause(robot, 1500);
+    }
+
+    /**
+     * Full height of the screen that is open: the stage is made as tall as the scrolled content needs, the scene is
+     * snapshotted at 1440 px width, and the stage goes back to 900. Only written when the content is taller than the window.
+     */
+    private void shootFull(FxRobot robot, String name) {
+        javafx.scene.control.ScrollPane scroll = (javafx.scene.control.ScrollPane) scene.lookup(".screen-scroll");
+        if (scroll == null || !(scroll.getContent() instanceof javafx.scene.layout.Region content)) {
+            return;
+        }
+        double missing = content.getHeight() - scroll.getViewportBounds().getHeight();
+        if (missing < 8) {
+            return;
+        }
+        Stage stage = (Stage) scene.getWindow();
+        double original = stage.getHeight();
+        onFx(() -> stage.setHeight(original + Math.ceil(missing) + 16));
+        pause(robot, 600);
+        robot.interact(() -> Snapshots.write(scene, out.resolve("full").resolve(name + ".png")));
+        System.out.println("CAPTURED full/" + name);
+        onFx(() -> stage.setHeight(original));
+        pause(robot, 400);
     }
 
     private void shoot(FxRobot robot, String name) {
