@@ -161,8 +161,19 @@ public class EditionAdminController extends BaseController {
         milestonesTable.getColumns().setAll(ScreenKit.column("Order", 60, m -> String.valueOf(m.position())),
                 ScreenKit.column("Name", 220, MilestoneResponse::name),
                 ScreenKit.column("Deadline", 170, m -> Formats.dateTime(m.deadline())),
-                ScreenKit.column("Type", 120, m -> m.type() == MilestoneType.FINAL ? "Final" : "Intermediate"));
+                ScreenKit.column("Type", 120, m -> m.type().label()));
         milestonesTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> fillMilestone(now));
+        milestoneType.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(MilestoneType type) {
+                return type == null ? "" : type.label();
+            }
+
+            @Override
+            public MilestoneType fromString(String text) {
+                return null;
+            }
+        });
         milestoneType.setItems(FXCollections.observableArrayList(MilestoneType.values()));
         milestoneType.setValue(MilestoneType.INTERMEDIATE);
         ScreenKit.placeholder(coursesTable, "No course yet", "Add the first course below, then create its editions.");
