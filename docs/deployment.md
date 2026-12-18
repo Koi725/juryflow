@@ -180,7 +180,7 @@ CREATE DATABASE juryflow OWNER juryflow;
 
 Flyway creates the tables when the server starts; nothing else is needed in the database.
 
-**2. Get the JAR.** From the source: `cd server && ./mvnw -B package -DskipTests` produces `server/target/juryflow-server.jar` (on Windows `mvnw.cmd`). The Windows installer contains the same file in `<install folder>\app\server\`.
+**2. Get the JAR.** From the source: `cd server && ./mvnw -B package -DskipTests` produces `server/target/juryflow-server.jar` (on Windows `mvnw.cmd`). The Windows installer contains the same file in `<install folder>\server\juryflow-server.jar`.
 
 **3. Configure and start.** Copy `scripts/server.env.example` to `scripts/server.env`, edit it and run the script:
 
@@ -208,9 +208,9 @@ Backups: `scripts/db-dump.sh` expects the Docker stack; with a local PostgreSQL 
 
 ## Windows installer (standalone app)
 
-The installer (`JuryFlow-1.2.0.msi`, built by `client-fx/packaging/build-installer.ps1` or by the "Windows installer" workflow) installs the JavaFX client together with the server JAR and a Java runtime, so no Java is needed on the computer. Default install folder: `C:\Program Files\JuryFlow` (choose another one in the installer; `msiexec /i JuryFlow-1.2.0.msi /qn` installs silently, `msiexec /x` removes it).
+The installer (`JuryFlow-1.2.0.msi`, built by `client-fx/packaging/build-installer.ps1` or by the "Windows installer" workflow) installs the JavaFX client together with the server JAR and a Java runtime, so no Java is needed on the computer. The msi installs **per user** by default (`%LOCALAPPDATA%\JuryFlow`, no administrator prompt); `build-installer.ps1 -PerMachine` builds a Program Files variant. `msiexec /i JuryFlow-1.2.0.msi /qn` installs silently, `msiexec /x` removes it.
 
-PostgreSQL is **not** bundled: install it (see "Without Docker", step 1) before the first start. The installed `app\juryflow.properties` has `mode=local`: the app starts its own server on `127.0.0.1:8080`, waits for `/api/health` and stops the server when it closes. Set the database and the first administrator in that file (or put your own copy in a folder of your choice and start with `JURYFLOW_CONFIG` or `--config=<path>`); every key is explained in the file. To use a Docker or remote server instead, set `mode=remote` and `server.url`. The server log is `%APPDATA%\JuryFlow\logs\server.log`. More in `client-fx/packaging/README.md`.
+PostgreSQL is **not** bundled: install it (see "Without Docker", step 1) before the first start. The installed `juryflow.properties` (in the install folder) has `mode=local`: the app starts its own server on `127.0.0.1:8080`, waits for `/api/health` and stops the server when it closes. Set the database and the first administrator in that file (or put your own copy in a folder of your choice and start with `JURYFLOW_CONFIG` or `--config=<path>`); every key is explained in the file. To use a Docker or remote server instead, set `mode=remote` and `server.url`. The server log is `%APPDATA%\JuryFlow\logs\server.log`. More in `client-fx/packaging/README.md`.
 
 ## Release version
 
