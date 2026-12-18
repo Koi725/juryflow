@@ -14,7 +14,7 @@ import javafx.util.Duration;
 
 /**
  * Wraps a screen: the content, a loading overlay shown while background calls run,
- * and a message banner at the top (errors stay until closed, successes fade after a few seconds).
+ * and a message banner in the top-right corner (errors stay until closed, successes fade after a few seconds).
  */
 public class ScreenFrame extends StackPane {
 
@@ -29,7 +29,9 @@ public class ScreenFrame extends StackPane {
         banners.getStyleClass().add("banner-area");
         banners.setPickOnBounds(false);
         banners.setMaxHeight(USE_PREF_SIZE);
-        StackPane.setAlignment(banners, Pos.TOP_CENTER);
+        banners.setMaxWidth(520);
+        // Floats in the top-right corner like a toast, so it never hides the page header.
+        StackPane.setAlignment(banners, Pos.TOP_RIGHT);
         getChildren().addAll(content, overlay, banners);
     }
 
