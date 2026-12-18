@@ -285,5 +285,18 @@ class LifecycleE2ETest {
         assertThat(mine.finalGrade().doubleValue()).isBetween(14.0, 16.0);
         assertThat(mine.scale()).isEqualTo(20);
         assertThat(mine.studentId()).isEqualTo(aliceId);
+
+        String stateFile = System.getProperty("e2e.stateFile");
+        if (stateFile != null && !stateFile.isBlank()) {
+            java.util.Properties state = new java.util.Properties();
+            state.setProperty("student", ALICE);
+            state.setProperty("password", CHOSEN);
+            state.setProperty("projectId", Long.toString(projectId));
+            try (var out = Files.newOutputStream(Path.of(stateFile))) {
+                state.store(out, "lifecycle state for the screenshot run");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
     }
 }
