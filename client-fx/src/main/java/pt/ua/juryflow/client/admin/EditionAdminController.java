@@ -165,6 +165,12 @@ public class EditionAdminController extends BaseController {
         milestonesTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> fillMilestone(now));
         milestoneType.setItems(FXCollections.observableArrayList(MilestoneType.values()));
         milestoneType.setValue(MilestoneType.INTERMEDIATE);
+        ScreenKit.placeholder(coursesTable, "No course yet", "Add the first course below, then create its editions.");
+        ScreenKit.placeholder(editionsTable, "No edition yet", "Add an edition for an academic year, for example 2026/2027.");
+        ScreenKit.placeholder(milestonesTable, "No milestone yet", "Add the deadlines students deliver against. One of them can be the final submission.");
+        editionDeleteButton.setDisable(true);
+        editionSaveButton.setDisable(true);
+        milestoneDeleteButton.setDisable(true);
         loadCourses(null);
     }
 
@@ -174,8 +180,9 @@ public class EditionAdminController extends BaseController {
         run(() -> app.services().editionAdmin().courses(), list -> {
             courses = list;
             ScreenKit.fill(coursesTable, list);
-            if (keep != null) {
-                list.stream().filter(c -> c.id().equals(keep)).findFirst().ifPresent(c -> coursesTable.getSelectionModel().select(c));
+            Long target = keep != null ? keep : list.isEmpty() ? null : list.get(0).id();
+            if (target != null) {
+                list.stream().filter(c -> c.id().equals(target)).findFirst().ifPresent(c -> coursesTable.getSelectionModel().select(c));
             }
         });
     }
@@ -185,6 +192,7 @@ public class EditionAdminController extends BaseController {
         courseCode.setText(selected.code());
         courseName.setText(selected.name());
         courseSaveButton.setText("Save course");
+        editionSaveButton.setDisable(false);
         editionsTitle.setText("Editions of " + selected.code());
         edition = null;
         ScreenKit.setShown(editionCard, false);
@@ -198,6 +206,7 @@ public class EditionAdminController extends BaseController {
         courseCode.clear();
         courseName.clear();
         courseSaveButton.setText("Add course");
+        editionSaveButton.setDisable(true);
         ScreenKit.fieldError(courseCodeError, "");
         ScreenKit.fieldError(courseNameError, "");
     }
@@ -232,8 +241,9 @@ public class EditionAdminController extends BaseController {
         run(() -> app.services().editionAdmin().editions(courseId), list -> {
             editions = list;
             ScreenKit.fill(editionsTable, list);
-            if (keep != null) {
-                list.stream().filter(e -> e.id().equals(keep)).findFirst().ifPresent(e -> editionsTable.getSelectionModel().select(e));
+            Long target = keep != null ? keep : list.isEmpty() ? null : list.get(0).id();
+            if (target != null) {
+                list.stream().filter(e -> e.id().equals(target)).findFirst().ifPresent(e -> editionsTable.getSelectionModel().select(e));
             } else {
                 onNewEdition();
             }
@@ -258,6 +268,7 @@ public class EditionAdminController extends BaseController {
         yearField.clear();
         editionSaveButton.setText("Add edition");
         editionDeleteButton.setDisable(true);
+        editionSaveButton.setDisable(course == null);
         ScreenKit.fieldError(yearError, "");
         ScreenKit.setShown(editionCard, false);
     }
