@@ -14,7 +14,7 @@ juryflow/
   client-fx/    JavaFX desktop client (Java 21, Maven, OpenJFX): screens, services, ApiClient, config, local server launcher,
                 packaging/ (jpackage inputs, icon, juryflow.properties), screenshots/
   deploy/       production compose file and the nginx example (docker-compose.prod.yml, nginx/)
-  .github/      CI (tests, server image build) on push/PR; Windows installer on tags (TODO(Agent C): final workflow names)
+  .github/      CI (tests, server image build) on push/PR; `windows-installer.yml` builds, installs, smoke-tests and uninstalls the msi on `windows-latest` (tags, manual, client-fx pull requests)
   prototypes/   low-fidelity wireframes (spec for the client screens)
   scripts/      dev-up.sh, dev-down.sh, demo-up.sh, demo-down.sh, test.sh, compose-smoke.sh, package-delivery.sh, db-dump.sh, db-restore.sh,
                 fx-e2e.sh (lifecycle e2e of the JavaFX services against a throwaway demo server), fx-capture.sh (screenshots),
@@ -99,7 +99,7 @@ client-fx/src/test/java/pt/ua/juryflow/client/
 - **FXML** only under `resources/.../fxml/<feature>/`, one controller per file, `fx:id` and handler names that say what they are. No logic in FXML.
 - **Styling.** One `theme.css`. No inline styles (`setStyle`, `style=` attributes) and no colours in Java or FXML; use style classes. User-facing text comes from the `text/` resources or FXML, not from scattered string literals in controllers.
 - **Files.** Deliverables go up through `Multipart`; downloads (deliverables, `minutes.pdf`) come back as `DownloadedFile` and are saved through a `FileChooser`.
-- **Modes.** `local` starts the bundled server (`local/LocalServer`), `remote` uses `server-url`. The client does not care which one it is talking to.
+- **Modes.** `local` starts the bundled server (`local/LocalServer`), `remote` uses `server.url` (keys of `client-fx/packaging/juryflow.properties`). The client does not care which one it is talking to.
 - **Tests.** JUnit 5 + AssertJ. Services and `ApiClient` are tested against `StubServer` (no mocking of HTTP classes); screens with TestFX in headless Monocle mode (`./mvnw test` is headless by default, `-Dheadless=false` shows windows). The whole lifecycle is covered by `scripts/fx-e2e.sh`. A change to an endpoint means changing the DTO, the service, the StubServer test and `docs/api.md` together.
 
 ## Git
