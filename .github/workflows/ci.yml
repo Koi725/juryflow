@@ -12,37 +12,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  client:
-    name: Client (typecheck, tests, build)
+  client-fx:
+    name: Client (JavaFX, mvn verify)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: client
+        working-directory: client-fx
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-java@v4
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: client/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-
-  desktop:
-    name: Desktop shell (unit tests)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: desktop
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      # The tests only use Node built-ins, so no install (and no Electron download) is needed.
-      - run: npm test
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      # UI tests run headless (Monocle), no display needed.
+      - run: ./mvnw -B verify
 
   server:
     name: Server (mvn verify)
