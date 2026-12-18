@@ -39,6 +39,28 @@ public final class DefenceValidation {
         }
     }
 
+    /** The instant of a local date and time in {@code zone}; null when either is malformed. */
+    public static Instant toInstant(String date, String time, java.time.ZoneId zone) {
+        if (date == null || time == null || !DATE.matcher(date).matches() || !TIME.matcher(time).matches()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(date).atTime(LocalTime.parse(time)).atZone(zone).toInstant();
+        } catch (DateTimeException e) {
+            return null;
+        }
+    }
+
+    /** A local date and time as the API's UTC {@code [date, time]}; null when malformed. */
+    public static String[] toUtc(String date, String time, java.time.ZoneId zone) {
+        Instant instant = toInstant(date, time, zone);
+        if (instant == null) {
+            return null;
+        }
+        java.time.ZonedDateTime utc = instant.atZone(ZoneOffset.UTC);
+        return new String[] {utc.toLocalDate().toString(), String.format("%02d:%02d", utc.getHour(), utc.getMinute())};
+    }
+
     public static Map<String, String> validateSchedule(ScheduleDefenceRequest input, Instant now) {
         Map<String, String> errors = new LinkedHashMap<>();
         String date = input.date() == null ? "" : input.date().trim();

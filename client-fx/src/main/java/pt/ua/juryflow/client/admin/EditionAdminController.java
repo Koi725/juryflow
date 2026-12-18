@@ -1,7 +1,7 @@
 package pt.ua.juryflow.client.admin;
 
 import java.math.BigDecimal;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +40,7 @@ import pt.ua.juryflow.client.defence.model.DefenceValidation;
 public class EditionAdminController extends BaseController {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final ZoneId ZONE = ZoneId.systemDefault();
 
     @FXML private TableView<CourseResponse> coursesTable;
     @FXML private TextField courseCode;
@@ -61,6 +62,7 @@ public class EditionAdminController extends BaseController {
     @FXML private TextField milestoneTime;
     @FXML private ComboBox<MilestoneType> milestoneType;
     @FXML private TextField milestoneDescription;
+    @FXML private Label zoneHint;
     @FXML private Label milestoneNameError;
     @FXML private Label milestoneDeadlineError;
     @FXML private Label milestoneTypeError;
@@ -138,6 +140,7 @@ public class EditionAdminController extends BaseController {
     @Override
     public void onShow(Object param) {
         ScreenKit.isoDates(milestoneDate);
+        zoneHint.setText("Times are in " + ZONE.getId() + " (your computer's time zone).");
         ScreenKit.fit(coursesTable);
         ScreenKit.fit(editionsTable);
         ScreenKit.fit(milestonesTable);
@@ -326,8 +329,8 @@ public class EditionAdminController extends BaseController {
         }
         milestoneName.setText(m.name());
         milestoneDescription.setText(m.description() == null ? "" : m.description());
-        milestoneDate.setValue(m.deadline().atZone(ZoneOffset.UTC).toLocalDate());
-        milestoneTime.setText(TIME.format(m.deadline().atZone(ZoneOffset.UTC)));
+        milestoneDate.setValue(m.deadline().atZone(ZONE).toLocalDate());
+        milestoneTime.setText(TIME.format(m.deadline().atZone(ZONE)));
         milestoneType.setValue(m.type());
         milestoneSaveButton.setText("Save milestone");
         milestoneDeleteButton.setDisable(false);
@@ -355,7 +358,7 @@ public class EditionAdminController extends BaseController {
         }
         MilestoneResponse editing = milestonesTable.getSelectionModel().getSelectedItem();
         String date = milestoneDate.getValue() == null ? "" : milestoneDate.getValue().toString();
-        java.time.Instant deadline = DefenceValidation.toInstant(date, milestoneTime.getText() == null ? "" : milestoneTime.getText().trim());
+        java.time.Instant deadline = DefenceValidation.toInstant(date, milestoneTime.getText() == null ? "" : milestoneTime.getText().trim(), ZONE);
         List<MilestoneResponse> others = milestones.stream().filter(m -> editing == null || !m.id().equals(editing.id())).toList();
         Map<String, String> errors = AdminValidation.validateMilestone(milestoneName.getText(), milestoneDescription.getText(),
                 deadline, milestoneType.getValue(), others);

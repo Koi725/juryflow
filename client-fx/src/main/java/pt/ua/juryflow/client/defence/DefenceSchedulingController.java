@@ -40,9 +40,11 @@ public class DefenceSchedulingController extends BaseController {
     }
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final java.time.ZoneId ZONE = java.time.ZoneId.systemDefault();
 
     @FXML private VBox formCard;
     @FXML private Label formTitle;
+    @FXML private Label zoneHint;
     @FXML private DatePicker datePicker;
     @FXML private TextField timeField;
     @FXML private TextField durationField;
@@ -67,6 +69,7 @@ public class DefenceSchedulingController extends BaseController {
     @Override
     public void onShow(Object param) {
         ScreenKit.isoDates(datePicker);
+        zoneHint.setText("Times are in " + ZONE.getId() + " (your computer's time zone). The server stores them in UTC.");
         ScreenKit.fit(overview);
         projectId = param instanceof Long id ? id : null;
         setupOverview();
@@ -189,8 +192,8 @@ public class DefenceSchedulingController extends BaseController {
             }
             return;
         }
-        datePicker.setValue(current.startsAt().atZone(ZoneOffset.UTC).toLocalDate());
-        timeField.setText(TIME.format(current.startsAt().atZone(ZoneOffset.UTC)));
+        datePicker.setValue(current.startsAt().atZone(ZONE).toLocalDate());
+        timeField.setText(TIME.format(current.startsAt().atZone(ZONE)));
         roomField.setText(current.room());
         durationField.setText(String.valueOf(current.durationMin()));
         List<ComboBox<UserResponse>> combos = List.of(jury1, jury2, jury3);
@@ -218,7 +221,10 @@ public class DefenceSchedulingController extends BaseController {
         for (ComboBox<UserResponse> combo : List.of(jury1, jury2, jury3)) {
             jury.add(combo.getValue() == null ? null : combo.getValue().id());
         }
-        return new ScheduleDefenceRequest(date == null ? "" : date.toString(), timeField.getText() == null ? "" : timeField.getText().trim(),
+        String localDate = date == null ? "" : date.toString();
+        String localTime = timeField.getText() == null ? "" : timeField.getText().trim();
+        String[] utc = DefenceValidation.toUtc(localDate, localTime, ZONE);
+        return new ScheduleDefenceRequest(utc == null ? localDate : utc[0], utc == null ? localTime : utc[1],
                 roomField.getText() == null ? "" : roomField.getText().trim(), duration, jury);
     }
 
