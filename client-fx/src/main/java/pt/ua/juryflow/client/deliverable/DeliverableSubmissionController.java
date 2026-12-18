@@ -36,6 +36,8 @@ public class DeliverableSubmissionController extends BaseController {
     }
 
     @FXML
+    private Label zoneHint;
+    @FXML
     private Label subtitle;
     @FXML
     private VBox empty;
@@ -106,6 +108,7 @@ public class DeliverableSubmissionController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        zoneHint.setText(Ui.zoneHint().getText());
         clearMessages();
         Long milestoneId = param instanceof Long id ? id : null;
         load(milestoneId);

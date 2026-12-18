@@ -12,6 +12,7 @@
     <VBox styleClass="page-header">
         <Label text="Submit a deliverable" styleClass="page-title"/>
         <Label fx:id="subtitle" styleClass="page-subtitle" wrapText="true"/>
+        <Label fx:id="zoneHint" styleClass="field-hint"/>
     </VBox>
 
     <VBox fx:id="empty" managed="false" visible="false"/>
