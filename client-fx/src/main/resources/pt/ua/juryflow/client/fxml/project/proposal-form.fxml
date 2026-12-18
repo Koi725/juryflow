@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.project.ProposalFormController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <Label fx:id="title" text="Project proposal" styleClass="page-title"/>
+        <Label fx:id="subtitle" text="One proposal per group. The professors evaluate it and you are notified of the decision."
+               styleClass="page-subtitle" wrapText="true"/>
+    </VBox>
+
+    <VBox fx:id="blocked" styleClass="empty-state" managed="false" visible="false">
+        <Label text="You already have a project" styleClass="empty-title"/>
+        <Label text="A student belongs to one project. Open it to follow its progress." wrapText="true"/>
+        <Button fx:id="openProject" text="Open my project" styleClass="button-primary" onAction="#onOpenProject"/>
+    </VBox>
+
+    <VBox fx:id="reviewerComment" styleClass="alert, alert-warning" managed="false" visible="false">
+        <Label text="Comment from the evaluator" styleClass="alert-title"/>
+        <Label fx:id="reviewerText" wrapText="true"/>
+    </VBox>
+
+    <VBox fx:id="form" spacing="18">
+        <VBox styleClass="card">
+            <Label text="Project" styleClass="card-title"/>
+            <VBox styleClass="field" fx:id="editionField">
+                <Label text="Edition" styleClass="field-label"/>
+                <ComboBox fx:id="edition" promptText="Choose the edition" maxWidth="Infinity" accessibleText="Edition"/>
+                <Label fx:id="editionError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <VBox styleClass="field">
+                <Label text="Theme" styleClass="field-label"/>
+                <TextField fx:id="theme" accessibleText="Theme"/>
+                <Label text="A short title, 5 to 120 characters" styleClass="field-hint"/>
+                <Label fx:id="themeError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <VBox styleClass="field">
+                <Label text="Summary" styleClass="field-label"/>
+                <TextArea fx:id="summary" wrapText="true" prefRowCount="6" accessibleText="Summary"/>
+                <Label fx:id="summaryCount" styleClass="field-hint"/>
+                <Label fx:id="summaryError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+        </VBox>
+
+        <VBox styleClass="card">
+            <Label text="Group members" styleClass="card-title"/>
+            <Label text="2 to 5 students, you included. Only students without a project can be added." styleClass="muted" wrapText="true"/>
+            <VBox fx:id="members" spacing="6"/>
+            <Label fx:id="noCandidates" text="No other student is available." styleClass="field-hint" managed="false" visible="false"/>
+            <HBox fx:id="addRow" styleClass="actions">
+                <ComboBox fx:id="candidate" promptText="Select a student" prefWidth="320" accessibleText="Student to add"/>
+                <Button fx:id="addButton" text="Add member" styleClass="button-ghost" onAction="#onAdd"/>
+            </HBox>
+            <Label fx:id="membersError" styleClass="field-error" managed="false" visible="false"/>
+        </VBox>
+
+        <HBox styleClass="actions">
+            <Button fx:id="submitButton" text="Submit proposal" styleClass="button-primary" onAction="#onSubmit"/>
+            <Button text="Cancel" styleClass="button-ghost" onAction="#onCancel"/>
+        </HBox>
+    </VBox>
+</VBox>
