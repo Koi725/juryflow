@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.defence.DefenceSessionController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <Label text="Defence session record" styleClass="page-title"/>
+        <Label fx:id="subtitle" styleClass="page-subtitle" wrapText="true"
+               text="Record who attended, the time each party used and any behaviour notes. Closing the session opens the grading."/>
+    </VBox>
+
+    <VBox fx:id="pickerBox" styleClass="pick-list" managed="false" visible="false"/>
+
+    <VBox fx:id="sessionBox" spacing="18" managed="false" visible="false">
+        <HBox styleClass="toolbar">
+            <Label fx:id="projectTitle" styleClass="section-title"/>
+            <Label fx:id="closedBadge"/>
+        </HBox>
+        <VBox fx:id="closedNotice" styleClass="alert, alert-info" managed="false" visible="false">
+            <Label wrapText="true" text="This session is closed. The record can no longer be changed."/>
+        </VBox>
+        <VBox styleClass="card">
+            <Label text="Attendance" styleClass="card-title"/>
+            <VBox fx:id="attendanceBox" spacing="8"/>
+            <Label fx:id="attendanceError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
+        </VBox>
+        <VBox styleClass="card">
+            <Label text="Time used (minutes)" styleClass="card-title"/>
+            <VBox fx:id="timesBox" spacing="8"/>
+        </VBox>
+        <VBox styleClass="card">
+            <Label text="Behaviour notes" styleClass="card-title"/>
+            <VBox fx:id="notesBox" spacing="12"/>
+        </VBox>
+        <HBox styleClass="actions">
+            <Button fx:id="saveButton" text="Save record" onAction="#onSave" styleClass="button"/>
+            <Button fx:id="closeButton" text="Close session" onAction="#onClose" styleClass="button-primary"/>
+            <Button fx:id="gradeButton" text="Go to grading" onAction="#onGrade" styleClass="button-ghost"
+                    managed="false" visible="false"/>
+        </HBox>
+    </VBox>
+</VBox>

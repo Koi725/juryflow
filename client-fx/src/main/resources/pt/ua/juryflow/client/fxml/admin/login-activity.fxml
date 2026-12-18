@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.admin.LoginActivityController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <Label text="Login activity" styleClass="page-title"/>
+        <Label styleClass="page-subtitle" wrapText="true"
+               text="Every sign-in attempt, newest first: successful, wrong password, unknown user, inactive account and blocked attempts. Passwords are never stored."/>
+    </VBox>
+    <VBox styleClass="card">
+        <TableView fx:id="table" fixedCellSize="38" prefHeight="520"/>
+        <VBox fx:id="emptyBox" managed="false" visible="false"/>
+        <HBox styleClass="toolbar">
+            <Button fx:id="previousButton" text="Previous" onAction="#onPrevious" styleClass="button"/>
+            <Label fx:id="pageLabel" styleClass="muted"/>
+            <Button fx:id="nextButton" text="Next" onAction="#onNext" styleClass="button"/>
+        </HBox>
+    </VBox>
+</VBox>
