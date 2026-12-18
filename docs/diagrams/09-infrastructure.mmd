@@ -1,9 +1,13 @@
 flowchart LR
   subgraph PC["Windows PC"]
     direction TB
-    Cfg["config.json<br/>API URL, data source"]
-    App["JuryFlow desktop app<br/>Electron + React (Next.js static export)<br/>origin app://juryflow"]
+    Cfg["juryflow.properties<br/>mode, server-url, local.* settings"]
+    App["JuryFlow desktop app<br/>JavaFX 21, jpackage installer<br/>bundled Java runtime"]
+    LocalSrv["bundled server jar<br/>local mode only, 127.0.0.1"]
+    LocalDB[("PostgreSQL<br/>local mode, reachable at local.db.url")]
     Cfg --> App
+    App -. "local mode: starts, waits for /api/health" .-> LocalSrv
+    LocalSrv -- "JDBC" --> LocalDB
   end
 
   subgraph Host["Server host (Docker)"]
@@ -20,13 +24,13 @@ flowchart LR
   subgraph GH["GitHub"]
     direction TB
     Repo["Repository"]
-    CI["GitHub Actions<br/>tests, Docker image build,<br/>Windows installer + install smoke test"]
+    CI["GitHub Actions<br/>tests, Docker image build,<br/>Windows installer (jpackage)"]
   end
 
-  App -- "HTTPS / JSON<br/>Bearer token" --> Nginx
+  App -- "remote mode: HTTPS / JSON<br/>Bearer token" --> Nginx
   Nginx -- "HTTP + X-Forwarded-For" --> API
   API -- "JDBC" --> DB
   DB --- Vol
   Backup -. "pg_dump / restore" .-> DB
   Repo --> CI
-  CI -. "NSIS installer (.exe)" .-> App
+  CI -. "installer" .-> App

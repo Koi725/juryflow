@@ -1,6 +1,6 @@
 # User guide
 
-How to use JuryFlow as a student, as a professor (supervisor or jury member) and as an administrator. Button and heading names are the ones on the screens. Terms are explained in the [glossary](glossary.md); the exact rules and error codes are in [domain.md](domain.md) and [api.md](api.md). The screenshots are the ones kept in `client/screenshots/`.
+How to use JuryFlow as a student, as a professor (supervisor or jury member) and as an administrator. Button and heading names are the ones on the screens. Terms are explained in the [glossary](glossary.md); the exact rules and error codes are in [domain.md](domain.md) and [api.md](api.md). The screenshots are the ones kept in `client-fx/screenshots/` (taken by `scripts/fx-capture.sh` against the demo server: the main set is in `client-fx/screenshots/`, role-specific views in `client-fx/screenshots/extra/`, long pages at full height in `client-fx/screenshots/full/`).
 
 ## Contents
 
@@ -38,7 +38,7 @@ A project that is **Rejected** or **Closed** is finished. A rejected group is fr
 
 ## 2. Signing in, your password and your account
 
-![Sign-in screen](../client/screenshots/final/01-login.png)
+![Sign-in screen](../client-fx/screenshots/01-login.png)
 
 1. Open JuryFlow (the Windows app, or the address your administrator gave you).
 2. Check that the top bar says **Server connected**. If it says "Server unreachable - retrying", nothing can be saved until the connection is back.
@@ -46,11 +46,10 @@ A project that is **Rejected** or **Closed** is finished. A rejected group is fr
 
 **First sign-in.** If an administrator created your account, you first see "Choose a new password". Enter the current (initial) password, a new one of 8 to 72 characters that differs from it, repeat it, and save. Until you do, no other screen works.
 
-![Forced password change](../client/screenshots/final/02-forced-password-change.png)
 
 **Changing your password later.** Open **Change password** in the top bar, enter the current password and the new one twice. Your other sessions are signed out; the current one stays open.
 
-![My account](../client/screenshots/final/06-account.png)
+![My account](../client-fx/screenshots/19-account.png)
 
 **Rules that apply to everyone**
 
@@ -74,7 +73,7 @@ You cannot see other groups, other students' grades or the grading sheets.
 
 ### Dashboard
 
-![Student dashboard](../client/screenshots/final/03-student-dashboard.png)
+![Student dashboard](../client-fx/screenshots/02-student-dashboard.png)
 
 Shows your project (theme, status, supervisor, group, next deadline), the table "Milestones and deadlines" with a **Submit** or **View** button per row, and "Recent activity". Without a project it offers **Submit a proposal**.
 
@@ -85,7 +84,7 @@ Shows your project (theme, status, supervisor, group, next deadline), the table 
 3. Under "Group members", pick students in **Add a student** and click **Add member**. You are already in the group. The list only offers students who are enrolled in your edition, active, and not already in a project.
 4. Click **Submit proposal**.
 
-![Proposal form](../client/screenshots/final/07-proposal-form.png)
+![Proposal form](../client-fx/screenshots/extra/student-proposal-form.png)
 
 Rules: the group has 2 to 5 different students; a student can be in only one project per edition. If you already have a project, the form says "You already have a project" and offers **Open my project**.
 
@@ -97,7 +96,7 @@ The status on your dashboard and on **Project** moves from *Proposed* to *Under 
 - **Changes requested**: the evaluator's comment is shown on the form. Click **Edit and resubmit**, change the theme, the summary or the group, and click **Resubmit proposal**. It goes back to *Proposed*.
 - **Rejected**: the comment explains why. The group is freed and you can send a new proposal.
 
-![Project detail](../client/screenshots/final/04-project-detail.png)
+![Project detail](../client-fx/screenshots/04-project-detail.png)
 
 ### Task: submit a deliverable
 
@@ -107,7 +106,7 @@ The status on your dashboard and on **Project** moves from *Proposed* to *Under 
 4. Optionally add **Notes for the supervisor** (up to 500 characters).
 5. Click **Submit deliverable**.
 
-![Deliverable submission](../client/screenshots/final/05-deliverable-submission.png)
+![Deliverable submission](../client-fx/screenshots/05-deliverable-submission.png)
 
 To replace a file, choose the milestone again and click **Replace submission**. Every upload is a new version (`v1`, `v2`, ...); the supervisor's comments on earlier versions stay visible.
 
@@ -122,9 +121,10 @@ To replace a file, choose the milestone again and click **Replace submission**. 
 
 ### Task: read your final grade
 
+![Closed project with the final grade](../client-fx/screenshots/extra/student-closed-project.png)
+
 When the project is **Closed**, **Project** shows the card "Your final grade" with your own grade out of 20 and the closing date. Before that it says the grade is available after the project is closed. The grade is yours alone: nothing about the other students or about each jury member's scores is shown. Grades are individual, so members of one group can have different grades.
 
-![Closed project with the final grade](../client/screenshots/e2e/31-student-project-closed-with-final-grade.png)
 
 ## 4. Professor, supervisor and jury member
 
@@ -142,7 +142,7 @@ Any professor can evaluate proposals and decide on them, read any project, and o
 
 ### Dashboard
 
-![Professor dashboard](../client/screenshots/final/08-professor-dashboard.png)
+![Professor dashboard](../client-fx/screenshots/06-professor-dashboard.png)
 
 - **Pending proposals**: proposals waiting for evaluation, with **Review**.
 - **Supervised projects**: your projects, with the next thing waiting for you ("Review Milestone 1" or "Schedule the defence").
@@ -159,7 +159,7 @@ Any professor can evaluate proposals and decide on them, read any project, and o
    - **Reject**: the proposal is closed and the students are freed. A comment is required.
    - **Request changes**: the group edits and resubmits. A comment is required.
 
-![Proposal review](../client/screenshots/final/09-proposal-review.png)
+![Proposal review](../client-fx/screenshots/07-proposal-review.png)
 
 Rules: the comment is 5 to 1000 characters and visible to the group; a decision is possible only while the proposal is *Under evaluation* (otherwise the screen says "No decision can be taken now").
 
@@ -169,7 +169,7 @@ Rules: the comment is 5 to 1000 characters and visible to the group; a decision 
 2. Read the students' notes, and click **Download file** to open the file.
 3. Write a **Comment** (3 to 1000 characters) and click **Send comment**, and/or click **Acknowledge**.
 
-![Deliverable review](../client/screenshots/final/10-deliverable-review.png)
+![Deliverable review](../client-fx/screenshots/08-deliverable-review.png)
 
 Rules: only the supervisor of the project can comment and acknowledge. An acknowledged deliverable is read-only and can no longer be replaced by the students. If the students upload a new version while you read, the old one is "superseded" and you must reload to see the current one.
 
@@ -180,7 +180,7 @@ Rules: only the supervisor of the project can comment and acknowledge. An acknow
 3. Choose **Jury member 1, 2 and 3**: three different professors. The supervisor may be one of them.
 4. Click **Save schedule and jury**.
 
-![Defence scheduling](../client/screenshots/final/11-defence-scheduling.png)
+![Defence scheduling](../client-fx/screenshots/10-defence-scheduling.png)
 
 Rules: the defence must be in the future; the project must be *Final submitted* (or *Defence scheduled*, to reschedule); a professor cannot be on two defences that overlap in time (back to back is allowed); rescheduling is possible until the session is closed. The "Schedule overview" table lists all defences.
 
@@ -192,7 +192,7 @@ Rules: the defence must be in the future; the project must be *Final submitted* 
 4. Write a note on each student's behaviour (optional, up to 1000 characters).
 5. Click **Save record** as often as you need. When the defence is over, click **Close session**.
 
-![Defence session record](../client/screenshots/final/13-defence-session.png)
+![Defence session record](../client-fx/screenshots/extra/jury-session-fill-in.png)
 
 Rules: closing needs at least one student and one jury member marked present; a closed record cannot be changed; closing moves the project to *Defended*.
 
@@ -202,7 +202,7 @@ Rules: closing needs at least one student and one jury member marked present; a 
 2. Enter a score for each cell. The score must be inside the criterion's scale. **Save draft** keeps your work without locking it.
 3. When every cell is filled, click **Submit my scores**. Your sheet is locked.
 
-![Grading sheet](../client/screenshots/final/14-grading-sheet.png)
+![Grading sheet](../client-fx/screenshots/extra/jury-grading-fill-in.png)
 
 You see your own sheet and the sheets of members who already submitted; the final grade shown is provisional until all three have submitted. When the third member submits, the project becomes *Graded* and the final grades are stored for good.
 
@@ -211,18 +211,17 @@ Rules: only the three jury members grade; grading opens when the session is clos
 ### Task: minutes and closing
 
 1. Open **Minutes** (also from the dashboard). They are available once the session is closed. Until the project is *Graded* they carry a *Draft* note and the grades are provisional.
-2. Check them, then click **Download minutes PDF** (the desktop app opens a Save As dialog; a browser downloads the file) or **Print / save as PDF**. The PDF is A4, with the title at the top and the signature lines at the bottom of the last page.
+2. Check them, then click **Download minutes PDF** (the app opens a Save As dialog). The PDF is A4, with the title at the top and the signature lines at the bottom of the last page.
 3. When the project is *Graded*, a jury member or an administrator clicks **Close project**. The project becomes *Closed* and the students can read their grade.
 
-![Minutes](../client/screenshots/final/15-minutes.png)
+![Minutes](../client-fx/screenshots/13-minutes.png)
 
-![Minutes PDF downloaded](../client/screenshots/e2e/29-minutes-pdf-downloaded.png)
 
 ### Edition comparison
 
 **Edition comparison** puts the editions of a course side by side: students, projects, approval rate, average days to approval, average final grade, the grade distribution and the projects by state. Any professor can open it.
 
-![Edition comparison](../client/screenshots/final/12-edition-comparison-professor.png)
+![Edition comparison](../client-fx/screenshots/09-edition-comparison.png)
 
 ## 5. Administrator
 
@@ -239,7 +238,7 @@ An administrator is a professor with the admin flag. In addition to chapter 4 th
 
 ### Task: set up an edition
 
-![Editions](../client/screenshots/final/16-edition-admin.png)
+![Editions](../client-fx/screenshots/15-edition-admin.png)
 
 1. **Editions** > "New course": enter a **Code** and a **Name**, click **Create course**. The code is unique, ignoring case.
 2. "New edition": pick the course, enter the **Academic year** as two consecutive years (for example `2027/2028`), click **Create edition**. A course cannot have two editions for the same year.
@@ -249,7 +248,6 @@ An administrator is a professor with the admin flag. In addition to chapter 4 th
 
 Other actions on an edition: **Edit year** (corrects the academic year; the course must not already have an edition for the new year) and **Delete** (asks for a confirmation).
 
-![Delete confirmation](../client/screenshots/e2e/36-admin-edition-delete-confirmation.png)
 
 Rules:
 
@@ -257,11 +255,10 @@ Rules:
 - An edition can be deleted only if it was never used: no enrolled students, no projects (a rejected proposal counts) and no submitted files. Otherwise the app says it cannot be deleted. Its unused milestones and criteria go with it.
 - After the first jury sheet is submitted, the criteria are locked and the screen shows "The criteria are locked". Create a new edition to change them.
 
-![Criteria locked](../client/screenshots/e2e/27-admin-criteria-locked.png)
 
 ### Task: register and enrol students
 
-![Students](../client/screenshots/final/17-students-admin.png)
+![Students](../client-fx/screenshots/16-students-admin.png)
 
 1. **Students** > "Edition for enrolment and import": choose the edition.
 2. "Register a student": enter **Student number** (letters and digits, up to 32), **Full name**, **Email**, **Username** (3 to 64 characters: letters, digits, `.`, `_`, `-`) and an **Initial password** (8 to 72 characters). Click **Register student**. The student must change the password at the first sign-in.
@@ -280,7 +277,7 @@ Rules: students that already exist (same student number) are not changed but are
 
 ### Task: create professors and administrators
 
-![Professors](../client/screenshots/final/19-professors-admin.png)
+![Professors](../client-fx/screenshots/17-professors-admin.png)
 
 1. **Professors** > "Create a professor": **Full name**, **Email**, **Username**, **Initial password**, and tick **Administrator** if needed. Click **Create professor**. The professor must change the password at the first sign-in.
 2. In the list, **Make administrator** or **Remove administrator**.
@@ -291,13 +288,13 @@ Rules: you cannot remove your own administrator rights; the last active administ
 
 Open the project (from the dashboard card "Projects in progress (administrator)"). In the "Supervisor" card choose a professor in **New supervisor** and click **Reassign supervisor**. The change is recorded in the history and the new supervisor can review at once.
 
-![Supervisor reassignment](../client/screenshots/final/21-project-detail-admin-supervisor.png)
+![Supervisor reassignment](../client-fx/screenshots/extra/admin-project-supervisor.png)
 
 Rules: possible only while a supervisor exists and the defence is not scheduled (states *Supervisor assigned*, *In progress* and *Final submitted*); the new supervisor must be an active professor other than the current one. If someone schedules the defence at the same moment, one of the two actions waits for the other, and a reassignment that comes second is refused.
 
 ### Task: read the login activity
 
-![Login activity](../client/screenshots/final/20-login-activity.png)
+![Login activity](../client-fx/screenshots/18-login-activity.png)
 
 **Login activity** lists sign-in attempts, newest first, with page navigation: when, username as typed, result (*Signed in* or *Failed* with the reason: unknown username, wrong password, account is inactive, blocked: too many attempts) and address. Passwords are never recorded. Entries older than the retention period (365 days by default) are removed automatically.
 
@@ -309,7 +306,7 @@ The app turns the server's error codes into these messages (they come from the c
 
 | Message | When it appears | What to do |
 | --- | --- | --- |
-| The server cannot be reached. Check the connection and the server address, then try again. | The app got no answer from the server | Check the network and the "Server connected" indicator; for the desktop app check the server address in its configuration |
+| The server cannot be reached. Check the connection and the server address, then try again. | The app got no answer from the server | Check the network and the "Server connected" indicator; check the server address (`server.url`) or the local server settings in `juryflow.properties` |
 | You are not allowed to do this. | Your account or your relation to the project does not allow the action (for example scheduling a defence of a project you do not supervise) | Ask the right person: the supervisor, a jury member or an administrator |
 | You must choose a new password before you can continue. | Your account still has the password someone else set | Change the password on the screen shown at sign-in |
 | The request could not be read. Reload the page and try again. | The server could not read what the page sent | Reload and repeat |
@@ -415,7 +412,6 @@ Only administrators can, and only until the defence is scheduled (states *Superv
 ### Why can't I delete an edition?
 An edition that has enrolled students, projects (a rejected proposal counts) or submitted files cannot be deleted. An unused edition can; the app asks for a confirmation. You can still correct its academic year.
 
-![Edition not empty](../client/screenshots/e2e/37-admin-edition-not-empty.png)
 
 ### Why can't I remove my own administrator rights, or deactivate myself?
 To avoid locking everyone out. The last active administrator can never be removed.

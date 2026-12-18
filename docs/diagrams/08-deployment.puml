@@ -4,7 +4,11 @@ title JuryFlow - deployment
 left to right direction
 
 node "Windows PC" {
-  artifact "JuryFlow desktop app\n(NSIS installer, Electron)" as App
+  artifact "JuryFlow JavaFX app\n(jpackage installer, bundled Java runtime)" as App
+  node "Local mode only" as LocalNode {
+    artifact "bundled server jar\n127.0.0.1:port, child process of the app" as LocalJar
+  }
+  database "PostgreSQL\n(reachable at local.db.url)" as LocalPg
 }
 
 node "Linux server (Docker)" {
@@ -22,7 +26,9 @@ node "Linux server (Docker)" {
   }
 }
 
-App --> Nginx : HTTPS 443\n(Origin app://juryflow)
+App --> Nginx : remote mode\nHTTPS 443\nBearer token
+App --> LocalJar : local mode\nHTTP loopback
+LocalJar --> LocalPg : JDBC
 Nginx --> Jar : HTTP 127.0.0.1:8080
 Jar --> Pg : JDBC, internal network
 Pg --> Vol

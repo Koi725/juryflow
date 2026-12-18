@@ -1,6 +1,6 @@
 # Demo guide
 
-A path of about ten minutes through JuryFlow with the demo data: a student group, a supervisor, a jury of three, grading, the minutes PDF and the administrator's screens. Button and heading names below are the ones on the screens (they are also what `client/scripts/e2e.mjs` clicks).
+A path of about ten minutes through JuryFlow with the demo data: a student group, a supervisor, a jury of three, grading, the minutes PDF and the administrator's screens. Button and heading names below are the ones on the screens (`scripts/fx-e2e.sh` drives the same steps through the client's service layer).
 
 ## Before the demo
 
@@ -11,12 +11,12 @@ A path of about ten minutes through JuryFlow with the demo data: a student group
    ```
 
    It builds and starts PostgreSQL and the server with the demo profile, waits until `GET /api/health` answers and the demo data is seeded, and prints the demo accounts and their password. The password is generated on the first start and kept in `.demo/env` (gitignored); to choose your own, run `DEMO_PASSWORD='a-long-password' ./scripts/demo-up.sh` on the first start.
-2. Open the client in one of two ways:
-   - the installed Windows app (`JuryFlow`, it connects to `http://localhost:8080` by default), or
-   - in a browser: `cd client && npm install && npm run dev:api`, then `http://localhost:3000`.
+2. Start the JavaFX client in remote mode against that server (it connects to `http://localhost:8080` by default):
+   - installed Windows app (`JuryFlow` in the Start menu): set `mode=remote` and `server.url=http://localhost:8080` in `juryflow.properties` (the installed copy is in `%LOCALAPPDATA%\JuryFlow`; or point `JURYFLOW_CONFIG` at your own copy). With the shipped `mode=local` the app starts its own server and needs PostgreSQL instead of Docker; or
+   - from the repository: `cd client-fx && ./mvnw javafx:run`.
 3. Check the top bar of any screen: **Server connected**.
 
-Use one browser window per role (or private windows), so that you can switch person without signing out. Every demo account has the same password, shown by `demo-up.sh`.
+Start one client window per role (run the app twice), so that you can switch person without signing out. Every demo account has the same password, shown by `demo-up.sh`.
 
 ## The demo data
 
@@ -61,7 +61,7 @@ Each of the three jury members opens **Grade** on the dashboard (the **Jury grad
 
 ### 7. Minutes and closing (marta, 1 min)
 
-As `marta`: **Minutes** shows the official minutes (attendance, time used, per-criterion averages, final grades, signature lines). **Download minutes PDF** opens the Save As dialog in the desktop app (a normal download in the browser). Then **Close project** ("The project is closed."). As `ana`, open **Project**: the project is **Closed** and shows the student's own final grade out of 20 (nothing about the other students).
+As `marta`: **Minutes** shows the official minutes (attendance, time used, per-criterion averages, final grades, signature lines). **Download minutes PDF** opens the native Save As dialog. Then **Close project** ("The project is closed."). As `ana`, open **Project**: the project is **Closed** and shows the student's own final grade out of 20 (nothing about the other students).
 
 ### 8. Administration (marta, remaining time)
 
@@ -87,6 +87,6 @@ If `demo-up.sh` complains that the demo data exists with another password, a dat
 
 ## If something does not work
 
-- **Server unreachable** in the top bar: `docker compose --env-file .demo/env logs server`, and check that nothing else uses port 8080 (`SERVER_PORT=8081 ./scripts/demo-up.sh` on the first start changes it; the desktop app then needs `apiBaseUrl` in `juryflow.config.json`, see [desktop/README.md](../desktop/README.md)).
+- **Server unreachable** in the top bar: `docker compose --env-file .demo/env logs server`, and check that nothing else uses port 8080 (`SERVER_PORT=8081 ./scripts/demo-up.sh` on the first start changes it; the client then needs `server.url` in `juryflow.properties`, see the README).
 - **Too many failed sign-ins**: after five failures for one username the server answers 429 for 15 minutes. Wait or reset.
 - **Defence cannot be scheduled**: the date must be free for all three jury members; choose another slot.

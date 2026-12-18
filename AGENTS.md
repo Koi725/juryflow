@@ -11,15 +11,14 @@ JuryFlow manages university group projects per course edition, from proposal to 
 ```
 juryflow/
   server/       Spring Boot API (Java 21, Maven, Flyway, PostgreSQL)
-  client/       Next.js static export: HTTP services for the whole API, mock services for tests and demos
-  desktop/      Electron shell (Windows): app://juryflow, runtime config, save dialog, NSIS installer, icon,
-                scripts/installed-smoke.mjs (silent install, launch, check, uninstall; used by the Windows workflow)
+  client-fx/    JavaFX desktop client (Java 21, Maven, OpenJFX): screens, services, ApiClient, config, local server launcher,
+                packaging/ (jpackage inputs, icon, juryflow.properties), screenshots/
   deploy/       production compose file and the nginx example (docker-compose.prod.yml, nginx/)
-  .github/      CI (tests, server image build) on push/PR; Windows installer + installed-app smoke test on tags
+  .github/      CI (tests, server image build) on push/PR; `windows-installer.yml` builds, installs, smoke-tests and uninstalls the msi on `windows-latest` (tags, manual, client-fx pull requests)
   prototypes/   low-fidelity wireframes (spec for the client screens)
   scripts/      dev-up.sh, dev-down.sh, demo-up.sh, demo-down.sh, test.sh, compose-smoke.sh, package-delivery.sh, db-dump.sh, db-restore.sh,
-                client-e2e.sh (browser + desktop e2e, final screenshots), client-api-smoke.sh,
-                capture-client.sh, capture-prototype.sh
+                fx-e2e.sh (lifecycle e2e of the JavaFX services against a throwaway demo server), fx-capture.sh (screenshots),
+                capture-prototype.sh
   docs/         api.md (the contract), domain.md (rules), architecture.md, deployment.md, demo-guide.md, testing.md,
                 traceability.md, diagrams/
   docker-compose.yml  .env.example  README.md  AGENTS.md  CONTRIBUTING.md
@@ -67,41 +66,47 @@ Tests mirror the same feature folders under `server/src/test/java`. Unit tests a
 
 - Unit tests: JUnit 5 + Mockito, no Spring context.
 - Integration tests: extend `PostgresIntegrationTest` (Testcontainers PostgreSQL, full context).
-- Run everything with `./scripts/test.sh`. The other suites (client, desktop, browser and desktop e2e) are in [docs/testing.md](docs/testing.md).
+- Run everything with `./scripts/test.sh`. The client suites (`cd client-fx && ./mvnw test`) and the e2e are in [docs/testing.md](docs/testing.md).
 
 ## Client conventions
 
-The client lives in `client/` (Next.js static export, wrapped in Electron for Windows). Static export means no API routes, no server actions and no SSR-only code; pages are opened with query parameters (`?id=3`), never dynamic route segments.
+The client lives in `client-fx/` (JavaFX 21, Java 21, Maven). It is a desktop application: no web view, no HTML. Package `pt.ua.juryflow.client`, by feature, like the server:
 
 ```
-client/src/
-  components/<feature>/   index.ts, <feature>.tsx, <feature>.test.tsx     e.g. components/home/
-  data/<feature>/         <feature>-data.ts      mock records only (used by the mock services)
-                          <feature>-content.ts   static UI copy (labels, messages, nav)
-  services/<feature>/     <feature>-service.ts (interface), mock-<feature>-service.ts, http-<feature>-service.ts, tests
-  services/common/        http-client (the only fetch), runtime-config, service-errors (with the server's error code)
-  services/index.ts       the ONE place that picks the service implementations
-  types/<feature>/        <feature>-types.ts     (auth, user, edition match the backend DTO shapes)
-  hooks/                  use-async, use-services, use-query-param, use-health (server connection indicator)
-  lib/                    format helpers, dev flags, save-file (browser download or the desktop Save As dialog)
-  tailwind/tokens.css     design tokens (colours, radius, shadow, font) - the only place for them
-  tailwind/components.css imports every file under tailwind/components/
-  tailwind/components/<feature>/<feature>.css                              e.g. tailwind/components/navbar/navbar.css
-  app/globals.css         imports tailwind/tokens.css and tailwind/components.css
+client-fx/src/main/java/pt/ua/juryflow/client/
+  common/api/        ApiClient (the ONLY HTTP code), ApiException (status + server error code), Json, Multipart, DownloadedFile
+  common/model/      DTO records shared by features (users, editions, projects, enums) and the small services built on them
+  common/config/     juryflow.properties loading (local | remote mode)
+  common/            AppServices (every service on one ApiClient), AppContext (services, session, navigator)
+  common/ui/         BaseController (background work, messages), Navigator, Screen (every screen, its view and audience),
+                     ScreenFrame, StatusBadge, Formats, Dialogs, FileSaver, StartupView
+  common/text/       ErrorMessages, StatusTexts, HelpContent (read the JSON copy under resources text/)
+  common/session/    Session (who is signed in)
+  shell/  help/      the frame around every screen (menu by role, connection, F1 help panel)
+  local/             LocalServer: starts the bundled server jar as a child process (local mode), health probe, smoke check
+  <feature>/model/   DTO records of that feature + <Feature>Service (blocking calls, one method per endpoint)
+  <feature>/         controllers (one per FXML) and small view helpers
+  auth/ project/ deliverable/ defence/ grading/ minutes/ comparison/ admin/
+client-fx/src/main/resources/pt/ua/juryflow/client/
+  fxml/<feature>/    one FXML per screen
+  css/theme.css      the ONE stylesheet (colours as looked-up variables, component style classes)
+  text/              shared copy: errors.json (friendly error texts), status.json (workflow states), help.json (help panel, glossary)
+  img/               app icon
+client-fx/src/test/java/pt/ua/juryflow/client/
+  support/           StubServer (local HTTP server with canned JSON), TestFX helpers
+  <feature>/         service tests against StubServer, controller/screen tests with TestFX
+  e2e/               LifecycleE2ETest (tag `e2e`, runs only with -De2e.baseUrl)
 ```
 
-- **Components → services → mock or HTTP implementation.** Components talk to the backend only through services (`useServices()`); they never import `data/<feature>/<feature>-data.ts`, never import a concrete service class and **never call `fetch`**. Only `services/common/http-client.ts` calls `fetch`. Which implementation runs is decided in `services/index.ts` from the runtime config (`DATA_SOURCE` = `mock` | `api`).
-- In `api` mode every feature uses its `http-<feature>-service.ts`; there are no mock fallbacks. `docs/api.md` is the contract and the mock follows it (shapes, error codes, deviations), so a change to an endpoint means changing the HTTP service, the mock and the tests together. Test an HTTP service against JSON in the real DTO shape (`test-utils/fake-api.ts`).
-- Client types mirror the server DTOs (read `server/src/main/java/**/dto`). Errors become the same `ServiceError` subclasses as in the mock (`mapApiError`) that keep the server's error `code`; a `401` clears the session, a `403 PASSWORD_CHANGE_REQUIRED` opens the password screen, a `429` carries `Retry-After`. Friendly texts for codes live in `data/common/error-content.ts`.
-- Differences between the mock and the API are declared as `capabilities` on the service (for example `.xlsx`-only import against the API), and screens adapt to them instead of assuming.
-- Administrator features: professors (`users.listAllProfessors/createProfessor/setAdmin`), login activity (`audit.listLogins`), edition edit and delete (`editions.updateEdition/deleteEdition`), supervisor reassignment (`projects.reassignSupervisor`) and a student's own grade (`projects.getMyGrade`). Each has an HTTP service, a mock that follows the same rules and error codes (`EDITION_NOT_EMPTY`, `SUPERVISOR_CHANGE_NOT_ALLOWED`, `GRADE_NOT_AVAILABLE`, `LAST_ADMIN`), and a friendly message in `data/common/error-content.ts`.
-- The connection indicator polls `GET /api/health` in `api` mode only (30 s while up, back-off while down). Criteria become read-only when the server reports `locked`, and `CRITERIA_LOCKED` has a friendly message.
-- Static UI copy is not mock data: it lives in `data/<feature>/<feature>-content.ts` and components import it from there. No hardcoded text in components.
-- No styles inside `.tsx` files beyond class names; component styles live in `tailwind/components/<feature>/` and use the tokens.
-- Services return Promises, throw `ServiceError` subclasses (400/401/403/404/409 like the backend) and check authorization themselves; the UI also hides what a role may not do.
-- Validation functions are pure and live next to the service; screens call them for instant feedback and the service calls them again.
-- Each feature folder exposes its component through `index.ts`.
-- Tests: Vitest + React Testing Library. Services have unit tests (state transitions, grade calculation, validation); every screen has render and interaction tests. `next/navigation` is mocked globally in `vitest.setup.ts`.
+- **Controllers -> services -> ApiClient.** A controller never builds a URL, never imports `java.net.http` and never touches `ApiClient` directly: it calls a `*Service` from `AppServices`. Only `ApiClient` sends HTTP. Controllers stay thin: read the inputs, call the service, show the result; rules belong to the server (the client only hides what a role may not do).
+- **DTOs are Java records** in `<feature>/model/`, mirroring `server/src/main/java/**/dto` and `docs/api.md` (read both before adding a field). Unknown JSON fields are ignored by `Json.mapper()`.
+- **Background work.** Service calls block, so they never run on the JavaFX thread: use `BaseController.run(work, onSuccess[, onError])`, which runs the call in a `javafx.concurrent.Task` on a worker thread with the loading overlay, and delivers the result (or a friendly error) on the FX thread.
+- **Errors.** `ApiException` keeps the server's `code`; friendly texts live in `text/errors.json`, field errors are shown next to the field, `403 PASSWORD_CHANGE_REQUIRED` opens the password screen, `401` clears the session and returns to sign-in, `429` shows the `Retry-After` time. The token is kept in memory only.
+- **FXML** only under `resources/.../fxml/<feature>/`, one controller per file, `fx:id` and handler names that say what they are. No logic in FXML.
+- **Styling.** One `theme.css`. No inline styles (`setStyle`, `style=` attributes) and no colours in Java or FXML; use style classes. Shared copy (error texts, state labels and explanations, help) lives in the `text/` resources; screen labels live in the FXML or next to the controller that uses them.
+- **Files.** Deliverables go up through `Multipart`; downloads (deliverables, `minutes.pdf`) come back as `DownloadedFile` and are saved through a `FileChooser`.
+- **Modes.** `local` starts the bundled server (`local/LocalServer`), `remote` uses `server.url` (keys of `client-fx/packaging/juryflow.properties`). The client does not care which one it is talking to.
+- **Tests.** JUnit 5 + AssertJ. Services and `ApiClient` are tested against `StubServer` (no mocking of HTTP classes); screens with TestFX in headless Monocle mode (`./mvnw test` is headless by default, `-Dheadless=false` shows windows). The whole lifecycle is covered by `scripts/fx-e2e.sh`. A change to an endpoint means changing the DTO, the service, the StubServer test and `docs/api.md` together.
 
 ## Git
 
