@@ -13,6 +13,7 @@
             <Label fx:id="stateBadge"/>
         </HBox>
         <Label fx:id="subtitle" styleClass="page-subtitle" wrapText="true"/>
+        <Label fx:id="zoneHint" styleClass="field-hint"/>
     </VBox>
 
     <VBox fx:id="empty" managed="false" visible="false"/>
@@ -68,7 +69,7 @@
         </VBox>
 
         <VBox styleClass="card">
-            <Label text="History" styleClass="card-title"/>
+            <Label fx:id="historyTitle" text="History" styleClass="card-title"/>
             <VBox fx:id="history"/>
         </VBox>
     </VBox>

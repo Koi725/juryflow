@@ -28,6 +28,8 @@ public class ProfessorDashboardController extends BaseController {
     }
 
     @FXML
+    private Label zoneHint;
+    @FXML
     private Label title;
     @FXML
     private HBox stats;
@@ -44,6 +46,7 @@ public class ProfessorDashboardController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        zoneHint.setText(Ui.zoneHint().getText());
         title.setText("Welcome, " + firstName(app.session().user().fullName()));
         clearMessages();
         boolean admin = app.session().isAdmin();
@@ -73,18 +76,18 @@ public class ProfessorDashboardController extends BaseController {
                 Ui.stat(String.valueOf(defences), "Defences to schedule"));
 
         renderProjects(pending, loaded.pending(), "No proposals are waiting",
-                "New proposals from your editions appear here.", "Review", Screen.PROPOSAL_REVIEW);
+                "New proposals from your editions appear here.", "Review", Screen.PROPOSAL_REVIEW, true);
         renderSupervised(loaded.supervised());
         renderJuries(loaded.juries());
         Ui.show(inProgressCard, app.session().isAdmin());
         if (app.session().isAdmin()) {
             renderProjects(inProgress, loaded.inProgress(), "No project is in progress",
-                    "Projects appear here once a supervisor is assigned.", "Open", Screen.PROJECT_STAFF);
+                    "Projects appear here once a supervisor is assigned.", "Open", Screen.PROJECT_STAFF, false);
         }
     }
 
     private void renderProjects(VBox target, List<ProjectResponse> projects, String emptyTitle, String emptyText,
-                                String action, Screen screen) {
+                                String action, Screen screen, boolean showGroup) {
         target.getChildren().clear();
         if (projects.isEmpty()) {
             target.getChildren().add(Ui.emptyState(emptyTitle, emptyText));
@@ -93,8 +96,13 @@ public class ProfessorDashboardController extends BaseController {
         TableView<ProjectResponse> table = new TableView<>(FXCollections.observableArrayList(projects));
         table.getColumns().add(Ui.textColumn("Project", 320, ProjectResponse::theme));
         table.getColumns().add(Ui.<ProjectResponse>nodeColumn("State", 170, p -> StatusBadge.of(p.state())));
-        table.getColumns().add(Ui.textColumn("Supervisor", 160,
-                p -> p.supervisor() == null ? Formats.EMPTY : p.supervisor().fullName()));
+        if (showGroup) {
+            table.getColumns().add(Ui.textColumn("Group", 220, p -> p.members().stream()
+                    .map(m -> m.fullName()).collect(java.util.stream.Collectors.joining(", "))));
+        } else {
+            table.getColumns().add(Ui.textColumn("Supervisor", 160,
+                    p -> p.supervisor() == null ? Formats.EMPTY : p.supervisor().fullName()));
+        }
         table.getColumns().add(Ui.textColumn("Updated", 130, p -> Formats.date(p.updatedAt())));
         table.getColumns().add(Ui.<ProjectResponse>nodeColumn("", 110,
                 p -> Ui.button(action, "button-ghost", () -> app.navigator().go(screen, p.id()))));

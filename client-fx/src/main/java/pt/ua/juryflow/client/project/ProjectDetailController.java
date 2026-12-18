@@ -44,6 +44,8 @@ public class ProjectDetailController extends BaseController {
     }
 
     @FXML
+    private Label zoneHint;
+    @FXML
     private Label title;
     @FXML
     private Label stateBadge;
@@ -85,6 +87,8 @@ public class ProjectDetailController extends BaseController {
     private VBox deliverables;
     @FXML
     private VBox history;
+    @FXML
+    private Label historyTitle;
 
     private Object lastParam;
     private ProjectResponse project;
@@ -106,6 +110,7 @@ public class ProjectDetailController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        zoneHint.setText(Ui.zoneHint().getText());
         lastParam = param;
         clearMessages();
         boolean staff = !app.session().isStudent();
@@ -306,13 +311,14 @@ public class ProjectDetailController extends BaseController {
 
     private void renderHistory(List<ProjectEventResponse> events) {
         history.getChildren().clear();
+        historyTitle.setText("History (" + events.size() + ")");
         if (events.isEmpty()) {
             history.getChildren().add(Ui.label("Nothing has happened yet.", "muted"));
             return;
         }
         for (ProjectEventResponse event : events) {
             String what = event.toState() == null ? readable(event.action())
-                    : readable(event.action()) + " - " + StatusTexts.of(event.toState()).label();
+                    : StatusTexts.of(event.toState()).label();
             VBox item = new VBox(Ui.label(what, "field-label"),
                     Ui.label(Formats.dateTime(event.at()) + " by "
                             + (event.actor() == null ? "the system" : event.actor().fullName()), "muted"));
