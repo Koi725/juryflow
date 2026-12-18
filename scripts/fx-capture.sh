@@ -11,6 +11,7 @@ ROOT="$PWD"
 PORT="${E2E_PORT:-8091}"
 STATE_DIR="${TMPDIR:-/tmp}/juryflow-fx-e2e"; STATE_DIR="${STATE_DIR%/}"
 
+export NO_BOOTSTRAP_ADMIN=1   # no throwaway admin: only the seeded demo accounts appear in the screenshots
 trap '"$ROOT/scripts/fx-e2e.sh" down' EXIT
 "$ROOT/scripts/fx-e2e.sh" down
 "$ROOT/scripts/fx-e2e.sh" up

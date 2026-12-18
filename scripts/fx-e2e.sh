@@ -9,6 +9,7 @@
 #   scripts/fx-e2e.sh down     stop the server and drop the database
 #
 # Needs a PostgreSQL server (psql, createdb on the PATH or PG_BIN) reachable with the current OS user, or set PGHOST/PGPORT/PGUSER.
+# Set NO_BOOTSTRAP_ADMIN=1 to start without the throwaway admin (only the demo accounts exist; used by fx-capture.sh).
 # Environment (all optional): E2E_PORT (8091), E2E_DB (juryflow_e2e), PG_BIN, JAVA_HOME.
 # The repository's .env is never read or changed. Everything lives in a temp folder with random passwords.
 set -euo pipefail
@@ -55,11 +56,15 @@ DB_URL=jdbc:postgresql://${PGHOST:-localhost}:${PGPORT:-5432}/$DB
 DB_USER=$ROLE
 DB_PASSWORD=$dbpass
 DEMO_PASSWORD=$(random)
+ENVEOF
+  if [ -z "${NO_BOOTSTRAP_ADMIN:-}" ]; then
+    cat >> "$ENV_FILE" <<ADMINEOF
 ADMIN_USERNAME=e2e-admin
 ADMIN_PASSWORD=$(random)
 ADMIN_EMAIL=e2e-admin@juryflow.local
 ADMIN_FULL_NAME=E2E-Admin
-ENVEOF
+ADMINEOF
+  fi
   echo "== creating the throwaway database $DB"
   psql -qd postgres -c "DROP DATABASE IF EXISTS \"$DB\" WITH (FORCE)" >/dev/null
   psql -qd postgres -c "DROP ROLE IF EXISTS \"$ROLE\"" >/dev/null
