@@ -20,6 +20,9 @@ import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 import pt.ua.juryflow.client.common.api.ApiException;
 import pt.ua.juryflow.client.common.model.PersonRef;
+import pt.ua.juryflow.client.common.model.ProjectResponse;
+import pt.ua.juryflow.client.common.model.WorkflowState;
+import pt.ua.juryflow.client.project.model.SupervisedProjectResponse;
 import pt.ua.juryflow.client.common.model.UserResponse;
 import pt.ua.juryflow.client.common.ui.BaseController;
 import pt.ua.juryflow.client.common.ui.Formats;
@@ -32,7 +35,8 @@ import pt.ua.juryflow.client.defence.model.ScheduleDefenceRequest;
 /** Schedules or reschedules a defence: date and time in UTC, room, duration and exactly three jury members. */
 public class DefenceSchedulingController extends BaseController {
 
-    private record Loaded(List<UserResponse> professors, List<DefenceWithProjectResponse> defences, DefenceResponse current) {
+    private record Loaded(List<UserResponse> professors, List<DefenceWithProjectResponse> defences, DefenceResponse current,
+                          List<ProjectResponse> ready, ProjectResponse project) {
     }
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
@@ -55,6 +59,7 @@ public class DefenceSchedulingController extends BaseController {
     @FXML private Button cancelButton;
     @FXML private TableView<DefenceWithProjectResponse> overview;
     @FXML private VBox overviewEmpty;
+    @FXML private VBox readyBox;
 
     private Long projectId;
     private List<UserResponse> professors = List.of();
@@ -103,8 +108,28 @@ public class DefenceSchedulingController extends BaseController {
             List<UserResponse> list = app.services().professors().listActive();
             List<DefenceWithProjectResponse> all = app.services().defences().all();
             DefenceResponse current = projectId == null ? null : app.services().defences().get(projectId).orElse(null);
-            return new Loaded(list, all, current);
+            Map<Long, ProjectResponse> ready = new java.util.LinkedHashMap<>();
+            for (SupervisedProjectResponse supervised : app.services().projects().supervised()) {
+                if (supervised.needsDefence()) {
+                    ready.put(supervised.project().id(), supervised.project());
+                }
+            }
+            if (app.session().isAdmin()) {
+                for (ProjectResponse project : app.services().projects().list(WorkflowState.FINAL_SUBMITTED)) {
+                    ready.putIfAbsent(project.id(), project);
+                }
+            }
+            ProjectResponse project = null;
+            if (projectId != null) {
+                try {
+                    project = app.services().projects().get(projectId);
+                } catch (ApiException ignored) {
+                    // The title falls back to the id.
+                }
+            }
+            return new Loaded(list, all, current, new ArrayList<>(ready.values()), project);
         }, loaded -> {
+            showReady(loaded.ready());
             professors = loaded.professors();
             for (ComboBox<UserResponse> combo : List.of(jury1, jury2, jury3)) {
                 combo.setItems(FXCollections.observableArrayList(professors));
@@ -114,16 +139,45 @@ public class DefenceSchedulingController extends BaseController {
             ScreenKit.setShown(overview, !loaded.defences().isEmpty());
             overviewEmpty.getChildren().setAll(loaded.defences().isEmpty()
                     ? List.of(ScreenKit.emptyState("No defence has been scheduled",
-                    "A defence can be scheduled once a project you supervise has its final submission. Open the project from your dashboard to schedule it.")) : List.of());
+                    "Pick a project from the ready list above to schedule its first defence.")) : List.of());
             ScreenKit.setShown(overviewEmpty, loaded.defences().isEmpty());
             if (projectId != null) {
-                String title = loaded.defences().stream().filter(d -> d.defence().projectId().equals(projectId)
+                String title = loaded.project() != null ? loaded.project().theme()
+                        : loaded.defences().stream().filter(d -> d.defence().projectId().equals(projectId)
                         && d.project() != null).map(d -> d.project().theme()).findFirst().orElse("Project " + projectId);
                 fillForm(loaded.current(), title);
             } else {
                 ScreenKit.setShown(formCard, false);
             }
         });
+    }
+
+    private void showReady(List<ProjectResponse> ready) {
+        readyBox.getChildren().clear();
+        if (ready.isEmpty()) {
+            readyBox.getChildren().add(ScreenKit.emptyState("No project is ready for a defence",
+                    "A project shows up here once its final work is submitted and it has no defence yet."));
+            return;
+        }
+        for (ProjectResponse project : ready) {
+            VBox text = new VBox(2, ScreenKit.label(project.theme(), "card-title"),
+                    ScreenKit.label(project.supervisor() == null ? "No supervisor" : "Supervisor: " + project.supervisor().fullName(), "muted"));
+            javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
+            javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+            Button pick = new Button("Schedule");
+            pick.setId("ready-" + project.id());
+            pick.getStyleClass().add("button-primary");
+            pick.setOnAction(e -> {
+                projectId = project.id();
+                overview.getSelectionModel().clearSelection();
+                fillForm(null, project.theme());
+            });
+            javafx.scene.layout.HBox row = new javafx.scene.layout.HBox(12, text, spacer,
+                    pt.ua.juryflow.client.common.ui.StatusBadge.of(project.state()), pick);
+            row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            row.getStyleClass().add("pick-row");
+            readyBox.getChildren().add(row);
+        }
     }
 
     private void fillForm(DefenceResponse current, String title) {
