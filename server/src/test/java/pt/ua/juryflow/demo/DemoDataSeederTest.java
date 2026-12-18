@@ -9,7 +9,7 @@ class DemoDataSeederTest {
 
     private DemoDataSeeder seederWithPassword(String password) {
         // Dependencies are never reached: the seeder refuses to start without a usable password first.
-        return new DemoDataSeeder(new DemoProperties(password), null, null, null, null, null, null, null, null, null, null, null);
+        return new DemoDataSeeder(new DemoProperties(password), null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
