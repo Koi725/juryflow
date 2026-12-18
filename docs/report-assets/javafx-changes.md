@@ -10,7 +10,7 @@ The other files of this pack describe the 1.1.0 state (Next.js static export + E
 | Desktop shell | Electron 45, electron-builder (NSIS), `app://juryflow` | none: the JavaFX app is the desktop app; packaged with `jpackage` (bundled Java runtime) | `client-fx/packaging/`, TODO(Agent C) |
 | UI toolkit version | - | OpenJFX 21.0.13.1 (newest line that runs on Java 21) | `client-fx/pom.xml` |
 | Client libraries | `fetch`, Vitest, React Testing Library, Playwright | `java.net.http` (ApiClient), Jackson 2.23.1, JUnit 5.14.5, AssertJ 3.27.7, TestFX 4.0.18, Monocle 21.0.2 | `client-fx/pom.xml` |
-| Client version | 1.1.0 | 1.2.0 (`client-fx/pom.xml`) | the server version is still 1.1.0 (`GET /api/health`), TODO: confirm whether the lead bumps it |
+| Client and server version | 1.1.0 | 1.2.0 (`client-fx/pom.xml`; the server is bumped to 1.2.0 by Agent C) | `GET /api/health` reports `version` |
 | Build tool of the client | npm | Maven wrapper (`./mvnw`), `./mvnw javafx:run` for development | |
 | Data sources | `DATA_SOURCE` = `mock` or `api` | no mock mode: one `ApiClient`; tests use `StubServer` | |
 | Run modes (new) | - | `remote` (talks to `server-url`) and `local` (starts the bundled server jar as a child process on 127.0.0.1, needs PostgreSQL) | `common/config`, `local/` |
@@ -25,9 +25,10 @@ The other files of this pack describe the 1.1.0 state (Next.js static export + E
 
 | Suite | Result |
 | --- | --- |
-| `cd client-fx && ./mvnw test` (offline) | 10 passed, 10 skipped (`LifecycleE2ETest`), 0 failed |
-| `./scripts/fx-e2e.sh` (`LifecycleE2ETest`) | 10 passed, 0 failed, 0 skipped, server on :8091, throwaway PostgreSQL 16 database |
-| TestFX UI tests | not run yet: TODO |
+| `cd client-fx && ./mvnw test` (offline) | 114 tests: 103 passed, 11 skipped (need a server), 0 failed |
+| `./scripts/fx-e2e.sh` (`LifecycleE2ETest`, through the services) | 10 passed, 0 failed, 0 skipped, server on :8091, throwaway PostgreSQL 16 database |
+| TestFX UI tests | 11 passed (`LoginFlowTest` 5, `ShellNavigationTest` 6); role screens still to add |
+| Screenshots | dry run only (19 PNG, placeholders); final run pending |
 | Server suites | unchanged: 397 unit + 187 integration (2026-12-13) |
 | Removed with the old client | Vitest (524 tests, 63 files), desktop shell tests (42), Playwright browser e2e (38 screenshots), Electron e2e, admin smoke, installed-app smoke |
 
