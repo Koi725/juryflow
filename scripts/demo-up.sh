@@ -87,8 +87,8 @@ Demo accounts (all with the same password)
   professors:  carlos (supervisor of the project in progress), rui, sofia
   students:    ana, bruno, carla, diogo, eva, filipe, gina, hugo
 
-Open the desktop app (it connects to http://localhost:8080 by default) or run the client:
-  cd client && npm run dev:api        # http://localhost:3000
+Open the JavaFX app against this backend:
+  ./scripts/demo-app.sh
 Walk-through: docs/demo-guide.md
 Stop:         ./scripts/demo-down.sh            (keeps the data)
 Start over:   ./scripts/demo-down.sh --reset    (deletes the demo data; the next start seeds it again)
