@@ -3,12 +3,14 @@
 title JuryFlow - architecture
 left to right direction
 
-package "Desktop client (Windows)" {
-  component "Electron shell\napp://juryflow" as Electron
-  component "Next.js static export\nscreens" as Screens
-  component "Services\n(HTTP / mock)" as Services
-  Electron --> Screens
-  Screens --> Services
+package "JavaFX desktop client (Windows)" {
+  component "FXML views + controllers\n(thin, one stylesheet)" as Views
+  component "Services\n(per feature, DTO records)" as Services
+  component "ApiClient\n(only HTTP code, token in memory)" as Api
+  component "Config + LocalServer\n(local or remote mode)" as Local
+  Views --> Services
+  Services --> Api
+  Local --> Api : base URL
 }
 
 package "API server (Spring Boot, Java 21)" {
@@ -30,9 +32,10 @@ package "API server (Spring Boot, Java 21)" {
 
 database "PostgreSQL 17\nconstraints, triggers,\nfiles as bytea" as Db
 
-Services --> Filters : HTTPS, JSON\nBearer token
+Api --> Filters : HTTP(S), JSON\nBearer token
 Repos --> Db : JDBC
 Flyway --> Db : schema V1..V5
+Local ..> Filters : local mode: starts the\nserver jar, waits for /api/health
 
 note bottom of ServicesJava
   Authorization is decided here

@@ -32,7 +32,7 @@ Fill in at least:
 
 - `POSTGRES_PASSWORD`: a long random value (`openssl rand -base64 32`).
 - `ADMIN_USERNAME`, `ADMIN_PASSWORD` (8+ characters), `ADMIN_EMAIL`, `ADMIN_FULL_NAME`: the first administrator.
-- `CORS_ALLOWED_ORIGINS`: the origin of the web client and `app://juryflow` for the desktop app.
+- `CORS_ALLOWED_ORIGINS`: only needed for browser-based clients; the JavaFX desktop client sends no `Origin` and is not affected.
 - `TRUSTED_PROXIES`: see "Find the proxy address" below.
 
 Start it:
@@ -106,10 +106,7 @@ Expected with the limit lowered to 4 for the test: `401 401 401 401 429`, and `4
 2. Log in as the bootstrap admin (`ADMIN_USERNAME` / `ADMIN_PASSWORD`). The admin is created **only when the users table is empty**, on the first start.
 3. **Change the admin password** right away (`POST /api/me/password`, or the client's change-password screen). Then remove `ADMIN_PASSWORD` from `deploy/.env.prod` and restart the server: the variable is not needed again.
 4. Create the other professors and mark who is an administrator. Do not share the admin account.
-5. `CORS_ALLOWED_ORIGINS` contains every origin that calls the API:
-   - the web client, for example `https://juryflow.example.org` (scheme and host, no path, no trailing slash);
-   - `app://juryflow` for the Windows desktop app.
-   A missing origin shows up in the browser as a CORS error, not in the server log.
+5. `CORS_ALLOWED_ORIGINS` is only relevant for browser-based clients (scheme and host, no path, no trailing slash). The JavaFX desktop client is not a browser and needs no entry.
 6. `SPRING_PROFILES_ACTIVE` is **empty**. The `demo` profile creates users with a shared password and must never run on real data.
 7. Make a first backup (below) and check that the file is not empty.
 8. `docker compose ps` shows `db` and `server` as `healthy`. Reboot the server once and check that they come back.

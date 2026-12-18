@@ -1,6 +1,6 @@
 # User guide
 
-How to use JuryFlow as a student, as a professor (supervisor or jury member) and as an administrator. Button and heading names are the ones on the screens. Terms are explained in the [glossary](glossary.md); the exact rules and error codes are in [domain.md](domain.md) and [api.md](api.md). The screenshots are the ones kept in `client/screenshots/`.
+How to use JuryFlow as a student, as a professor (supervisor or jury member) and as an administrator. Button and heading names are the ones on the screens. Terms are explained in the [glossary](glossary.md); the exact rules and error codes are in [domain.md](domain.md) and [api.md](api.md). The screenshots are the ones kept in `client-fx/screenshots/` (TODO: the image links below still point to the old web client's `client/screenshots/` and are replaced when `scripts/fx-capture.sh` has produced the JavaFX screenshots).
 
 ## Contents
 
@@ -211,7 +211,7 @@ Rules: only the three jury members grade; grading opens when the session is clos
 ### Task: minutes and closing
 
 1. Open **Minutes** (also from the dashboard). They are available once the session is closed. Until the project is *Graded* they carry a *Draft* note and the grades are provisional.
-2. Check them, then click **Download minutes PDF** (the desktop app opens a Save As dialog; a browser downloads the file) or **Print / save as PDF**. The PDF is A4, with the title at the top and the signature lines at the bottom of the last page.
+2. Check them, then click **Download minutes PDF** (the app opens a Save As dialog) or **Print / save as PDF**. The PDF is A4, with the title at the top and the signature lines at the bottom of the last page.
 3. When the project is *Graded*, a jury member or an administrator clicks **Close project**. The project becomes *Closed* and the students can read their grade.
 
 ![Minutes](../client/screenshots/final/15-minutes.png)
@@ -309,7 +309,7 @@ The app turns the server's error codes into these messages (they come from the c
 
 | Message | When it appears | What to do |
 | --- | --- | --- |
-| The server cannot be reached. Check the connection and the server address, then try again. | The app got no answer from the server | Check the network and the "Server connected" indicator; for the desktop app check the server address in its configuration |
+| The server cannot be reached. Check the connection and the server address, then try again. | The app got no answer from the server | Check the network and the "Server connected" indicator; check the server address (`server-url`) or the local server settings in `juryflow.properties` |
 | You are not allowed to do this. | Your account or your relation to the project does not allow the action (for example scheduling a defence of a project you do not supervise) | Ask the right person: the supervisor, a jury member or an administrator |
 | You must choose a new password before you can continue. | Your account still has the password someone else set | Change the password on the screen shown at sign-in |
 | The request could not be read. Reload the page and try again. | The server could not read what the page sent | Reload and repeat |

@@ -3,49 +3,52 @@
 ## Overview
 
 ```
-Electron app (Windows)                              Docker Compose
-  Next.js static export  ── HTTPS/JSON ─►  nginx (production) ─► server (Spring Boot, :8080) ──► PostgreSQL
-  (or a browser tab)                       (development: direct)
+JavaFX client (Windows, jpackage image)                      Server
+  remote mode: ApiClient ── HTTPS/JSON ─► nginx (production) ─► Spring Boot (:8080) ──► PostgreSQL
+  local mode:  ApiClient ── HTTP/JSON ──► 127.0.0.1:<port>  ─► bundled server jar    ──► PostgreSQL
+               (the client starts and stops the jar as a child process)
 ```
 
-- The client is a static Next.js export, shown in a browser tab or inside Electron. It talks to the server only through the JSON API described in `docs/api.md`.
+- The client is a JavaFX 21 desktop application (`client-fx/`). It talks to the server only through the JSON API described in `docs/api.md`.
 - The server owns all rules and all authorization. The client never decides who may do what; it only hides what a role may not do.
 - PostgreSQL is the only state. The schema is managed by Flyway. Uploaded deliverables are stored by the server.
-- `GET /api/health` (no token) reports whether the database answers; Docker healthchecks, nginx and the client's connection indicator use it.
+- `GET /api/health` (no token) reports whether the database answers; Docker healthchecks, nginx, the local-mode launcher and the client's connection indicator use it.
 
-## Client layers
+## Client layers (JavaFX)
 
 ```
-Screen component ──► service interface ──► mock implementation (data/ records, in memory)
-                                      └──► HTTP implementation ──► http-client ──► Spring Boot API
+FXML view ── Controller (thin) ──► Service (blocking, one method per endpoint) ──► ApiClient ──► Spring Boot API
+                  │                                                                    (the only HTTP code)
+                  └── BaseController.run(...): worker thread, result back on the FX thread
 ```
 
-- Components never read mock data directly and never call `fetch`; `services/index.ts` is the single switch between mock and HTTP, driven by `DATA_SOURCE` (`mock` | `api`) from the runtime config.
-- In `api` mode **every** service is HTTP (`createHttpServices`): auth, users and professors, students, editions, projects, deliverables, defences, grading and minutes. There are no mock fallbacks. Mock mode stays for tests and offline demos, and the mocks follow `docs/api.md` (shapes, error codes, deviations) so both modes behave alike.
-- Differences between the data sources are `capabilities` on the services (`.xlsx`-only import against the API, `.csv` too in the mock).
-- **Connection status**: in `api` mode the app shell polls `GET /api/health` (every 30 s while up, exponential back-off to 2 minutes while down) and shows "Server connected" or "Server unreachable - retrying" in the top bar. The mock never shows it.
+- Package by feature (`auth`, `project`, `deliverable`, `defence`, `grading`, `minutes`, `comparison`, `admin`, `common`). Each feature has `model/` with its DTO records (mirroring the server DTOs) and its `*Service`; controllers load an FXML from `resources/fxml/<feature>/`. `common/AppServices` builds every service on one `ApiClient` and is the registry controllers use.
+- Controllers never build URLs and never call `ApiClient`; services never touch the UI. Service calls block, so a controller runs them with `BaseController.run`, which keeps the FX thread free.
+- `ApiClient` is the single HTTP class (`java.net.http`): base URL, bearer token (kept in memory only), JSON and multipart bodies, downloads with the file name from `Content-Disposition`, timeouts. API errors become an `ApiException` that keeps the server's `code`, `fieldErrors` and, for `429`, the `Retry-After` seconds. A `401` on an authenticated call clears the token and notifies a listener (the shell returns to sign-in); `403 PASSWORD_CHANGE_REQUIRED` notifies another (the shell opens the password screen).
+- One stylesheet (`theme.css`), no inline styles; user-facing messages for error codes and statuses come from the `text/` resources.
+- **Connection status**: the shell polls `GET /api/health` and shows "Server connected" or "Server unreachable - retrying".
 - **Criteria lock**: the criteria list carries `locked`; the editor is read-only when it is true and `409 CRITERIA_LOCKED` has a friendly message.
-- **Edition comparison**: `GET /api/courses/{courseId}/editions/comparison` (any professor) feeds a screen with a course picker (courses come from `/api/editions/mine`, because the course list is admin-only), a table of editions side by side and two bar charts (final grade distribution, projects by state) drawn with SVG.
-- **Administration screens**: professors (list, create, grant or revoke admin; an admin cannot revoke their own rights), login activity (`GET /api/admin/audit/logins`, paged), edition edit and delete (a delete is confirmed in the page; `409 EDITION_NOT_EMPTY` is explained), and supervisor reassignment on the project page (`PUT /api/projects/{id}/supervisor`, only until the defence is scheduled, written to the history as "Supervisor reassigned"). Administrators reach any project from a "Projects in progress" card on the professor dashboard.
+- **Edition comparison**: `GET /api/courses/{courseId}/editions/comparison` (any professor) feeds a screen with a course picker (courses come from `/api/editions/mine`, because the course list is admin-only), a table of editions side by side and two charts (final grade distribution, projects by state).
+- **Administration screens**: professors (list, create, grant or revoke admin; an admin cannot revoke their own rights), login activity (`GET /api/admin/audit/logins`, paged), edition edit and delete (confirmed; `409 EDITION_NOT_EMPTY` is explained), supervisor reassignment on the project page (`PUT /api/projects/{id}/supervisor`, only until the defence is scheduled).
 - **Student grade**: the project page shows `GET /api/projects/{id}/my-grade` once the project is `CLOSED`, and a note before that (`409 GRADE_NOT_AVAILABLE`).
-- The server's `code` on every error is kept on `ServiceError`; the client maps codes to friendly messages (`data/common/error-content.ts`), shows `fieldErrors` inline, treats `403 PASSWORD_CHANGE_REQUIRED` as "go to the password screen" and reads `Retry-After` on `429`.
-- Files: deliverables go up as multipart; deliverables and `minutes.pdf` come down through `http-client.download` and `lib/save-file.ts` (browser download, or the desktop app's Save As dialog through the preload bridge).
-- `services/common/http-client.ts` is the only code that calls `fetch`: base URL from the runtime config, bearer token (kept in memory only), JSON and multipart bodies, timeout. API errors (`ApiError`) become the same `ServiceError` subclasses the mock throws; `401` on an authenticated call clears the session and the app shows the sign-in screen.
-- Services mirror the backend: Promises, `ServiceError` subclasses for 400/401/403/404/409, authorization checks, the project state machine and the grade formula. Types for auth, user, edition, student, import and criteria match the backend DTOs.
-- The client is a static export, so screens read their parameters from the query string.
+- Files: deliverables go up as multipart; deliverables and `minutes.pdf` come down as `DownloadedFile` and are saved through a native `FileChooser`.
 
-## Desktop shell
+## Run modes and the standalone Windows app
 
 ```
-Electron main process ── app://juryflow ──► client static export (resources/client)
-        │   preload: window.juryflow = { appVersion, config, saveFile }
-        └── CSP: 'self' + the API origin ──► HTTPS ──► Spring Boot API (CORS must allow app://juryflow)
+juryflow.properties ──► ConfigLoader ──► AppConfig(mode = LOCAL | REMOTE)
+                                            │
+      REMOTE: base URL = server-url         │        LOCAL: StartupCoordinator ──► LocalServer
+                                            │              java -jar server.jar (child process, 127.0.0.1:<port>,
+                                            ▼                      env: DB_URL, DB_USER, DB_PASSWORD, profile, admin bootstrap)
+                                       ApiClient          waits for GET /api/health = UP, appends its output to a log file,
+                                                          destroys the process tree when the app exits
 ```
 
-- The window loads the export through the custom protocol `app://juryflow`, registered as a standard, secure scheme. The origin of the app is therefore exactly `app://juryflow`; the **server must allow that origin with CORS** (the browser sends a preflight for JSON and `Authorization`).
-- Secure defaults: context isolation, no Node integration, sandbox, strict CSP built per launch from the configured API URL (inline scripts of the export are allowed by hash), no remote content, external links open in the system browser, a minimal preload (read-only config, and a `saveFile` that opens the native Save As dialog).
-- Runtime config is a JSON file next to the executable, in the user data folder or named by `JURYFLOW_CONFIG`; the preload hands it to the page. One build can therefore point to local, staging or production servers. In development the client dev server proxies `/api` instead, so no CORS is needed.
-- Packaging: `electron-builder`, Windows x64 NSIS installer; CI builds it on `windows-latest`, installs it silently, launches it with a debugging port, attaches Playwright over CDP to check that `app://juryflow` rendered the login screen, and uninstalls it (`desktop/scripts/installed-smoke.mjs`).
+- **Configuration** is `juryflow.properties`, the first existing of: `--config=<path>`, `JURYFLOW_CONFIG`, next to the installed app, `%APPDATA%\JuryFlow\` (`~/.juryflow/` on other systems), built-in defaults (remote, `http://localhost:8080`).
+- **Local mode** is what the Windows installer sets up: the jpackage image contains the client, a Java runtime and the server jar. The launcher starts the jar with the bundled runtime, binds it to `127.0.0.1` only, passes the database settings and the admin bootstrap through environment variables, and waits for the health endpoint. If a server already answers on the port, it is used and left running. If the process dies or does not answer in time, the user gets the reason (recognised PostgreSQL problems: not reachable, wrong password, missing database, port in use), the log file path and the last log lines. PostgreSQL is not bundled: it must be reachable at `local.db.url`. TODO(Agent C): confirm whether the installer provisions the database or documents it as a prerequisite.
+- **Remote mode** uses `server-url`; nothing runs locally. CORS does not apply to the JavaFX client (it is not a browser); the server setting stays for other web clients.
+- Packaging: `jpackage` Windows installer built by CI on `windows-latest`. TODO(Agent C): installer type (exe/msi), file name, CI workflow name.
 
 ## Server layers
 

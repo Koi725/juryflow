@@ -14,6 +14,7 @@ Source material for the JuryFlow final report: tables, lists, diagrams and struc
 | [tasks.md](tasks.md) | Task table: completed (real dates and PRs) and planned (indicative) |
 | [tests.md](tests.md) | Suite inventory, test classes per module, representative test cases per FR, and the executed-versus-annotated breakdown (381 + 178 executed, re-run 2026-11-08) |
 | [screenshots.md](screenshots.md) | Catalogue of `client/screenshots/final/` (21) and `client/screenshots/e2e/` (41) |
+| [javafx-changes.md](javafx-changes.md) | **Read first for 1.2.0**: every fact that changed with the JavaFX client (technology, versions, tests, screens, diagrams) and which files of this pack are still the 1.1.0 state |
 | [architecture-facts.md](architecture-facts.md) | Stack versions, modules, counts, security measures, deployment components |
 | [quality-facts.md](quality-facts.md) | Test totals, JaCoCo coverage (overall and per feature package), CI status, limitations, what was verified only by hand or not at all |
 | [data/](data/) | CSV copies: `requirements.csv`, `use-cases.csv`, `functional-mapping.csv`, `tasks.csv`, `screenshots.csv`, `server-test-counts.csv`, `coverage.csv` |

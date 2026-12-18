@@ -1,31 +1,22 @@
 # Testing
 
-Every suite, what it covers, how to run it, and the results of the last full run (2026-12-13, macOS, Docker Desktop, version 1.1.0, branch `dev`, after the UI redesign and the delivery work were merged). The numbers below were produced by running the commands shown; nothing is estimated.
+Every suite, what it covers, how to run it, and the results of the last full run (server suites: 2026-12-13, macOS, Docker Desktop, version 1.1.0, branch `dev`; JavaFX client rows: 2026-12-18, version 1.2.0). The numbers below were produced by running the commands shown; nothing is estimated.
 
 | Suite | Command | Result of the last run |
 | --- | --- | --- |
 | Server unit tests | `./scripts/test.sh` (surefire) | **397 passed**, 0 failed |
 | Server integration tests | `./scripts/test.sh` (failsafe, Testcontainers) | **187 passed**, 0 failed, `BUILD SUCCESS` in 1:53 min |
-| Client typecheck | `cd client && npm run typecheck` | no errors |
-| Client tests | `cd client && npm test` | **524 passed** in 63 files |
-| Client coverage | `cd client && npm run test:coverage` (Vitest, v8) | lines **93.27%** (2883/3091), statements **90.35%** (3383/3744), branches **84.16%** (2031/2413), functions **90.71%** (1163/1282); the same 524 tests |
-| Client build | `cd client && npm run build` | static export, 23 pages, no errors |
-| Desktop shell tests | `cd desktop && npm test` | **42 passed** |
-| Installed-app window check (macOS stand-in) | `node desktop/scripts/installed-smoke.mjs --launch <electron> --launch-arg .` | not run in the 2026-12-13 pass (last passed on 1.0.0, see below) |
+| JavaFX client tests (offline) | `cd client-fx && ./mvnw -B test` | **10 passed**, 0 failed, 10 skipped (the 10 skipped are `LifecycleE2ETest`, which needs a server), 2026-12-18 on branch `feature/fx-tests-docs` (only `ApiClientTest` existed there; tests of the other branches are not counted yet) |
+| JavaFX lifecycle e2e | `./scripts/fx-e2e.sh` | **10 passed**, 0 failed, 0 skipped, 2026-12-18, real server on port 8091, throwaway PostgreSQL 16 database; calls go through `ApiClient` with raw JSON, not yet through the service classes (see below) |
+| JavaFX UI tests (TestFX, headless) | `cd client-fx && ./mvnw test` | **not run yet** (waiting for the UI shell) |
+| JavaFX screenshots | `./scripts/fx-capture.sh` | **not run yet** |
+| Windows installer | TODO(Agent C) | not run by this branch |
 | Workflow files | `actionlint .github/workflows/*.yml` | no findings (rerun 2026-12-13) |
 | Compose smoke (the CI job `compose-smoke`) | `./scripts/compose-smoke.sh` | not rerun in the 2026-12-13 pass (passed on 2026-11-08): health, login as `ana` and `marta`, dump, restore into a fresh volume, health and login again |
 | Demo scripts | `./scripts/demo-up.sh`, `./scripts/demo-down.sh`, `./scripts/demo-down.sh --reset` | not rerun as a suite in the 2026-12-13 pass (passed on 2026-11-08; `demo-up.sh` and `demo-down.sh --reset` ran inside the delivery package build): start, rerun, stop with data kept, reset, restart with a custom `DEMO_PASSWORD`, refusal of a different password on existing data |
 | Delivery package | `./scripts/package-delivery.sh` | **passed** (run with `ALLOW_DIRTY=1`, source ZIP from `HEAD` 8e8a222): product archive 24,787,385 bytes, installer archive 121,922,103 bytes; the checksums in the archives and in `SHA256SUMS` verified |
-| Browser e2e | `./scripts/client-e2e.sh` | **passed**, 38 screenshots |
-| Desktop e2e | `./scripts/client-e2e.sh desktop` | **passed** |
-| Admin smoke (empty server) | `./scripts/client-api-smoke.sh` | **passed**, 14 screenshots |
-| Final screenshots | `./scripts/client-e2e.sh capture` | **passed**, 21 screenshots, 1440 x 900, light theme |
 
-All suites ran from this repository (the backend and client changes are merged). `GET /api/health` on the e2e backend reported `"version":"1.1.0"`. The Windows install smoke test only runs on GitHub (`windows-latest`) on a `v*` tag or by manual dispatch.
-
-**Client coverage.** Measured over every file under `client/src` except tests, type-only files (`src/types`), `src/test-utils` and `.d.ts`; the HTML report goes to `client/coverage/` (gitignored). The lowest areas are the edition service and its validation (about 80% of lines) and the mock health service (not used by any screen). There is no coverage threshold in CI.
-
-**Compose smoke in CI.** `.github/workflows/ci.yml` has a `compose-smoke` job that runs `./scripts/compose-smoke.sh` on pull requests and on pushes to `dev`. It has not run on GitHub yet; the script was run locally (above) and the workflow file passes `actionlint`.
+The server rows are unchanged from the 1.1.0 pass (the server was not modified for 1.2.0). The Electron/Next.js client and its suites (Vitest, desktop shell, Playwright e2e, installed-app smoke) are removed together with `client/` and `desktop/`; their last results are in the git history of this file.
 
 ## Server (`server/`)
 
@@ -33,55 +24,38 @@ All suites ran from this repository (the backend and client changes are merged).
 - **Integration tests** (`*IT`, extend `PostgresIntegrationTest`: the full Spring context on a real PostgreSQL started by Testcontainers): every controller through HTTP with real security (401/403/404/409 and the error codes), Flyway migrations, the whole lifecycle (`WorkflowLifecycleIT`), uploads and downloads, jury grading, minutes PDF.
 - Run: `./scripts/test.sh` (Docker must run). It uses the local JDK 21 when there is one, otherwise Maven in a container. Unit only: `cd server && ./mvnw test`.
 
-## Client (`client/`)
+## JavaFX client (`client-fx/`)
 
-- **Unit and component tests**: Vitest 5 + React Testing Library, 524 tests in 63 files. Services: the mock services (workflow, validation, grade calculation, import, deliverable versions, criteria lock, comparison) and every HTTP service against `fetch` mocked with JSON in the exact shape of `docs/api.md` (`test-utils/fake-api.ts`): auth, users, students, editions (including the comparison and `locked`), projects, deliverables (multipart, download), defences, grading (`{scores}`), minutes (PDF), health, audit (login activity), users (professors, admin rights). The HTTP client itself: error codes, `fieldErrors`, 401, 403 `PASSWORD_CHANGE_REQUIRED`, 429 `Retry-After`, 204, timeouts, downloads. Screens: every screen renders and its main interactions work (forced password change, login lockout, criteria lock, comparison charts, downloads, connection indicator, the final grade of a student, supervisor reassignment, professors, login activity, edition edit and delete with confirmation).
-- Run: `cd client && npm test` (typecheck: `npm run typecheck`, build: `npm run build`).
-- The mock and the HTTP services are tested separately; the mocks follow the same contract (shapes, error codes) so both data sources behave alike, but there is no single suite that runs against both.
+- **Service and HTTP-layer tests** (JUnit 5 + AssertJ): `ApiClientTest` runs the real `ApiClient` against `support/StubServer` (a local `com.sun.net.httpserver` that answers canned JSON and records every request): bearer header, JSON and multipart bodies, error mapping (`code`, `fieldErrors`, 401, 403 `PASSWORD_CHANGE_REQUIRED`, 429 `Retry-After`, 204), downloads and the file name. Service tests of the feature branches follow the same pattern.
+- **UI tests** (TestFX 4.0.18, headless Monocle, `ApplicationExtension` and `@Start`): sign-in screen (render, wrong credentials, 429 lock-out message, forced password change route) and at least one screen per role, against a `StubServer`. TODO: add the counts once the UI is merged.
+- Run: `cd client-fx && ./mvnw -B test`. Headless is the default (system properties `glass.platform=Monocle`, `monocle.platform=Headless`, `prism.order=sw` in the pom); `-Dheadless=false` shows real windows. Tests tagged `e2e` skip themselves unless `-De2e.baseUrl` is set, so the normal run needs no server.
 
-## Desktop shell (`desktop/`)
+## JavaFX lifecycle e2e (`./scripts/fx-e2e.sh`)
 
-- **Unit tests** (Node's built-in test runner, no install needed): runtime config loading, the CSP builder, the `app://juryflow` protocol (path handling, traversal), the navigation policy, the save-file helper (names, Save As, cancel, size limit).
-- **Electron smoke** (`npm run smoke`): starts the real app on the built client and checks the origin (`app://juryflow`), rendering, the preload bridge, that no Node APIs reach the page and that there are no CSP violations.
-- Run: `cd desktop && npm test`; `npm run build:client && npm run smoke`.
+`scripts/fx-e2e.sh` builds the server jar (`server/mvnw -DskipTests package`), creates a throwaway role and database (`juryflow_e2e`) on the local PostgreSQL, starts the jar with the `demo` profile on port 8091 with a random `DEMO_PASSWORD` and random admin credentials kept in a temp folder, waits for `GET /api/health`, runs `LifecycleE2ETest` with `-De2e.baseUrl`, and then (always) stops the server and drops the database and role. The repository's `.env` is never read. The `up`, `down` and `keep` sub-commands leave the server running for other scripts.
 
-## Browser e2e (`./scripts/client-e2e.sh`)
+`LifecycleE2ETest` (10 ordered steps, no UI):
 
-Starts the real backend with docker compose (project `juryflow-e2e-client`, demo profile, throwaway env file with random credentials; the repository's `.env` is never touched), builds the client in `api` mode, serves it on :3000 and drives it with Playwright. Each person has an own browser context and every screen is reached by clicking. It covers:
+1. health is `UP`; the admin signs in; the demo edition is found
+2. the admin registers and enrols two students
+3. the new student is refused with `403 PASSWORD_CHANGE_REQUIRED`, changes the password, signs in again
+4. the student proposes a project with the second student; a professor starts the evaluation and approves with a supervisor (`SUPERVISOR_ASSIGNED`)
+5. intermediate deliverable (PDF bytes, downloaded back and compared) and final deliverable (a real ZIP); the project becomes `FINAL_SUBMITTED`; `my-grade` is refused with `GRADE_NOT_AVAILABLE`
+6. the supervisor sees it awaiting review, comments and acknowledges
+7. the supervisor schedules the defence with three jury members (`DEFENCE_SCHEDULED`)
+8. a jury member records the session and closes it (`DEFENDED`)
+9. all three jury members submit scores (`GRADED`); the final grades lie between the scores given
+10. minutes JSON (`official`) and PDF (`%PDF-` header, more than 1000 bytes), the project is closed, and the student's `my-grade` returns the grade on the scale of 20
 
-1. admin registers and enrols two students; the server connection indicator shows "Server connected"
-2. a new student signs in and is forced to change the password (dedicated screen, no navigation)
-3. proposal with a second student; a professor evaluates and approves with a supervisor; the **admin reassigns the supervisor** (Carlos to Sofia and back, shown in the history)
-4. intermediate deliverable (real PDF upload); the supervisor comments and acknowledges
-5. final deliverable (real ZIP); the project becomes `FINAL_SUBMITTED`
-6. the supervisor schedules the defence with 3 jury members (the server then refuses a supervisor change with `409 SUPERVISOR_CHANGE_NOT_ALLOWED`); the jury records and closes the session
-7. all three jury members grade; the criteria are then **locked** (screen read-only, the API answers `409 CRITERIA_LOCKED`)
-8. the minutes PDF is downloaded and checked (`%PDF-` header, size, end marker and, when `pdftotext` is installed, its text: theme, students, jury, supervisor, room, grades, no draft marker); the project is closed
-9. the student project page shows **"Your final grade"** (the same number as `GET /api/projects/{id}/my-grade`); before closing the page says it is available after closing, the API answers `409 GRADE_NOT_AVAILABLE`, and a non-member gets 403
-10. the **edition comparison** screen shows the edition (skipped with a message when the backend has no comparison endpoint)
-11. admin housekeeping: create a professor, grant and revoke admin (no button on your own row), edit the academic year of a throw-away edition, delete it after confirming, see the plain-words refusal when deleting the demo edition (`EDITION_NOT_EMPTY`), and read the **login activity** (a failed attempt with its reason, and a successful one)
+Real result of the last run (2026-12-18): `Tests run: 10, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`; the database and role were dropped afterwards. Limitation: the steps call `ApiClient` with raw JSON because the feature services were still stubs on this branch. TODO: switch to `ProjectService`, `DeliverableService`, `DefenceService`, `GradingService` and `MinutesService` after the merge, and re-run.
 
-Real result of the last run (fresh database): all steps passed; 38 screenshots in `client/screenshots/e2e/`; criteria lock `false` before grading and `true` after; minutes PDF 2824 bytes, text checked; comparison checked.
+## JavaFX screenshots (`./scripts/fx-capture.sh`)
 
-Other sub-commands: `up` / `down` (only the backend), `run` (against a running backend), `capture` (the final screenshots), `desktop`. `BACKEND_DIR=<checkout>` starts the backend from another checkout.
+TODO: not run yet. It will start the same throwaway demo server, run the lifecycle, and write one 1440 x 900 PNG per screen into `client-fx/screenshots/` (`NN-<screen>.png`).
 
-## Desktop e2e (`./scripts/client-e2e.sh desktop`)
+## Windows installer
 
-With the backend running (after the browser e2e, so that a graded project exists), starts the **real Electron app in `api` mode** with a config file and checks, through `app://juryflow`: the login screen renders; an unauthenticated call is answered 401 (so CORS allows the app origin); sign-in works; the Students screen loads admin data; a real `minutes.pdf` fetched by the page is written by the save bridge, with `Content-Disposition` visible to the page; no CSP or CORS console messages. Real result of the last run: passed, origin `app://juryflow`, `minutes.pdf` saved by the bridge. The native Save As dialog itself is not clicked (the test uses the helper's automatic path); the dialog code is unit-tested with a fake dialog.
-
-## Admin smoke (`./scripts/client-api-smoke.sh`)
-
-On an empty server (no demo profile): admin signs in, creates a course and an edition, milestones and criteria (a total of 100.5 is refused, 100 is saved), registers and enrols a student, imports an Excel file (a dry run with an error row blocks the import, a clean one commits and shows the one-time passwords). Dev-server proxy path (no CORS). Last run: passed.
-
-## Final screenshots
-
-`./scripts/client-e2e.sh capture` (backend running, ideally after the e2e): 21 screenshots of every screen in `api` mode, 1440 x 900, into `client/screenshots/final/`.
-
-## Windows installer smoke test (`.github/workflows/desktop-windows.yml`)
-
-On `windows-latest`, after the installer is built, `desktop/scripts/installed-smoke.mjs` installs it silently (`/S`, into a temp folder with `/D=`), starts the installed `JuryFlow.exe` with `--remote-debugging-port`, attaches Playwright over CDP to its window, asserts that the window is `app://juryflow`, that the heading is "JuryFlow", that the login form and the preload bridge are present, saves a screenshot, quits the app, runs the uninstaller silently (`Uninstall JuryFlow.exe /S _?=<dir>`) and asserts the files are gone. The workflow uploads the installer and the screenshot as artifacts (the screenshot also when the check fails).
-
-**What was checked locally (macOS, no Windows available):** the workflow YAML parses and `actionlint` reports nothing (including shellcheck of the shell steps); `node --check` accepts the script; and the part that does not depend on Windows (start a program with a debugging port, attach Playwright over CDP, find the `app://` window, read the page, take the screenshot, stop the process) was run for real against the Electron app in development mode (`--launch <electron> --launch-arg .`): origin `app://juryflow`, heading "JuryFlow", login form and bridge present, screenshot written. **Not checked:** the NSIS silent install and uninstall themselves and the Windows process handling (`taskkill`); they run for the first time on GitHub.
+TODO(Agent C): how the installer is built and smoke-tested, and what was and was not run.
 
 ## Demo, compose and delivery scripts
 
@@ -91,6 +65,7 @@ On `windows-latest`, after the installer is built, `desktop/scripts/installed-sm
 
 ## Not covered
 
-- The installer has been built but never run on Windows; the native Save As dialog and the Windows installer UI are not exercised by any automated test, and the new Windows smoke test has not run yet.
-- The GitHub workflows (`ci.yml` including `compose-smoke`, `desktop-windows.yml`) have not run on GitHub with these changes; their syntax was checked locally (`actionlint`).
-- Load, accessibility audits and browsers other than Chromium.
+- The Windows installer has not been run on a Windows machine by this branch; the native Save As dialog (`FileChooser`) is not exercised by any automated test.
+- The GitHub workflows have not run on GitHub with these changes.
+- Load, accessibility audits and a second screen resolution.
+- The server suites were not rerun for 1.2.0 (the server did not change).

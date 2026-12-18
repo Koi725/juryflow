@@ -9,8 +9,8 @@ Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor
 ## What is in the box
 
 - **Server**: Spring Boot 4 (Java 21), PostgreSQL, Flyway. Token authentication, rate-limited login, forced password change, courses and editions, enrolment and Excel import, milestones and criteria (locked after the first submitted jury sheet), the project state machine, deliverable uploads with versions, defences and session records, jury grading, minutes as JSON and PDF, edition comparison, `GET /api/health`, demo data.
-- **Client**: Next.js static export. In `api` mode every screen talks to the server; mock services remain for tests and offline demos. Screens: student dashboard, proposal, project (with the student's own final grade once the project is closed), deliverables; professor dashboard, proposal and deliverable review, defence scheduling, session record, grading, minutes, edition comparison; administration of editions (edit the year, delete with confirmation, milestones, criteria), students, professors (create, grant or revoke admin) and the login activity log; project page with supervisor reassignment for administrators; server connection indicator.
-- **Desktop**: an Electron shell for Windows (`app://juryflow`) with a Windows installer (version 1.1.0, not code-signed). The Windows workflow installs it silently on `windows-latest`, launches it, checks that the login screen renders from `app://juryflow`, and uninstalls it.
+- **Client**: a JavaFX desktop application (`client-fx/`, Java 21, OpenJFX 21.0.13.1, version 1.2.0). Every screen talks to the server through one `ApiClient`. Screens: sign-in and forced password change; student dashboard, proposal, project (with the student's own final grade once the project is closed), deliverables; professor dashboard, proposal and deliverable review, defence scheduling, session record, grading, minutes, edition comparison; administration of editions (edit the year, delete with confirmation, milestones, criteria), students, professors (create, grant or revoke admin) and the login activity log; project page with supervisor reassignment for administrators; server connection indicator.
+- **Windows standalone app**: the client is packaged with `jpackage` as a Windows installer that bundles a Java runtime and the server jar. It runs in **local mode** (the app starts the bundled server as a child process on `127.0.0.1` and stops it on exit; PostgreSQL must be reachable) or **remote mode** (it talks to a server you name). TODO(Agent C): installer file name, install folder and PostgreSQL prerequisite wording once the packaging is merged.
 - **Demo and delivery**: `scripts/demo-up.sh` / `demo-down.sh` for a presentation, [docs/demo-guide.md](docs/demo-guide.md), `scripts/package-delivery.sh` for the ZIP archives, and a `compose-smoke` CI job that starts the compose stack, dumps and restores the database.
 - **Production setup**: `deploy/` (compose file, nginx example) and `scripts/db-dump.sh` / `db-restore.sh`, described in [docs/deployment.md](docs/deployment.md).
 
@@ -19,12 +19,11 @@ Roles are `STUDENT` and `PROFESSOR` (admin is a flag on a professor). Supervisor
 | Path | Content |
 | --- | --- |
 | `server/` | Spring Boot API (Java 21, Maven) |
-| `client/` | Next.js client: HTTP services for the whole API, mock services for tests and demos |
-| `desktop/` | Electron shell for Windows (`app://juryflow`, runtime config, save dialog, NSIS installer, icon) |
+| `client-fx/` | JavaFX desktop client (Maven module `juryflow-client-fx`): screens, services, `ApiClient`, config, local server launcher, jpackage inputs, tests |
 | `deploy/` | Production compose file and nginx example |
 | `.github/` | CI workflows |
 | `prototypes/` | Low-fidelity prototype of the main screens |
-| `scripts/` | `dev-up.sh`, `dev-down.sh`, `demo-up.sh`, `demo-down.sh`, `test.sh`, `compose-smoke.sh`, `package-delivery.sh`, `db-dump.sh`, `db-restore.sh`, `client-e2e.sh`, `client-api-smoke.sh`, `capture-client.sh`, `capture-prototype.sh` |
+| `scripts/` | `dev-up.sh`, `dev-down.sh`, `demo-up.sh`, `demo-down.sh`, `test.sh`, `compose-smoke.sh`, `package-delivery.sh`, `db-dump.sh`, `db-restore.sh`, `fx-e2e.sh`, `fx-capture.sh`, `capture-prototype.sh` |
 | `docs/` | `user-guide.md`, `glossary.md`, `api.md`, `domain.md`, `architecture.md`, `deployment.md`, `demo-guide.md`, `testing.md`, `traceability.md`, `diagrams/` |
 
 ## Quickstart
@@ -81,25 +80,24 @@ It produces two archives (so that uploads stay small): `juryflow-product-<versio
 
 [docs/api.md](docs/api.md) is the contract: every endpoint, who may call it, request and response shapes, error codes (`code` on every error), the forced password change and the login rate limit. Rules behind the endpoints: [docs/domain.md](docs/domain.md).
 
-## Client and desktop app
+## Client (JavaFX)
+
+Requirements: JDK 21. The Maven wrapper downloads everything else (OpenJFX comes from Maven Central).
 
 ```bash
-cd client && npm install
-npm run dev        # http://localhost:3000, mock data, resets on reload
-npm run dev:api    # same, against the real API (backend on :8080; demo accounts if the demo profile is on)
+cd client-fx
+./mvnw javafx:run                                  # starts the app; by default it talks to http://localhost:8080 (remote mode)
+./mvnw javafx:run -Djuryflow.config=/path/to/juryflow.properties   # TODO(Agent C): confirm the exact way to pass --config=<path>
 ```
 
-`DATA_SOURCE=api` uses the real server for every feature, with no mock fallbacks. Mock accounts (mock mode, password `demo1234`): `ana`, `bruno`, `carlos`, `marta`. Details: [client/README.md](client/README.md).
+Start a server first (`./scripts/demo-up.sh` gives you the demo accounts on port 8080). Sign in as `marta`, `carlos`, `ana`... with the demo password.
 
-The Windows app is an Electron shell that loads the client from `app://juryflow` ([desktop/README.md](desktop/README.md)):
+**Modes.** The mode is set in `juryflow.properties` (keys are documented in `client-fx/packaging/juryflow.properties`; the file is looked up in this order: `--config=<path>`, `JURYFLOW_CONFIG`, next to the installed app, `%APPDATA%\JuryFlow\juryflow.properties`, built-in defaults):
 
-```bash
-cd desktop && npm install
-npm run dev        # Next dev server + Electron
-npm run dist:win   # dist/JuryFlow-Setup-1.1.0-x64.exe (NSIS, unsigned)
-```
+- **remote** (the default): the app talks to `server-url` (for example the production server behind nginx). Nothing else runs on the PC.
+- **local**: the app starts the server jar (`local.server-jar`) with the bundled Java runtime as a child process on `127.0.0.1:<local.port>`, waits for `/api/health`, and stops it when the window closes. The server needs a PostgreSQL database (`local.db.url`, user and password in the same file). If the server cannot start, the app shows the reason and the log file path.
 
-The server address of the installed app is a JSON file next to the executable or in `%APPDATA%\JuryFlow\` (see the desktop README); the server must allow the origin `app://juryflow` (`CORS_ALLOWED_ORIGINS`, allowed by default).
+Windows installer: TODO(Agent C): build command and output file name.
 
 ## Tests
 
@@ -107,13 +105,12 @@ Every suite, what it covers, how to run it and the last real results: [docs/test
 
 ```bash
 ./scripts/test.sh                       # server: unit + integration (Testcontainers, Docker must run)
-cd client && npm test                   # client: Vitest + React Testing Library
-cd desktop && npm test                  # desktop shell: Node's test runner
-./scripts/client-e2e.sh                 # full lifecycle in a real browser against a throwaway demo backend
-./scripts/client-e2e.sh desktop         # the Electron app against a running backend (see docs/testing.md)
+cd client-fx && ./mvnw test             # client: unit tests, StubServer service tests, TestFX UI tests (headless, Monocle)
+./scripts/fx-e2e.sh                     # whole lifecycle through the client's HTTP layer against a throwaway demo server (needs PostgreSQL)
+./scripts/fx-capture.sh                 # screenshots of every screen, 1440 x 900, into client-fx/screenshots/
 ```
 
-CI (`.github/workflows`): `ci.yml` runs the client typecheck, tests and build, the desktop shell tests, the server `./mvnw verify` and a `docker build` of `server/Dockerfile` (no push) on every push and pull request; `desktop-windows.yml` builds the Windows installer on `v*` tags and on demand, then smoke-tests the installed app (silent install, launch, check the window, uninstall) and uploads the installer and a screenshot.
+CI (`.github/workflows`): TODO(Agent C): describe the final workflows (client-fx tests, server `./mvnw verify`, Docker image build, Windows installer).
 
 ## Prototypes
 
