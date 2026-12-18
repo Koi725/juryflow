@@ -54,6 +54,15 @@ class EditionComparisonScreenTest {
         assertThat(robot.lookup("#gradeChart").queryAs(BarChart.class).getData()).hasSize(2);
         BarChart<String, Number> states = robot.lookup("#stateChart").queryAs(BarChart.class);
         assertThat(states.getData().get(0).getData()).hasSize(4);
+        for (String id : new String[] {"#gradeChart", "#stateChart"}) {
+            javafx.scene.chart.NumberAxis axis = (javafx.scene.chart.NumberAxis) robot.lookup(id).queryAs(BarChart.class).getYAxis();
+            assertThat(axis.isAutoRanging()).isFalse();
+            assertThat(axis.getMinorTickCount()).isZero();
+            assertThat(axis.getTickUnit()).isGreaterThanOrEqualTo(1.0).isEqualTo(Math.rint(axis.getTickUnit()));
+            assertThat(axis.getUpperBound()).isEqualTo(Math.rint(axis.getUpperBound()));
+        }
+        // five metric rows and no blank row: the table is exactly as high as its rows
+        assertThat(metrics.getPrefHeight()).isEqualTo(40 + 5 * metrics.getFixedCellSize() + 4);
         robot.interact(() -> harness.snapshot("edition-comparison"));
     }
 }
