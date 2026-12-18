@@ -99,7 +99,7 @@ Start a server first (`./scripts/demo-up.sh` gives you the demo accounts on port
 
 **Windows installer** ([client-fx/packaging/README.md](client-fx/packaging/README.md)): on Windows with JDK 21 and WiX 3, `.\client-fx\packaging\build-installer.ps1` (add `-PerMachine` for Program Files) builds `client-fx\target\installer\JuryFlow-1.2.0.msi`: the client, the server jar and a Java runtime. Install silently with `msiexec /i JuryFlow-1.2.0.msi /qn`, remove with `msiexec /x`. The shipped `juryflow.properties` has `mode=local`; the app needs PostgreSQL ([docs/deployment.md](docs/deployment.md), "Without Docker" and "Windows installer"). The server log is `%APPDATA%\JuryFlow\logs\server.log`. A server without Docker: `scripts/start-server.sh` / `start-server.bat` with `scripts/server.env`.
 
-TODO(installer details from the Windows CI run): file size and SHA-256 of `JuryFlow-1.2.0.msi`.
+Installer built by the `windows-installer.yml` run 50297679329 on `dev` `7f634fb` (conclusion success): `JuryFlow-1.2.0.msi`, 132,580,088 bytes (about 126.4 MiB), SHA-256 `0a41ece70fb9e0e69159564c1f67b65b8e92bc8026dedc562f4dd157d5840ff4`. The SHA-256 belongs to the artifact of that run: the msi is rebuilt by every run and is not byte-reproducible.
 
 ## Tests
 
