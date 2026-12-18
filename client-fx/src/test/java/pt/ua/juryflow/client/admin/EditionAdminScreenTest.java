@@ -65,6 +65,20 @@ class EditionAdminScreenTest {
     }
 
     @Test
+    void milestoneTypesAreReadable(FxRobot robot) {
+        openEdition(robot);
+        javafx.scene.control.ComboBox<?> picker = robot.lookup("#milestoneType").queryAs(javafx.scene.control.ComboBox.class);
+        assertThat(picker.getConverter().toString(null)).isEmpty();
+        @SuppressWarnings("unchecked")
+        javafx.util.StringConverter<Object> converter = (javafx.util.StringConverter<Object>) picker.getConverter();
+        assertThat(picker.getItems()).extracting(converter::toString).containsExactly("Intermediate", "Final");
+        assertThat(robot.lookup("Intermediate").tryQuery()).isPresent();   // the picker's selected value
+        assertThat(robot.lookup("Final").tryQuery()).isPresent();          // the milestone table's Type cell
+        assertThat(robot.lookup("INTERMEDIATE").tryQuery()).isEmpty();
+        assertThat(robot.lookup("FINAL").tryQuery()).isEmpty();
+    }
+
+    @Test
     void lockedCriteriaAreReadOnly(FxRobot robot) {
         openEdition(robot);
         robot.clickOn("Grading criteria");
