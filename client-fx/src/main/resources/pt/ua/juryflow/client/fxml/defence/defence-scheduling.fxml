@@ -81,6 +81,5 @@
         <Label fx:id="overviewHint" styleClass="field-hint" wrapText="true"
                text="Pick a defence to reschedule it."/>
         <TableView fx:id="overview" fixedCellSize="38" prefHeight="220"/>
-        <VBox fx:id="overviewEmpty" managed="false" visible="false"/>
     </VBox>
 </VBox>

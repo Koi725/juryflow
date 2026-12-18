@@ -50,6 +50,29 @@ public final class ScreenKit {
         return column;
     }
 
+    private static final double HEADER = 40;
+
+    /** Puts the rows in the table and sizes it to them (no blank rows); an empty table keeps room for its placeholder. */
+    public static <T> void fill(javafx.scene.control.TableView<T> table, java.util.List<T> items) {
+        fill(table, items, 0);
+    }
+
+    /** Like {@link #fill(javafx.scene.control.TableView, java.util.List)}; with {@code maxRows} the table scrolls beyond it. */
+    public static <T> void fill(javafx.scene.control.TableView<T> table, java.util.List<T> items, int maxRows) {
+        table.setItems(javafx.collections.FXCollections.observableArrayList(items));
+        double cell = table.getFixedCellSize() > 0 ? table.getFixedCellSize() : 38;
+        int rows = items.isEmpty() ? 3 : maxRows > 0 ? Math.min(maxRows, items.size()) : items.size();
+        double height = HEADER + rows * cell + 4;
+        table.setMinHeight(height);
+        table.setPrefHeight(height);
+        table.setMaxHeight(height);
+    }
+
+    /** The friendly text shown inside an empty table. */
+    public static void placeholder(javafx.scene.control.TableView<?> table, String title, String body) {
+        table.setPlaceholder(emptyState(title, body));
+    }
+
     /** The columns share the full width of the table (no empty strip on the right). */
     public static void fit(javafx.scene.control.TableView<?> table) {
         table.setColumnResizePolicy(javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);

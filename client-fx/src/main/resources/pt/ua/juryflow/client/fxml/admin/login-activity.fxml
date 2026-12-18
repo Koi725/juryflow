@@ -15,7 +15,6 @@
     </VBox>
     <VBox styleClass="card">
         <TableView fx:id="table" fixedCellSize="38" prefHeight="520"/>
-        <VBox fx:id="emptyBox" managed="false" visible="false"/>
         <HBox styleClass="toolbar">
             <Button fx:id="previousButton" text="Previous" onAction="#onPrevious" styleClass="button"/>
             <Label fx:id="pageLabel" styleClass="muted"/>

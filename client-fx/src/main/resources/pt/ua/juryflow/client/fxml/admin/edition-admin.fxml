@@ -25,7 +25,6 @@
         <VBox styleClass="card" HBox.hgrow="ALWAYS">
             <Label text="Courses" styleClass="card-title"/>
             <TableView fx:id="coursesTable" fixedCellSize="38" prefHeight="200"/>
-            <VBox fx:id="coursesEmpty" managed="false" visible="false"/>
             <HBox styleClass="toolbar">
                 <VBox styleClass="field">
                     <Label text="Code" styleClass="field-label" labelFor="$courseCode"/>
@@ -47,7 +46,6 @@
         <VBox styleClass="card" HBox.hgrow="ALWAYS">
             <Label fx:id="editionsTitle" text="Editions" styleClass="card-title"/>
             <TableView fx:id="editionsTable" fixedCellSize="38" prefHeight="200"/>
-            <VBox fx:id="editionsEmpty" managed="false" visible="false"/>
             <VBox styleClass="field">
                 <Label text="Academic year (2026/2027)" styleClass="field-label" labelFor="$yearField"/>
                 <TextField fx:id="yearField" promptText="2026/2027"/>
@@ -67,7 +65,6 @@
             <Tab text="Milestones">
                 <VBox spacing="12" styleClass="tab-body">
                     <TableView fx:id="milestonesTable" fixedCellSize="38" prefHeight="180"/>
-                    <VBox fx:id="milestonesEmpty" managed="false" visible="false"/>
                     <GridPane styleClass="form-grid">
                         <columnConstraints>
                             <ColumnConstraints percentWidth="34"/>

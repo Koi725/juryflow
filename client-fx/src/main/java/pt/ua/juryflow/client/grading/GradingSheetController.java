@@ -330,6 +330,7 @@ public class GradingSheetController extends BaseController {
         ScreenKit.setShown(gradesCard, show);
         gradesTitle.setText(final_ ? "Final grades" : "Grades from the submitted sheets so far");
         ScreenKit.fit(gradesTable);
+        ScreenKit.placeholder(gradesTable, "No grades yet", "Grades appear once a jury member has submitted a sheet.");
         gradesTable.getColumns().clear();
         gradesTable.getColumns().add(ScreenKit.column("Student", 240, g -> g.student().fullName()));
         for (int i = 0; i < sheet.members().size(); i++) {
@@ -338,8 +339,7 @@ public class GradingSheetController extends BaseController {
                     g -> index < g.memberGrades().size() ? Formats.grade(g.memberGrades().get(index)) : Formats.EMPTY));
         }
         gradesTable.getColumns().add(ScreenKit.column("Final grade", 120, g -> Formats.grade(g.finalGrade())));
-        gradesTable.setItems(javafx.collections.FXCollections.observableArrayList(new ArrayList<>(grades)));
-        gradesTable.setPrefHeight(60 + 38.0 * Math.max(1, grades.size()));
+        ScreenKit.fill(gradesTable, new ArrayList<>(grades));
     }
 
     @FXML

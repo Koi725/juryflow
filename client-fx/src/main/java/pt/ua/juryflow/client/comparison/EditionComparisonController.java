@@ -37,6 +37,7 @@ public class EditionComparisonController extends BaseController {
     @Override
     public void onShow(Object param) {
         ScreenKit.fit(metrics);
+        ScreenKit.placeholder(metrics, "Nothing to compare", "This course has no editions yet.");
         coursePicker.setConverter(new StringConverter<>() {
             @Override
             public String toString(CourseChoice choice) {
@@ -102,8 +103,7 @@ public class EditionComparisonController extends BaseController {
         rows.add(row("Days to approval (average)", editions, e -> e.averageDaysToApproval() == null ? Formats.EMPTY
                 : String.format(java.util.Locale.UK, "%.1f", e.averageDaysToApproval())));
         rows.add(row("Final grade (average, 0 to 20)", editions, e -> Formats.grade(e.averageFinalGrade())));
-        metrics.setItems(FXCollections.observableArrayList(rows));
-        metrics.setPrefHeight(60 + 38.0 * rows.size());
+        ScreenKit.fill(metrics, rows);
 
         gradeChart.getData().clear();
         for (EditionComparisonResponse e : editions) {

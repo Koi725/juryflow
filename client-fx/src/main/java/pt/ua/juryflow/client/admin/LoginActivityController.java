@@ -18,7 +18,6 @@ public class LoginActivityController extends BaseController {
     private static final int SIZE = 20;
 
     @FXML private TableView<LoginAuditResponse> table;
-    @FXML private VBox emptyBox;
     @FXML private Button previousButton;
     @FXML private Button nextButton;
     @FXML private Label pageLabel;
@@ -35,6 +34,7 @@ public class LoginActivityController extends BaseController {
                 ScreenKit.column("Result", 120, a -> a.success() ? "Signed in" : "Failed"),
                 ScreenKit.column("Reason", 200, a -> a.failureReason() == null ? Formats.EMPTY : reason(a.failureReason())),
                 ScreenKit.column("Address", 180, a -> Formats.orDash(a.address())));
+        ScreenKit.placeholder(table, "No login attempts yet", "Attempts appear here as soon as someone signs in or fails to.");
         page = 0;
         load();
     }
@@ -56,12 +56,8 @@ public class LoginActivityController extends BaseController {
     private void render(PageResponse<LoginAuditResponse> result) {
         page = result.page();
         totalPages = Math.max(1, result.totalPages());
-        table.setItems(FXCollections.observableArrayList(result.items()));
+        ScreenKit.fill(table, result.items());
         boolean empty = result.items().isEmpty();
-        ScreenKit.setShown(table, !empty);
-        emptyBox.getChildren().setAll(empty ? java.util.List.of(ScreenKit.emptyState("No login attempts yet",
-                "Attempts appear here as soon as someone signs in or fails to. Rows are kept for the retention period set on the server.")) : java.util.List.of());
-        ScreenKit.setShown(emptyBox, empty);
         pageLabel.setText("Page " + (page + 1) + " of " + totalPages + "  ·  " + result.totalElements() + " attempts");
         previousButton.setDisable(page <= 0);
         nextButton.setDisable(page + 1 >= totalPages);

@@ -58,7 +58,6 @@ public class DefenceSchedulingController extends BaseController {
     @FXML private Button saveButton;
     @FXML private Button cancelButton;
     @FXML private TableView<DefenceWithProjectResponse> overview;
-    @FXML private VBox overviewEmpty;
     @FXML private VBox readyBox;
 
     private Long projectId;
@@ -95,6 +94,7 @@ public class DefenceSchedulingController extends BaseController {
                 ScreenKit.column("Jury", 320, d -> d.defence().jury().stream().map(PersonRef::fullName).collect(Collectors.joining(", "))),
                 ScreenKit.column("State", 150, d -> d.project() == null || d.project().state() == null ? Formats.EMPTY
                         : d.project().state().name().replace('_', ' ').toLowerCase()));
+        ScreenKit.placeholder(overview, "No defence has been scheduled", "Pick a project from the ready list above to schedule its first defence.");
         overview.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
             if (now != null && !isBusy()) {
                 projectId = now.defence().projectId();
@@ -134,13 +134,7 @@ public class DefenceSchedulingController extends BaseController {
             for (ComboBox<UserResponse> combo : List.of(jury1, jury2, jury3)) {
                 combo.setItems(FXCollections.observableArrayList(professors));
             }
-            overview.setItems(FXCollections.observableArrayList(loaded.defences()));
-            overview.setPrefHeight(60 + 38.0 * Math.max(1, loaded.defences().size()));
-            ScreenKit.setShown(overview, !loaded.defences().isEmpty());
-            overviewEmpty.getChildren().setAll(loaded.defences().isEmpty()
-                    ? List.of(ScreenKit.emptyState("No defence has been scheduled",
-                    "Pick a project from the ready list above to schedule its first defence.")) : List.of());
-            ScreenKit.setShown(overviewEmpty, loaded.defences().isEmpty());
+            ScreenKit.fill(overview, loaded.defences());
             if (projectId != null) {
                 String title = loaded.project() != null ? loaded.project().theme()
                         : loaded.defences().stream().filter(d -> d.defence().projectId().equals(projectId)

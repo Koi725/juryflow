@@ -42,7 +42,6 @@ public class EditionAdminController extends BaseController {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     @FXML private TableView<CourseResponse> coursesTable;
-    @FXML private VBox coursesEmpty;
     @FXML private TextField courseCode;
     @FXML private TextField courseName;
     @FXML private Label courseCodeError;
@@ -50,7 +49,6 @@ public class EditionAdminController extends BaseController {
     @FXML private Button courseSaveButton;
     @FXML private Label editionsTitle;
     @FXML private TableView<EditionResponse> editionsTable;
-    @FXML private VBox editionsEmpty;
     @FXML private TextField yearField;
     @FXML private Label yearError;
     @FXML private Button editionSaveButton;
@@ -58,7 +56,6 @@ public class EditionAdminController extends BaseController {
     @FXML private VBox editionCard;
     @FXML private Label editionCardTitle;
     @FXML private TableView<MilestoneResponse> milestonesTable;
-    @FXML private VBox milestonesEmpty;
     @FXML private TextField milestoneName;
     @FXML private DatePicker milestoneDate;
     @FXML private TextField milestoneTime;
@@ -173,12 +170,7 @@ public class EditionAdminController extends BaseController {
     private void loadCourses(Long keep) {
         run(() -> app.services().editionAdmin().courses(), list -> {
             courses = list;
-            coursesTable.setItems(FXCollections.observableArrayList(list));
-            coursesTable.setPrefHeight(60 + 38.0 * Math.max(1, list.size()));
-            ScreenKit.setShown(coursesTable, !list.isEmpty());
-            coursesEmpty.getChildren().setAll(list.isEmpty() ? List.of(ScreenKit.emptyState("No course yet",
-                    "Add the first course below, then create its editions.")) : List.of());
-            ScreenKit.setShown(coursesEmpty, list.isEmpty());
+            ScreenKit.fill(coursesTable, list);
             if (keep != null) {
                 list.stream().filter(c -> c.id().equals(keep)).findFirst().ifPresent(c -> coursesTable.getSelectionModel().select(c));
             }
@@ -236,12 +228,7 @@ public class EditionAdminController extends BaseController {
         Long courseId = course.id();
         run(() -> app.services().editionAdmin().editions(courseId), list -> {
             editions = list;
-            editionsTable.setItems(FXCollections.observableArrayList(list));
-            editionsTable.setPrefHeight(60 + 38.0 * Math.max(1, list.size()));
-            ScreenKit.setShown(editionsTable, !list.isEmpty());
-            editionsEmpty.getChildren().setAll(list.isEmpty() ? List.of(ScreenKit.emptyState("No edition yet",
-                    "Add an edition for an academic year, for example 2026/2027.")) : List.of());
-            ScreenKit.setShown(editionsEmpty, list.isEmpty());
+            ScreenKit.fill(editionsTable, list);
             if (keep != null) {
                 list.stream().filter(e -> e.id().equals(keep)).findFirst().ifPresent(e -> editionsTable.getSelectionModel().select(e));
             } else {
@@ -328,12 +315,7 @@ public class EditionAdminController extends BaseController {
         Long id = edition.id();
         run(() -> app.services().milestones().list(id), list -> {
             milestones = list;
-            milestonesTable.setItems(FXCollections.observableArrayList(list));
-            milestonesTable.setPrefHeight(60 + 38.0 * Math.max(1, list.size()));
-            ScreenKit.setShown(milestonesTable, !list.isEmpty());
-            milestonesEmpty.getChildren().setAll(list.isEmpty() ? List.of(ScreenKit.emptyState("No milestone yet",
-                    "Add the deadlines students deliver against. One of them can be the final submission.")) : List.of());
-            ScreenKit.setShown(milestonesEmpty, list.isEmpty());
+            ScreenKit.fill(milestonesTable, list);
             onNewMilestone();
         });
     }

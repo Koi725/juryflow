@@ -61,6 +61,5 @@
             <Button text="Search" onAction="#onSearch" styleClass="button"/>
         </HBox>
         <TableView fx:id="table" fixedCellSize="44" prefHeight="360"/>
-        <VBox fx:id="emptyBox" managed="false" visible="false"/>
     </VBox>
 </VBox>
