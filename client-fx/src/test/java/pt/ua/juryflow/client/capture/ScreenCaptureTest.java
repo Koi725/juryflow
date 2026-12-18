@@ -83,7 +83,7 @@ class ScreenCaptureTest {
                     continue;
                 }
                 try {
-                    Object param = needsProject(screen) ? projectId : null;
+                    Object param = needsProject(screen) ? projectFor(screen, projectId, username) : null;
                     onFx(() -> context.navigator().go(screen, param));
                     pause(robot, 1200);
                     if (screen == Screen.EDITION_ADMIN) {
@@ -193,6 +193,32 @@ class ScreenCaptureTest {
             editions.getSelectionModel().select(0);
         });
         pause(robot, 1200);
+    }
+
+    /**
+     * Which project a screen of the main set opens: the closed lifecycle project for the finished views, the one at
+     * DEFENCE_SCHEDULED for the session record, a pending proposal for the review form.
+     */
+    private Object projectFor(Screen screen, Long fallback, String username) {
+        Long closed = fallback;
+        Long scheduled = fallback;
+        String file = System.getProperty("capture.stateFile");
+        if (file != null && !file.isBlank() && java.nio.file.Files.exists(Path.of(file)) && !username.equals("ana")) {
+            java.util.Properties state = new java.util.Properties();
+            try (var in = java.nio.file.Files.newInputStream(Path.of(file))) {
+                state.load(in);
+                closed = Long.valueOf(state.getProperty("projectId"));
+                scheduled = Long.valueOf(state.getProperty("scheduledProjectId"));
+            } catch (java.io.IOException | RuntimeException e) {
+                return fallback;
+            }
+        }
+        return switch (screen) {
+            case PROPOSAL_REVIEW -> context.services().projects().list().stream().findFirst().map(ProjectResponse::id).orElse(fallback);
+            case DEFENCE_SESSION -> scheduled;
+            case GRADING_SHEET, MINUTES, PROJECT_STAFF -> closed;
+            default -> fallback;
+        };
     }
 
     private static boolean needsProject(Screen screen) {
