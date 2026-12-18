@@ -21,10 +21,10 @@ cd "$ROOT/client-fx"
 if [ -z "${SKIP_LIFECYCLE:-}" ]; then
   echo "== lifecycle (puts projects in many states)"
   ./mvnw -B -q test -Dtest=LifecycleE2ETest -De2e.baseUrl="http://localhost:$PORT" -De2e.demoPassword="$DEMO_PASSWORD" \
-    -De2e.adminUser=e2e-admin -De2e.adminPassword="$(value ADMIN_PASSWORD)"
+    -De2e.adminUser=e2e-admin -De2e.adminPassword="$(value ADMIN_PASSWORD)" -De2e.stateFile="$STATE_DIR/lifecycle.properties"
 fi
 echo "== capturing screens"
 rm -f screenshots/*.png
 ./mvnw -B test -Dtest=ScreenCaptureTest -Dcapture.baseUrl="http://localhost:$PORT" -Dcapture.password="$DEMO_PASSWORD" \
-  -Dcapture.out=screenshots | grep -E "CAPTURED|Tests run|BUILD|ERROR" || true
+  -Dcapture.out=screenshots -Dcapture.stateFile="$STATE_DIR/lifecycle.properties" | grep -E "CAPTURED|Tests run|BUILD|ERROR" || true
 ls screenshots

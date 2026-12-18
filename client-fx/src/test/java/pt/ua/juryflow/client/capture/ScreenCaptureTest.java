@@ -98,6 +98,7 @@ class ScreenCaptureTest {
             });
             pause(robot, 300);
         }
+        extras(robot, problems);
         for (Screen screen : Screen.values()) {
             if (!done.containsKey(screen)) {
                 problems.add(screen + ": not captured");
@@ -105,6 +106,60 @@ class ScreenCaptureTest {
         }
         if (!problems.isEmpty()) {
             throw new AssertionError("Screens with problems:\n" + String.join("\n", problems));
+        }
+    }
+
+    /** Extra views of the project the lifecycle e2e closed ({@code -Dcapture.stateFile}); written to {@code <out>/extra}. */
+    private void extras(FxRobot robot, List<String> problems) {
+        String file = System.getProperty("capture.stateFile");
+        if (file == null || file.isBlank()) {
+            return;
+        }
+        java.util.Properties state = new java.util.Properties();
+        try (var in = java.nio.file.Files.newInputStream(Path.of(file))) {
+            state.load(in);
+        } catch (java.io.IOException e) {
+            problems.add("cannot read " + file);
+            return;
+        }
+        Long project = Long.valueOf(state.getProperty("projectId"));
+        String[][] steps = {
+            {"alice", "STUDENT_DASHBOARD", "student-closed-dashboard"},
+            {"alice", "PROJECT_DETAIL", "student-closed-project"},
+            {"hugo", "PROPOSAL_FORM", "student-proposal-form"},
+            {"marta", "PROJECT_STAFF", "admin-project-supervisor"},
+            {"marta", "MINUTES", "admin-minutes"},
+            {"rui", "GRADING_SHEET", "jury-grading-sheet"},
+            {"rui", "DEFENCE_SESSION", "jury-session"},
+            {"sofia", "PROFESSOR_DASHBOARD", "jury-dashboard"},
+        };
+        String current = null;
+        for (String[] step : steps) {
+            try {
+                if (!step[0].equals(current)) {
+                    if (current != null) {
+                        onFx(() -> {
+                            context.session().end();
+                            context.navigator().showLogin(null);
+                        });
+                        pause(robot, 300);
+                    }
+                    if (step[0].equals("alice")) {
+                        signInWith(robot, state.getProperty("student"), state.getProperty("password"));
+                    } else {
+                        signIn(robot, step[0]);
+                    }
+                    current = step[0];
+                }
+                Screen screen = Screen.valueOf(step[1]);
+                Object param = needsProject(screen) ? project : null;
+                onFx(() -> context.navigator().go(screen, param));
+                pause(robot, 1200);
+                robot.interact(() -> Snapshots.write(scene, out.resolve("extra").resolve(step[2] + ".png")));
+                System.out.println("CAPTURED extra/" + step[2]);
+            } catch (RuntimeException e) {
+                problems.add("extra " + step[2] + ": " + e);
+            }
         }
     }
 
@@ -126,10 +181,14 @@ class ScreenCaptureTest {
     }
 
     private void signIn(FxRobot robot, String username) {
+        signInWith(robot, username, password);
+    }
+
+    private void signInWith(FxRobot robot, String username, String secret) {
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Thread login = new Thread(() -> {
             try {
-                var response = context.services().auth().login(username, password);
+                var response = context.services().auth().login(username, secret);
                 Platform.runLater(() -> {
                     context.session().start(response.user());
                     context.navigator().goHome();
