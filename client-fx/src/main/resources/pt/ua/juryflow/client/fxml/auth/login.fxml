@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.auth.LoginController" styleClass="auth-layout">
+    <VBox styleClass="auth-hero" HBox.hgrow="ALWAYS">
+        <HBox styleClass="brand">
+            <ImageView fitWidth="36" fitHeight="36" preserveRatio="true">
+                <Image url="@../../img/icon.png"/>
+            </ImageView>
+            <Label text="JuryFlow" styleClass="brand-name"/>
+        </HBox>
+        <Region VBox.vgrow="ALWAYS"/>
+        <Label text="From the first proposal to the final grade." styleClass="hero-title" wrapText="true"/>
+        <Label text="Project workflow and jury management" styleClass="hero-subtitle"/>
+        <VBox styleClass="hero-points">
+            <Label text="Proposals, deliverables and deadlines in one place" styleClass="hero-point"/>
+            <Label text="Defences, jury grading and signed minutes" styleClass="hero-point"/>
+            <Label text="A clear history of every decision" styleClass="hero-point"/>
+        </VBox>
+        <Region VBox.vgrow="ALWAYS"/>
+        <Label fx:id="serverLabel" styleClass="hero-footnote"/>
+    </VBox>
+    <StackPane styleClass="auth-side" HBox.hgrow="ALWAYS">
+        <VBox styleClass="auth-card" maxHeight="-Infinity">
+            <Label text="Sign in" styleClass="page-title"/>
+            <Label text="Use the account your course administrator gave you." styleClass="muted" wrapText="true"/>
+            <Label fx:id="notice" styleClass="notice" wrapText="true" managed="false" visible="false"/>
+            <VBox styleClass="field">
+                <Label text="Username" labelFor="$username" styleClass="field-label"/>
+                <TextField fx:id="username" promptText="e.g. ana" accessibleText="Username"/>
+            </VBox>
+            <VBox styleClass="field">
+                <Label text="Password" labelFor="$password" styleClass="field-label"/>
+                <PasswordField fx:id="password" accessibleText="Password" onAction="#onSignIn"/>
+            </VBox>
+            <VBox fx:id="failureBox" styleClass="alert, alert-error" managed="false" visible="false">
+                <Label fx:id="failureTitle" styleClass="alert-title"/>
+                <Label fx:id="failureText" wrapText="true"/>
+            </VBox>
+            <Button fx:id="signInButton" text="Sign in" defaultButton="true" onAction="#onSignIn" styleClass="button-primary" maxWidth="Infinity"/>
+            <VBox styleClass="hint">
+                <Label text="There is no sign-up here." styleClass="hint-title"/>
+                <Label text="Accounts are created by your course administrator. Ask them for your username and first password; you will choose your own at the first sign-in." wrapText="true" styleClass="muted"/>
+            </VBox>
+        </VBox>
+    </StackPane>
+</HBox>

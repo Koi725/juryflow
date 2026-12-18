@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import pt.ua.juryflow.client.help.HelpPanel?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="pt.ua.juryflow.client.shell.ShellController" styleClass="shell">
+    <left>
+        <VBox styleClass="sidebar">
+            <HBox styleClass="brand">
+                <ImageView fitWidth="28" fitHeight="28" preserveRatio="true">
+                    <Image url="@../../img/icon.png"/>
+                </ImageView>
+                <Label text="JuryFlow" styleClass="brand-name"/>
+            </HBox>
+            <VBox fx:id="menu" styleClass="menu" VBox.vgrow="ALWAYS"/>
+            <VBox styleClass="sidebar-user">
+                <Label fx:id="userName" styleClass="user-name"/>
+                <Label fx:id="userRole" styleClass="user-role"/>
+                <Button fx:id="changePasswordButton" text="Change password" onAction="#onChangePassword" styleClass="sidebar-link"/>
+                <Button fx:id="signOutButton" text="Sign out" onAction="#onSignOut" styleClass="sidebar-link"/>
+            </VBox>
+        </VBox>
+    </left>
+    <center>
+        <VBox>
+            <HBox styleClass="topbar">
+                <Label fx:id="breadcrumb" styleClass="breadcrumb"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="connection" styleClass="connection"/>
+                <Button fx:id="helpButton" text="Help  F1" styleClass="button-ghost"/>
+            </HBox>
+            <StackPane fx:id="content" styleClass="content" VBox.vgrow="ALWAYS"/>
+        </VBox>
+    </center>
+    <right>
+        <HelpPanel fx:id="helpPanel"/>
+    </right>
+</BorderPane>
