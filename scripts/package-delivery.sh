@@ -2,25 +2,26 @@
 # Build the delivery package into delivery/ (gitignored). Two archives, because upload forms often have size limits:
 #
 #   delivery/juryflow-product-<version>.zip    source ZIP, database dump (schema + demo data), EVALUATORS.md, SHA256SUMS
-#   delivery/juryflow-installer-<version>.zip  the Windows installer, EVALUATORS.md, SHA256SUMS
+#   delivery/juryflow-installer-<version>.zip  the Windows installer (.msi), EVALUATORS.md, SHA256SUMS
 #   delivery/SHA256SUMS                        checksums of the two archives
 #
 # Steps: the source is `git archive HEAD` (no node_modules, no build output, nothing uncommitted); the database dump comes
 # from a throwaway demo stack (compose project "juryflow-delivery", started with demo-up.sh and removed afterwards, with
-# its own env file: the repository's .env is never read or changed); the installer is `npm run dist:win` in desktop/.
+# its own env file: the repository's .env is never read or changed); the installer is NOT built here: it comes from the "Windows installer" workflow (download the
+# JuryFlow-windows-installer artifact) or from client-fx/packaging/build-installer.ps1 on Windows.
 #
 #   ./scripts/package-delivery.sh
 #
-# Needs: Docker, git, zip, node and npm. Environment (optional):
+# Needs: Docker, git, zip, openssl. Environment (optional):
+#   INSTALLER_MSI  path of JuryFlow-<version>.msi (default: client-fx/target/installer/*.msi; without one the installer archive is left out)
 #   DEMO_PASSWORD  password of the demo accounts in the dump (default: generated, written into EVALUATORS.md)
 #   ALLOW_DIRTY=1  package even though the working tree has uncommitted changes (they are NOT in the source ZIP)
-#   SKIP_INSTALLER=1  leave the installer archive out
-#   SERVER_PORT, POSTGRES_PORT  ports of the throwaway stack (defaults 8080 and 55436)
+# #   SERVER_PORT, POSTGRES_PORT  ports of the throwaway stack (defaults 8080 and 55436)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
-for tool in git zip docker node npm openssl; do
+for tool in git zip docker openssl; do
   command -v "$tool" >/dev/null 2>&1 || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 
@@ -31,18 +32,15 @@ fi
 
 sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
-VERSION="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' desktop/package.json | head -n 1)"
+VERSION="$(sed -n 's#^    <version>\(.*\)</version>$#\1#p' server/pom.xml | head -n 1)"
 OUT="$ROOT/delivery"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/juryflow-delivery.XXXXXX")"
 DEMO_PASSWORD="${DEMO_PASSWORD:-$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)}"
 export COMPOSE_PROJECT_NAME=juryflow-delivery
 export DEMO_STATE_DIR="$WORK/demo"
-DIST_EXISTED=""
-[ -d desktop/dist ] && DIST_EXISTED=1
 
 cleanup() {
   ./scripts/demo-down.sh --reset >/dev/null 2>&1 || true
-  [ -z "$DIST_EXISTED" ] && rm -rf desktop/dist
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -63,20 +61,20 @@ echo "== EVALUATORS.md"
 cat > "$WORK/EVALUATORS.md" <<EVALEOF
 # JuryFlow $VERSION - notes for evaluators
 
-JuryFlow manages university group projects from proposal to jury grading and closing. It has a server (Spring Boot, PostgreSQL) and a Windows desktop app. The demo data contains one course, one edition, professors, students and three projects at different steps.
+JuryFlow manages university group projects from proposal to jury grading and closing. It has a server (Spring Boot, PostgreSQL) and a Windows desktop app (JavaFX) that can also run its own server. The demo data contains one course, one edition, professors, students and three projects at different steps.
 
 ## What is in the package
 
 | File | Content |
 | --- | --- |
 | \`juryflow-product-$VERSION.zip\` | \`juryflow-source-$VERSION.zip\` (the source code), \`database/juryflow-demo-database.sql\` (schema and demo data), this file, \`SHA256SUMS\` |
-| \`juryflow-installer-$VERSION.zip\` | \`JuryFlow-Setup-$VERSION-x64.exe\` (Windows installer, not code-signed), this file, \`SHA256SUMS\` |
+| \`juryflow-installer-$VERSION.zip\` | \`JuryFlow-$VERSION.msi\` (Windows installer, not code-signed), this file, \`SHA256SUMS\` |
 
 Check the files with \`SHA256SUMS\` (\`sha256sum -c SHA256SUMS\` on Linux or macOS, \`Get-FileHash <file>\` on Windows).
 
 ## Prerequisites
 
-- Windows 10 or 11 (64 bit) for the desktop app.
+- Windows 10 or 11 (64 bit) for the desktop app (it contains its own Java).
 - Docker Desktop (with Docker Compose) to run the server and the database. Nothing else is needed: Java and PostgreSQL run inside the containers.
 - About 3 GB of free disk space and internet access for the first build (the server image downloads its dependencies).
 - Git Bash (comes with Git for Windows) or WSL for the helper scripts, or use the PowerShell commands below.
@@ -101,15 +99,11 @@ docker compose up --build -d
 
 ## 2. Install and configure the app
 
-Unzip \`juryflow-installer-$VERSION.zip\` and run \`JuryFlow-Setup-$VERSION-x64.exe\`. Windows SmartScreen may warn because the installer is not code-signed: choose "More info", then "Run anyway". The installer lets you choose the folder and installs for the current user.
+Unzip \`juryflow-installer-$VERSION.zip\` and run \`JuryFlow-$VERSION.msi\`. Windows SmartScreen may warn because the installer is not code-signed: choose "More info", then "Run anyway". The installer lets you choose the folder and installs for the current user.
 
-The app connects to \`http://localhost:8080\` by default, which is where step 1 puts the server, so no configuration is needed. To use another address, create \`%APPDATA%\\JuryFlow\\juryflow.config.json\`:
+The app is configured by \`juryflow.properties\` in the installation folder (\`%LOCALAPPDATA%\\JuryFlow\`), with every key explained. It ships with \`mode=local\`: the app starts its own server on port 8080 and stops it on exit, but if a server already answers on that port (the one from step 1) it simply uses it, so no configuration is needed here. To connect to a server elsewhere, set \`mode=remote\` and \`server.url=http://host:8080\`.
 
-\`\`\`json
-{ "dataSource": "api", "apiBaseUrl": "http://localhost:8080", "requestTimeoutMs": 15000 }
-\`\`\`
-
-Start JuryFlow from the Start menu. The top bar shows "Server connected" when the backend is reachable.
+Start JuryFlow from the Start menu. The login screen appears when the server answers; if it does not, the app shows the reason and the log file (\`%APPDATA%\\JuryFlow\\logs\\server.log\`).
 
 ## 3. Demo accounts
 
@@ -146,13 +140,13 @@ Remove the app from "Apps and features" in Windows (the installer registers an u
 EVALEOF
 cp "$WORK/EVALUATORS.md" "$WORK/product/EVALUATORS.md"
 
-if [ "${SKIP_INSTALLER:-}" != "1" ]; then
-  echo "== Windows installer (npm run dist:win)"
-  [ -d client/node_modules ] || (cd client && npm ci)
-  [ -d desktop/node_modules ] || (cd desktop && npm ci)
-  (cd desktop && npm run dist:win)
-  cp "desktop/dist/JuryFlow-Setup-$VERSION-x64.exe" "$WORK/installer/"
+MSI="${INSTALLER_MSI:-$(ls client-fx/target/installer/*.msi 2>/dev/null | head -n 1 || true)}"
+if [ -n "$MSI" ] && [ -f "$MSI" ]; then
+  echo "== Windows installer ($MSI)"
+  cp "$MSI" "$WORK/installer/"
   cp "$WORK/EVALUATORS.md" "$WORK/installer/EVALUATORS.md"
+else
+  echo "== no installer found (set INSTALLER_MSI to the .msi from the Windows installer workflow): installer archive skipped"
 fi
 
 echo "== archives and checksums"
