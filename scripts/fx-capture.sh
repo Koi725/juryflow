@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Screenshots of every JavaFX screen (1440 x 900 PNG) into client-fx/screenshots/NN-<screen>.png.
-# Starts the throwaway demo server of scripts/fx-e2e.sh, runs the lifecycle e2e first (so that projects exist in many
-# states), signs in as a student (ana), a professor (carlos) and an administrator (marta), walks every Screen, and cleans up.
+# Starts a fresh throwaway demo server (scripts/fx-e2e.sh up), signs in with the demo accounts and opens every screen on the
+# seeded demo project that shows the right state (docs/demo-guide.md). No test data is created, so no e2e names appear.
+# The server and the database are removed at the end.
 #
-#   scripts/fx-capture.sh            full run
-#   SKIP_LIFECYCLE=1 scripts/fx-capture.sh   only the screens (demo data as seeded)
+#   scripts/fx-capture.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 PORT="${E2E_PORT:-8091}"
 STATE_DIR="${TMPDIR:-/tmp}/juryflow-fx-e2e"; STATE_DIR="${STATE_DIR%/}"
 
+export NO_BOOTSTRAP_ADMIN=1   # no throwaway admin: only the seeded demo accounts appear in the screenshots
 trap '"$ROOT/scripts/fx-e2e.sh" down' EXIT
 "$ROOT/scripts/fx-e2e.sh" down
 "$ROOT/scripts/fx-e2e.sh" up
@@ -18,13 +19,8 @@ value() { grep "^$1=" "$STATE_DIR/env" | head -n 1 | cut -d= -f2-; }
 DEMO_PASSWORD="$(value DEMO_PASSWORD)"
 
 cd "$ROOT/client-fx"
-if [ -z "${SKIP_LIFECYCLE:-}" ]; then
-  echo "== lifecycle (puts projects in many states)"
-  ./mvnw -B -q test -Dtest=LifecycleE2ETest -De2e.baseUrl="http://localhost:$PORT" -De2e.demoPassword="$DEMO_PASSWORD" \
-    -De2e.adminUser=e2e-admin -De2e.adminPassword="$(value ADMIN_PASSWORD)" -De2e.stateFile="$STATE_DIR/lifecycle.properties"
-fi
-echo "== capturing screens"
-rm -f screenshots/*.png
+echo "== capturing screens (seeded demo data only)"
+rm -rf screenshots
 ./mvnw -B test -Dtest=ScreenCaptureTest -Dcapture.baseUrl="http://localhost:$PORT" -Dcapture.password="$DEMO_PASSWORD" \
-  -Dcapture.out=screenshots -Dcapture.stateFile="$STATE_DIR/lifecycle.properties" | grep -E "CAPTURED|Tests run|BUILD|ERROR" || true
+  -Dcapture.out=screenshots | grep -E "CAPTURED|Tests run|BUILD|ERROR|problems" || true
 ls screenshots

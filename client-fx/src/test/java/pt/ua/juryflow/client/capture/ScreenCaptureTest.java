@@ -2,7 +2,7 @@ package pt.ua.juryflow.client.capture;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -21,18 +21,37 @@ import org.testfx.util.WaitForAsyncUtils;
 import pt.ua.juryflow.client.JuryFlowApp;
 import pt.ua.juryflow.client.common.AppContext;
 import pt.ua.juryflow.client.common.model.ProjectResponse;
+import pt.ua.juryflow.client.common.model.WorkflowState;
 import pt.ua.juryflow.client.common.ui.Screen;
 import pt.ua.juryflow.client.support.Snapshots;
 
 /**
- * Takes a 1440 x 900 screenshot of the sign-in view and of every {@link Screen} against a real server, signed in with the
- * demo role that may open it. Skipped unless {@code -Dcapture.baseUrl} and {@code -Dcapture.password} are set
- * (scripts/fx-capture.sh does it). Output folder: {@code -Dcapture.out} (default {@code screenshots}).
- * A screen that fails to open is reported and skipped; the test fails at the end if any did.
+ * Screenshots of the seeded demo data only (no test data is created): signs in with the demo accounts, opens each screen on
+ * the demo project that shows the interesting state, and writes 1440 x 900 PNGs. Skipped unless {@code -Dcapture.baseUrl}
+ * and {@code -Dcapture.password} are set (scripts/fx-capture.sh does it). Output folder: {@code -Dcapture.out}.
+ *
+ * <ul>
+ *   <li>{@code <out>/NN-<screen>.png}: the main set, NN is the position of the screen in the {@link Screen} enum + 2</li>
+ *   <li>{@code <out>/extra/<name>.png}: other roles and states of the same screens</li>
+ *   <li>{@code <out>/full/}: the same screens at full height, for pages taller than the window</li>
+ * </ul>
  */
 @Tag("capture")
 @ExtendWith(ApplicationExtension.class)
 class ScreenCaptureTest {
+
+    private static final String SMART = "Smart campus occupancy monitor";
+    private static final String LIBRARY = "Library seat booking app";
+    private static final String WELLBEING = "Student wellbeing check-in";
+    private static final String TUTORING = "Peer tutoring marketplace";
+    private static final String ROUTES = "Accessible route planner for the campus";
+    private static final String ENERGY = "Energy dashboard for student residences";
+    private static final String LOST = "Lost and found platform";
+    private static final String BIKES = "Campus bike sharing analytics";
+
+    /** One shot: who is signed in, which screen, on which project (by theme), file name, and whether it is the main set. */
+    private record Shot(String user, Screen screen, String theme, String name, boolean main) {
+    }
 
     private static String baseUrl;
     private static String password;
@@ -62,92 +81,65 @@ class ScreenCaptureTest {
         stage.show();
     }
 
+    private static String main(Screen screen) {
+        return "%02d-%s".formatted(screen.ordinal() + 2, screen.name().toLowerCase().replace('_', '-'));
+    }
+
+    private static Shot main(String user, Screen screen, String theme) {
+        return new Shot(user, screen, theme, main(screen), true);
+    }
+
+    private static Shot extra(String user, Screen screen, String theme, String name) {
+        return new Shot(user, screen, theme, name, false);
+    }
+
     @Test
     void everyScreen(FxRobot robot) {
         List<String> problems = new ArrayList<>();
-        shoot(robot, "01-login");
+        shoot(robot, "01-login", true);
 
-        Map<String, String> roles = new LinkedHashMap<>();
-        roles.put("ana", "student");
-        roles.put("carlos", "professor");
-        roles.put("marta", "admin");
-        Map<Screen, Boolean> done = new LinkedHashMap<>();
-        for (String username : roles.keySet()) {
-            signIn(robot, username);
-            Long projectId = projectOf(username);
-            for (Screen screen : Screen.values()) {
-                if (done.containsKey(screen) || !screen.audience().admits(context.session())) {
-                    continue;
-                }
-                if (screen.audience() == pt.ua.juryflow.client.common.ui.Audience.EVERYONE && !username.equals("ana")) {
-                    continue;
-                }
-                try {
-                    Object param = needsProject(screen) ? projectFor(screen, projectId, username) : null;
-                    onFx(() -> context.navigator().go(screen, param));
-                    pause(robot, 1200);
-                    if (screen == Screen.EDITION_ADMIN) {
-                        selectCourseAndEdition(robot);
-                    }
-                    String name = "%02d-%s".formatted(screen.ordinal() + 2, screen.name().toLowerCase().replace('_', '-'));
-                    shoot(robot, name);
-                    shootFull(robot, name);
-                    done.put(screen, true);
-                } catch (RuntimeException e) {
-                    problems.add(screen + ": " + e);
-                }
-            }
-            onFx(() -> {
-                context.session().end();
-                context.navigator().showLogin(null);
-            });
-            pause(robot, 300);
-        }
-        extras(robot, problems);
-        for (Screen screen : Screen.values()) {
-            if (!done.containsKey(screen)) {
-                problems.add(screen + ": not captured");
-            }
-        }
-        if (!problems.isEmpty()) {
-            throw new AssertionError("Screens with problems:\n" + String.join("\n", problems));
-        }
-    }
+        List<Shot> shots = List.of(
+                main("ana", Screen.STUDENT_DASHBOARD, null),
+                main("hugo", Screen.PROPOSAL_FORM, null),
+                main("ana", Screen.PROJECT_DETAIL, SMART),
+                main("ana", Screen.DELIVERABLE_SUBMISSION, SMART),
+                main("ana", Screen.ACCOUNT, null),
+                main("carlos", Screen.PROFESSOR_DASHBOARD, null),
+                main("carlos", Screen.PROPOSAL_REVIEW, WELLBEING),
+                main("carlos", Screen.DELIVERABLE_REVIEW, null),
+                main("carlos", Screen.EDITION_COMPARISON, null),
+                main("carlos", Screen.DEFENCE_SESSION, ENERGY),
+                main("rui", Screen.DEFENCE_SCHEDULING, ROUTES),
+                main("rui", Screen.GRADING_SHEET, LOST),
+                main("rui", Screen.MINUTES, BIKES),
+                main("rui", Screen.PROJECT_STAFF, BIKES),
+                main("marta", Screen.EDITION_ADMIN, null),
+                main("marta", Screen.STUDENTS_ADMIN, null),
+                main("marta", Screen.PROFESSORS_ADMIN, null),
+                main("marta", Screen.LOGIN_ACTIVITY, null),
 
-    /** Extra views of the project the lifecycle e2e closed ({@code -Dcapture.stateFile}); written to {@code <out>/extra}. */
-    private void extras(FxRobot robot, List<String> problems) {
-        String file = System.getProperty("capture.stateFile");
-        if (file == null || file.isBlank()) {
-            return;
-        }
-        java.util.Properties state = new java.util.Properties();
-        try (var in = java.nio.file.Files.newInputStream(Path.of(file))) {
-            state.load(in);
-        } catch (java.io.IOException e) {
-            problems.add("cannot read " + file);
-            return;
-        }
-        Long project = Long.valueOf(state.getProperty("projectId"));
-        Long defended = Long.valueOf(state.getProperty("defendedProjectId", state.getProperty("projectId")));
-        Long scheduled = Long.valueOf(state.getProperty("scheduledProjectId", state.getProperty("projectId")));
-        Object[][] steps = {
-            {"alice", "STUDENT_DASHBOARD", "student-closed-dashboard", project},
-            {"alice", "PROJECT_DETAIL", "student-closed-project", project},
-            {"hugo", "PROPOSAL_FORM", "student-proposal-form", null},
-            {"marta", "PROJECT_STAFF", "admin-project-supervisor", "IN_PROGRESS"},
-            {"marta", "MINUTES", "admin-minutes", project},
-            {"rui", "GRADING_SHEET", "jury-grading-fill-in", defended},
-            {"rui", "GRADING_SHEET", "jury-grading-submitted", project},
-            {"rui", "DEFENCE_SESSION", "jury-session-fill-in", scheduled},
-            {"rui", "DEFENCE_SESSION", "jury-session-closed", project},
-            {"rui", "MINUTES", "jury-minutes-draft", defended},
-            {"sofia", "PROFESSOR_DASHBOARD", "jury-dashboard", null},
-            {"carlos", "GRADING_SHEET", "supervisor-grading-readonly", defended},
-        };
+                extra("sara", Screen.STUDENT_DASHBOARD, null, "student-closed-dashboard"),
+                extra("sara", Screen.PROJECT_DETAIL, BIKES, "student-closed-project"),
+                extra("hugo", Screen.PROPOSAL_FORM, null, "student-proposal-form"),
+                extra("bruno", Screen.PROJECT_DETAIL, LIBRARY, "student-proposed"),
+                extra("iris", Screen.PROJECT_DETAIL, TUTORING, "student-changes-requested"),
+                extra("katia", Screen.PROJECT_DETAIL, ROUTES, "student-final-submitted"),
+                extra("marta", Screen.PROJECT_STAFF, SMART, "admin-project-supervisor"),
+                extra("marta", Screen.MINUTES, BIKES, "admin-minutes"),
+                extra("rui", Screen.GRADING_SHEET, LOST, "jury-grading-fill-in"),
+                extra("carlos", Screen.GRADING_SHEET, BIKES, "jury-grading-submitted"),
+                extra("carlos", Screen.DEFENCE_SESSION, ENERGY, "jury-session-fill-in"),
+                extra("carlos", Screen.DEFENCE_SESSION, BIKES, "jury-session-closed"),
+                extra("rui", Screen.MINUTES, LOST, "jury-minutes-draft"),
+                extra("sofia", Screen.PROFESSOR_DASHBOARD, null, "jury-dashboard"),
+                extra("carlos", Screen.GRADING_SHEET, LOST, "supervisor-grading-readonly"),
+                extra("rui", Screen.PROPOSAL_REVIEW, ROUTES, "supervisor-review-decided"));
+
         String current = null;
-        for (Object[] step : steps) {
+        Map<String, Long> ids = new HashMap<>();
+        for (Shot shot : shots) {
             try {
-                if (!step[0].equals(current)) {
+                if (!shot.user().equals(current)) {
                     if (current != null) {
                         onFx(() -> {
                             context.session().end();
@@ -155,98 +147,66 @@ class ScreenCaptureTest {
                         });
                         pause(robot, 300);
                     }
-                    if (step[0].equals("alice")) {
-                        signInWith(robot, state.getProperty("student"), state.getProperty("password"));
-                    } else {
-                        signIn(robot, (String) step[0]);
+                    signIn(robot, shot.user());
+                    current = shot.user();
+                    if (ids.isEmpty() && !context.session().isStudent()) {
+                        context.services().projects().list(WorkflowState.values())
+                                .forEach(p -> ids.put(p.theme(), p.id()));
                     }
-                    current = (String) step[0];
                 }
-                Screen screen = Screen.valueOf((String) step[1]);
-                Object param = step[3];
-                if ("IN_PROGRESS".equals(param)) {
-                    param = context.services().projects().list(pt.ua.juryflow.client.common.model.WorkflowState.IN_PROGRESS)
-                            .stream().findFirst().map(ProjectResponse::id).orElse(null);
+                Object param = null;
+                if (shot.theme() != null) {
+                    param = ids.get(shot.theme());
+                    if (param == null) {
+                        param = themeOfOwn(shot);
+                    }
+                    if (param == null) {
+                        throw new IllegalStateException("no demo project \"" + shot.theme() + "\"");
+                    }
+                } else if (shot.screen() == Screen.PROJECT_DETAIL || shot.screen() == Screen.DELIVERABLE_SUBMISSION) {
+                    param = null;
                 }
                 Object target = param;
-                onFx(() -> context.navigator().go(screen, target));
-                pause(robot, 1200);
-                robot.interact(() -> Snapshots.write(scene, out.resolve("extra").resolve(step[2] + ".png")));
-                System.out.println("CAPTURED extra/" + step[2]);
-                shootFull(robot, "extra-" + step[2]);
+                onFx(() -> context.navigator().go(shot.screen(), target));
+                pause(robot, 1300);
+                if (shot.screen() == Screen.EDITION_ADMIN) {
+                    selectCourseAndEdition(robot);
+                }
+                String file = shot.main() ? shot.name() : "extra/" + shot.name();
+                shoot(robot, file, shot.main());
+                shootFull(robot, shot.main() ? shot.name() : "extra-" + shot.name());
             } catch (RuntimeException e) {
-                problems.add("extra " + step[2] + ": " + e);
+                problems.add(shot.name() + ": " + e);
             }
+        }
+        if (!problems.isEmpty()) {
+            throw new AssertionError("Screens with problems:\n" + String.join("\n", problems));
         }
     }
 
-    /** The edition screen shows milestones and criteria only after a course and an edition were picked. */
+    /** A student sees only their own project, which the professor list does not need to contain. */
+    private Object themeOfOwn(Shot shot) {
+        try {
+            return context.services().projects().mine().stream()
+                    .filter(p -> p.theme().equals(shot.theme())).findFirst().map(ProjectResponse::id).orElse(null);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private void selectCourseAndEdition(FxRobot robot) {
-        onFx(() -> {
-            var courses = (javafx.scene.control.TableView<Object>) scene.lookup("#coursesTable");
-            courses.getSelectionModel().select(0);
-        });
+        onFx(() -> ((javafx.scene.control.TableView<Object>) scene.lookup("#coursesTable")).getSelectionModel().select(0));
         pause(robot, 800);
-        onFx(() -> {
-            var editions = (javafx.scene.control.TableView<Object>) scene.lookup("#editionsTable");
-            editions.getSelectionModel().select(0);
-        });
+        onFx(() -> ((javafx.scene.control.TableView<Object>) scene.lookup("#editionsTable")).getSelectionModel().select(0));
         pause(robot, 1200);
     }
 
-    /**
-     * Which project a screen of the main set opens: the closed lifecycle project for the finished views, the one at
-     * DEFENCE_SCHEDULED for the session record, a pending proposal for the review form.
-     */
-    private Object projectFor(Screen screen, Long fallback, String username) {
-        Long closed = fallback;
-        Long scheduled = fallback;
-        String file = System.getProperty("capture.stateFile");
-        if (file != null && !file.isBlank() && java.nio.file.Files.exists(Path.of(file)) && !username.equals("ana")) {
-            java.util.Properties state = new java.util.Properties();
-            try (var in = java.nio.file.Files.newInputStream(Path.of(file))) {
-                state.load(in);
-                closed = Long.valueOf(state.getProperty("projectId"));
-                scheduled = Long.valueOf(state.getProperty("scheduledProjectId"));
-            } catch (java.io.IOException | RuntimeException e) {
-                return fallback;
-            }
-        }
-        return switch (screen) {
-            case PROPOSAL_REVIEW -> context.services().projects().list().stream().findFirst().map(ProjectResponse::id).orElse(fallback);
-            case DEFENCE_SESSION -> scheduled;
-            case GRADING_SHEET, MINUTES, PROJECT_STAFF -> closed;
-            default -> fallback;
-        };
-    }
-
-    private static boolean needsProject(Screen screen) {
-        return switch (screen) {
-            case PROJECT_DETAIL, PROPOSAL_REVIEW, DEFENCE_SCHEDULING, DEFENCE_SESSION, GRADING_SHEET, MINUTES,
-                    PROJECT_STAFF, DELIVERABLE_SUBMISSION -> true;
-            default -> false;
-        };
-    }
-
-    /** The demo project of this person: the student's own, or the first one the professor supervises. */
-    private Long projectOf(String username) {
-        if (username.equals("ana")) {
-            return context.services().projects().mine().stream().findFirst().map(ProjectResponse::id).orElse(null);
-        }
-        var supervised = context.services().projects().supervised();
-        return supervised.isEmpty() ? null : supervised.get(0).project().id();
-    }
-
     private void signIn(FxRobot robot, String username) {
-        signInWith(robot, username, password);
-    }
-
-    private void signInWith(FxRobot robot, String username, String secret) {
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Thread login = new Thread(() -> {
             try {
-                var response = context.services().auth().login(username, secret);
+                var response = context.services().auth().login(username, password);
                 Platform.runLater(() -> {
                     context.session().start(response.user());
                     context.navigator().goHome();
@@ -290,9 +250,9 @@ class ScreenCaptureTest {
         pause(robot, 400);
     }
 
-    private void shoot(FxRobot robot, String name) {
+    private void shoot(FxRobot robot, String name, boolean main) {
         robot.interact(() -> Snapshots.write(scene, out.resolve(name + ".png")));
-        System.out.println("CAPTURED " + out.resolve(name + ".png"));
+        System.out.println("CAPTURED " + name);
     }
 
     private static void onFx(Runnable action) {

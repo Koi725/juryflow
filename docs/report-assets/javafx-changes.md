@@ -25,15 +25,24 @@ The other files of this pack describe the 1.1.0 state (Next.js static export + E
 
 | Suite | Result |
 | --- | --- |
-| `cd client-fx && ./mvnw -B verify` | 179 tests in 37 classes: 166 passed, 13 skipped (need a server), 0 failed |
-| TestFX UI tests (part of the above) | 51 passed in 14 classes |
+| `cd client-fx && ./mvnw -B test` (final 1.2.0 code) | 186 tests: 173 passed, 13 skipped (need a server), 0 failed |
+| TestFX UI tests (part of the above) | 52 passed in 14 classes |
 | `./scripts/fx-e2e.sh` (`LifecycleE2ETest`, through the services) | 11 passed, 1 skipped (state-file step), 0 failed, server on :8091, throwaway PostgreSQL 16 database |
-| `./scripts/fx-capture.sh` | passed: 19 main + 12 extra + 17 full-page PNG |
+| `./scripts/fx-capture.sh` | passed on the seeded demo data: 19 main + 16 extra + 21 full-page PNG |
 | Windows installer workflow (run 50297679329, dev `7f634fb`) | success: silent install, `SMOKE OK: http://127.0.0.1:8092/api/health -> UP version=1.2.0`, silent uninstall |
-| Server suites (dev `7f634fb`, 2026-12-18, `./scripts/test.sh`) | 397 unit + 187 integration passed, 0 failed, `BUILD SUCCESS` in 1:46 min |
+| Server suites (final 1.2.0 code, 2026-12-18, `./scripts/test.sh`) | 397 unit + 191 integration passed, 0 failed, `BUILD SUCCESS` in 1:39 min |
+| Windows GUI check (`windows-gui.yml`, run 50311951507) | success: installed msi, local mode with demo data, real window driven as `ana` and `rui`, 6 real-window screenshots in `client-fx/screenshots/windows/`, uninstall |
+| Demo scripts on macOS (`demo-up.sh`, `demo-app.sh`, `demo-down.sh --reset`) | passed, see docs/testing.md |
 | Removed with the old client | Vitest (524 tests, 63 files), desktop shell tests (42), Playwright browser e2e (38 screenshots), Electron e2e, admin smoke, installed-app smoke |
 
 Coverage figures of the old client (lines 93.27%) no longer apply; there is no coverage measurement for `client-fx` yet.
+
+## Demo data and comparison (1.2.0)
+
+- The demo profile seeds two editions of the course: 2025/2026 (finished: 9 projects, 2 rejected, 6 closed, approvals 2 to 12 days after the proposal, 17 final grades from 8.60 to 17.80) and 2026/2027 (one project in each state from Proposed to Closed). Accounts and projects: docs/demo-guide.md.
+- Edition comparison with this data: 2025/2026 approval 77.8%, 6.3 days to approval, average grade 13.15; 2026/2027 approval 100%, 5.2 days, average grade 15.43.
+- Fix: the average days to approval now counts approved projects only (before, rejected projects counted as 0 days).
+- Milestone types are shown as "Intermediate" and "Final" (were the raw values).
 
 ## Screens and screenshots
 
@@ -60,11 +69,11 @@ The 18 entries of the `Screen` enum (`common/ui/Screen.java`), plus the sign-in 
 | `LOGIN_ACTIVITY` | Login activity | administrator, Administration |
 | `ACCOUNT` | Change password | everyone (no menu entry) |
 
-Screenshots (`client-fx/screenshots/`, 1440 x 900, taken by `scripts/fx-capture.sh` against the demo server after the lifecycle e2e; the earlier catalogue `screenshots.md` of `client/screenshots/final/` (21) and `e2e/` (41) is obsolete, those folders are removed):
+Screenshots (`client-fx/screenshots/`, 1440 x 900, taken by `scripts/fx-capture.sh` on a fresh demo server with the seeded demo data only, see `docs/demo-guide.md`; the earlier catalogue `screenshots.md` of `client/screenshots/final/` (21) and `e2e/` (41) is obsolete, those folders are removed):
 
-- Main set (19): `01-login`, `02-student-dashboard`, `03-proposal-form` (a student who already has a project), `04-project-detail`, `05-deliverable-submission`, `06-professor-dashboard`, `07-proposal-review` (a pending proposal with the decision form), `08-deliverable-review`, `09-edition-comparison`, `10-defence-scheduling`, `11-defence-session`, `12-grading-sheet` (supervisor, read only, closed project), `13-minutes` (official), `14-project-staff`, `15-edition-admin` (a course and an edition selected), `16-students-admin`, `17-professors-admin`, `18-login-activity`, `19-account`; file names are `NN-<screen>.png`.
-- `extra/` (12): `student-closed-dashboard`, `student-closed-project` (the final grade card, 15.00 / 20), `student-proposal-form` (the empty form), `admin-project-supervisor` (the reassignment card on an in-progress project), `admin-minutes`, `jury-grading-fill-in` (a defended project), `jury-grading-submitted` (locked sheet and final grades), `jury-session-fill-in`, `jury-session-closed`, `jury-minutes-draft`, `jury-dashboard`, `supervisor-grading-readonly`.
-- `full/` (17): the same screens at full height where the page is taller than the window: `04-project-detail`, `05-deliverable-submission`, `06-professor-dashboard`, `09-edition-comparison`, `10-defence-scheduling`, `11-defence-session`, `14-project-staff`, `15-edition-admin`, `16-students-admin` and `extra-admin-minutes`, `extra-admin-project-supervisor`, `extra-jury-dashboard`, `extra-jury-grading-submitted`, `extra-jury-minutes-draft`, `extra-jury-session-closed`, `extra-jury-session-fill-in`, `extra-student-closed-project`.
+- Main set (19), `NN-<screen>.png`: `01-login`, `02-student-dashboard` (ana), `03-proposal-form` (hugo, no group), `04-project-detail` (ana, Smart campus occupancy monitor, in progress), `05-deliverable-submission` (ana), `06-professor-dashboard` (carlos), `07-proposal-review` (carlos, Student wellbeing check-in, under evaluation, decision form), `08-deliverable-review` (carlos, Milestone 1 waiting), `09-edition-comparison` (carlos, 2025/2026 next to 2026/2027), `10-defence-scheduling` (rui, Accessible route planner in the ready list), `11-defence-session` (carlos, Energy dashboard, session open), `12-grading-sheet` (rui, Lost and found platform, nothing submitted), `13-minutes` (rui, Campus bike sharing analytics, official), `14-project-staff` (rui, the closed project and its history), `15-edition-admin` (marta, a course and an edition selected, both editions listed), `16-students-admin`, `17-professors-admin`, `18-login-activity`, `19-account`.
+- `extra/` (16): `student-closed-dashboard`, `student-closed-project` (sara, final grade 16.10 / 20), `student-proposal-form`, `student-proposed` (bruno), `student-changes-requested` (iris, with the evaluator's comment), `student-final-submitted` (katia), `admin-project-supervisor` (reassignment card), `admin-minutes`, `jury-grading-fill-in`, `jury-grading-submitted` (carlos, locked sheet and final grades), `jury-session-fill-in`, `jury-session-closed` (with the recorded notes), `jury-minutes-draft`, `jury-dashboard` (sofia), `supervisor-grading-readonly`, `supervisor-review-decided`.
+- `full/` (21): full-height versions of the longer pages: `04-project-detail`, `05-deliverable-submission`, `06-professor-dashboard`, `09-edition-comparison`, `10-defence-scheduling`, `11-defence-session`, `13-minutes`, `14-project-staff`, `15-edition-admin`, `16-students-admin` and eleven `extra-*` pages (admin-minutes, admin-project-supervisor, jury-dashboard, jury-grading-submitted, jury-minutes-draft, jury-session-closed, jury-session-fill-in, student-changes-requested, student-closed-project, student-final-submitted, student-proposed).
 - `docs/user-guide.md` links the main set and the `extra/` views.
 
 ## Diagrams (re-rendered 2026-12-18)
@@ -79,3 +88,7 @@ Screenshots (`client-fx/screenshots/`, 1440 x 900, taken by `scripts/fx-capture.
 `README.md`, `AGENTS.md`, `docs/architecture.md` (client layers, run modes), `docs/testing.md`, `docs/demo-guide.md`, `docs/deployment.md` (CORS note), `docs/traceability.md` (note + NFR-01), `docs/user-guide.md` (screenshot note, Save As, server address), `docs/diagrams/README.md`.
 
 Not yet updated in this pack (still describe 1.1.0): `architecture-facts.md` (stack table, module table, deployment components), `quality-facts.md` (CI status, test totals), `tests.md`, `screenshots.md`, `tasks.md` (T05), `requirements.md` and `functional-mapping.md` (screen column, NFR-01).
+
+## Demo data (new in this pack)
+
+The demo profile now seeds two editions of the course PROJ: 2026/2027 with eight projects, one in each workflow state from Proposed to Closed, and 2025/2026 with nine projects of history (closed, rejected, one never finished) so that the comparison shows two editions (approval rate 77.8% against 100%, days to approval 6.3 against 5.2, average grade 13.15 against 15.43, in the 2026-12-18 capture). Details in `docs/demo-guide.md`.
