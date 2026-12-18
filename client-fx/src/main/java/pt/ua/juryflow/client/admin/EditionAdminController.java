@@ -1,0 +1,514 @@
+package pt.ua.juryflow.client.admin;
+
+import java.math.BigDecimal;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import pt.ua.juryflow.client.admin.model.AdminValidation;
+import pt.ua.juryflow.client.admin.model.CourseRequest;
+import pt.ua.juryflow.client.admin.model.CriteriaReplaceRequest;
+import pt.ua.juryflow.client.admin.model.CriteriaResponse;
+import pt.ua.juryflow.client.admin.model.CriterionRequest;
+import pt.ua.juryflow.client.admin.model.CriterionResponse;
+import pt.ua.juryflow.client.admin.model.EditionRequest;
+import pt.ua.juryflow.client.admin.model.MilestoneRequest;
+import pt.ua.juryflow.client.common.api.ApiException;
+import pt.ua.juryflow.client.common.model.CourseResponse;
+import pt.ua.juryflow.client.common.model.EditionResponse;
+import pt.ua.juryflow.client.common.model.MilestoneResponse;
+import pt.ua.juryflow.client.common.model.MilestoneType;
+import pt.ua.juryflow.client.common.ui.BaseController;
+import pt.ua.juryflow.client.common.ui.Dialogs;
+import pt.ua.juryflow.client.common.ui.Formats;
+import pt.ua.juryflow.client.common.ui.ScreenKit;
+import pt.ua.juryflow.client.defence.model.DefenceValidation;
+
+/** Courses, editions, milestones and the grading criteria editor (read-only once the criteria are locked). */
+public class EditionAdminController extends BaseController {
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+
+    @FXML private TableView<CourseResponse> coursesTable;
+    @FXML private VBox coursesEmpty;
+    @FXML private TextField courseCode;
+    @FXML private TextField courseName;
+    @FXML private Label courseCodeError;
+    @FXML private Label courseNameError;
+    @FXML private Button courseSaveButton;
+    @FXML private Label editionsTitle;
+    @FXML private TableView<EditionResponse> editionsTable;
+    @FXML private VBox editionsEmpty;
+    @FXML private TextField yearField;
+    @FXML private Label yearError;
+    @FXML private Button editionSaveButton;
+    @FXML private Button editionDeleteButton;
+    @FXML private VBox editionCard;
+    @FXML private Label editionCardTitle;
+    @FXML private TableView<MilestoneResponse> milestonesTable;
+    @FXML private VBox milestonesEmpty;
+    @FXML private TextField milestoneName;
+    @FXML private DatePicker milestoneDate;
+    @FXML private TextField milestoneTime;
+    @FXML private ComboBox<MilestoneType> milestoneType;
+    @FXML private TextField milestoneDescription;
+    @FXML private Label milestoneNameError;
+    @FXML private Label milestoneDeadlineError;
+    @FXML private Label milestoneTypeError;
+    @FXML private Button milestoneSaveButton;
+    @FXML private Button milestoneDeleteButton;
+    @FXML private VBox lockedNotice;
+    @FXML private VBox criteriaRows;
+    @FXML private Label totalLabel;
+    @FXML private Label criteriaError;
+    @FXML private Button addCriterionButton;
+    @FXML private Button saveCriteriaButton;
+
+    private CourseResponse course;
+    private EditionResponse edition;
+    private List<EditionResponse> editions = List.of();
+    private List<CourseResponse> courses = List.of();
+    private List<MilestoneResponse> milestones = List.of();
+    private boolean locked;
+    private final List<CriterionRow> rows = new ArrayList<>();
+
+    /** One editable line of the criteria editor. */
+    private final class CriterionRow {
+        final TextField name = new TextField();
+        final TextField weight = new TextField();
+        final TextField min = new TextField();
+        final TextField max = new TextField();
+        final Button remove = new Button("Remove");
+        final HBox box;
+
+        CriterionRow(int index, String n, String w, String lo, String hi) {
+            name.setText(n);
+            weight.setText(w);
+            min.setText(lo);
+            max.setText(hi);
+            name.setId("crit-name-" + index);
+            weight.setId("crit-weight-" + index);
+            min.setId("crit-min-" + index);
+            max.setId("crit-max-" + index);
+            remove.setId("crit-remove-" + index);
+            name.setPromptText("Criterion name");
+            weight.setPromptText("Weight %");
+            min.setPromptText("Min");
+            max.setPromptText("Max");
+            weight.setPrefWidth(90);
+            min.setPrefWidth(80);
+            max.setPrefWidth(80);
+            remove.getStyleClass().add("button-ghost");
+            remove.setOnAction(e -> {
+                rows.remove(this);
+                rebuildRows();
+            });
+            for (TextField f : List.of(name, weight, min, max)) {
+                f.setEditable(!locked);
+                f.textProperty().addListener((obs, old, now) -> updateTotal());
+            }
+            remove.setDisable(locked);
+            box = new HBox(8, name, weight, ScreenKit.label("scale"), min, ScreenKit.label("to"), max, remove);
+            box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            HBox.setHgrow(name, Priority.ALWAYS);
+        }
+
+        BigDecimal number(TextField field) {
+            try {
+                return new BigDecimal(field.getText().trim().replace(',', '.'));
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+
+        CriterionRequest toRequest(int position) {
+            return new CriterionRequest(name.getText() == null ? "" : name.getText().trim(), number(weight), number(min), number(max), position);
+        }
+    }
+
+    @Override
+    public void onShow(Object param) {
+        coursesTable.getColumns().setAll(ScreenKit.column("Code", 100, CourseResponse::code),
+                ScreenKit.column("Name", 260, CourseResponse::name));
+        coursesTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
+            if (now != null && now != course) {
+                selectCourse(now);
+            }
+        });
+        editionsTable.getColumns().setAll(ScreenKit.column("Academic year", 160, EditionResponse::academicYear),
+                ScreenKit.column("Course", 220, EditionResponse::label));
+        editionsTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
+            if (now != null && now != edition) {
+                selectEdition(now);
+            }
+        });
+        milestonesTable.getColumns().setAll(ScreenKit.column("Order", 60, m -> String.valueOf(m.position())),
+                ScreenKit.column("Name", 220, MilestoneResponse::name),
+                ScreenKit.column("Deadline", 170, m -> Formats.dateTime(m.deadline())),
+                ScreenKit.column("Type", 120, m -> m.type() == MilestoneType.FINAL ? "Final" : "Intermediate"));
+        milestonesTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> fillMilestone(now));
+        milestoneType.setItems(FXCollections.observableArrayList(MilestoneType.values()));
+        milestoneType.setValue(MilestoneType.INTERMEDIATE);
+        loadCourses(null);
+    }
+
+    // ---- courses ----
+
+    private void loadCourses(Long keep) {
+        run(() -> app.services().editionAdmin().courses(), list -> {
+            courses = list;
+            coursesTable.setItems(FXCollections.observableArrayList(list));
+            coursesTable.setPrefHeight(60 + 38.0 * Math.max(1, list.size()));
+            ScreenKit.setShown(coursesTable, !list.isEmpty());
+            coursesEmpty.getChildren().setAll(list.isEmpty() ? List.of(ScreenKit.emptyState("No course yet",
+                    "Add the first course below, then create its editions.")) : List.of());
+            ScreenKit.setShown(coursesEmpty, list.isEmpty());
+            if (keep != null) {
+                list.stream().filter(c -> c.id().equals(keep)).findFirst().ifPresent(c -> coursesTable.getSelectionModel().select(c));
+            }
+        });
+    }
+
+    private void selectCourse(CourseResponse selected) {
+        course = selected;
+        courseCode.setText(selected.code());
+        courseName.setText(selected.name());
+        courseSaveButton.setText("Save course");
+        editionsTitle.setText("Editions of " + selected.code());
+        edition = null;
+        ScreenKit.setShown(editionCard, false);
+        loadEditions(null);
+    }
+
+    @FXML
+    private void onNewCourse() {
+        course = null;
+        coursesTable.getSelectionModel().clearSelection();
+        courseCode.clear();
+        courseName.clear();
+        courseSaveButton.setText("Add course");
+        ScreenKit.fieldError(courseCodeError, "");
+        ScreenKit.fieldError(courseNameError, "");
+    }
+
+    @FXML
+    private void onSaveCourse() {
+        if (isBusy()) {
+            return;
+        }
+        String code = courseCode.getText() == null ? "" : courseCode.getText().trim();
+        String name = courseName.getText() == null ? "" : courseName.getText().trim();
+        Long editingId = course == null ? null : course.id();
+        List<String> others = courses.stream().filter(c -> !c.id().equals(editingId)).map(CourseResponse::code).toList();
+        Map<String, String> errors = AdminValidation.validateCourse(code, name, others);
+        ScreenKit.fieldError(courseCodeError, errors.get("code"));
+        ScreenKit.fieldError(courseNameError, errors.get("name"));
+        if (!errors.isEmpty()) {
+            return;
+        }
+        CourseRequest request = new CourseRequest(code, name);
+        run(() -> editingId == null ? app.services().editionAdmin().createCourse(request)
+                : app.services().editionAdmin().updateCourse(editingId, request), saved -> {
+            showSuccess(editingId == null ? "Course " + saved.code() + " added." : "Course " + saved.code() + " saved.");
+            loadCourses(saved.id());
+        });
+    }
+
+    // ---- editions ----
+
+    private void loadEditions(Long keep) {
+        Long courseId = course.id();
+        run(() -> app.services().editionAdmin().editions(courseId), list -> {
+            editions = list;
+            editionsTable.setItems(FXCollections.observableArrayList(list));
+            editionsTable.setPrefHeight(60 + 38.0 * Math.max(1, list.size()));
+            ScreenKit.setShown(editionsTable, !list.isEmpty());
+            editionsEmpty.getChildren().setAll(list.isEmpty() ? List.of(ScreenKit.emptyState("No edition yet",
+                    "Add an edition for an academic year, for example 2026/2027.")) : List.of());
+            ScreenKit.setShown(editionsEmpty, list.isEmpty());
+            if (keep != null) {
+                list.stream().filter(e -> e.id().equals(keep)).findFirst().ifPresent(e -> editionsTable.getSelectionModel().select(e));
+            } else {
+                onNewEdition();
+            }
+        });
+    }
+
+    private void selectEdition(EditionResponse selected) {
+        edition = selected;
+        yearField.setText(selected.academicYear());
+        editionSaveButton.setText("Save year");
+        editionDeleteButton.setDisable(false);
+        ScreenKit.setShown(editionCard, true);
+        editionCardTitle.setText("Edition " + selected.label() + " - milestones and grading criteria");
+        loadMilestones();
+        loadCriteria();
+    }
+
+    @FXML
+    private void onNewEdition() {
+        edition = null;
+        editionsTable.getSelectionModel().clearSelection();
+        yearField.clear();
+        editionSaveButton.setText("Add edition");
+        editionDeleteButton.setDisable(true);
+        ScreenKit.fieldError(yearError, "");
+        ScreenKit.setShown(editionCard, false);
+    }
+
+    @FXML
+    private void onSaveEdition() {
+        if (isBusy() || course == null) {
+            ScreenKit.fieldError(yearError, course == null ? "Choose a course first." : "");
+            return;
+        }
+        String year = yearField.getText() == null ? "" : yearField.getText().trim();
+        Long editingId = edition == null ? null : edition.id();
+        List<String> others = editions.stream().filter(e -> !e.id().equals(editingId)).map(EditionResponse::academicYear).toList();
+        Map<String, String> errors = AdminValidation.validateEdition(year, others);
+        ScreenKit.fieldError(yearError, errors.get("academicYear"));
+        if (!errors.isEmpty()) {
+            return;
+        }
+        Long courseId = course.id();
+        EditionRequest request = new EditionRequest(year);
+        run(() -> editingId == null ? app.services().editionAdmin().createEdition(courseId, request)
+                : app.services().editionAdmin().updateEdition(editingId, request), saved -> {
+            showSuccess(editingId == null ? "Edition " + saved.label() + " added." : "Edition saved.");
+            edition = null;
+            loadEditions(saved.id());
+        });
+    }
+
+    @FXML
+    private void onDeleteEdition() {
+        EditionResponse target = edition;
+        if (isBusy() || target == null || !Dialogs.confirm(window(), "Delete " + target.label() + "?",
+                "The edition with its milestones and criteria is deleted for good. This only works while nobody is enrolled and there are no projects.",
+                "Delete edition")) {
+            return;
+        }
+        run(() -> {
+            app.services().editionAdmin().deleteEdition(target.id());
+            return target;
+        }, done -> {
+            showSuccess("Edition " + done.label() + " deleted.");
+            ScreenKit.setShown(editionCard, false);
+            edition = null;
+            loadEditions(null);
+        }, error -> {
+            if (error.hasCode("EDITION_NOT_EMPTY")) {
+                Dialogs.info(window(), "This edition cannot be deleted",
+                        "It still has enrolled students, projects (rejected ones count too) or milestones with submitted files. "
+                                + "Remove the enrolments first, or keep the edition: its data stays comparable with the others.");
+            }
+            showError(error);
+        });
+    }
+
+    // ---- milestones ----
+
+    private void loadMilestones() {
+        Long id = edition.id();
+        run(() -> app.services().milestones().list(id), list -> {
+            milestones = list;
+            milestonesTable.setItems(FXCollections.observableArrayList(list));
+            milestonesTable.setPrefHeight(60 + 38.0 * Math.max(1, list.size()));
+            ScreenKit.setShown(milestonesTable, !list.isEmpty());
+            milestonesEmpty.getChildren().setAll(list.isEmpty() ? List.of(ScreenKit.emptyState("No milestone yet",
+                    "Add the deadlines students deliver against. One of them can be the final submission.")) : List.of());
+            ScreenKit.setShown(milestonesEmpty, list.isEmpty());
+            onNewMilestone();
+        });
+    }
+
+    private void fillMilestone(MilestoneResponse m) {
+        if (m == null) {
+            return;
+        }
+        milestoneName.setText(m.name());
+        milestoneDescription.setText(m.description() == null ? "" : m.description());
+        milestoneDate.setValue(m.deadline().atZone(ZoneOffset.UTC).toLocalDate());
+        milestoneTime.setText(TIME.format(m.deadline().atZone(ZoneOffset.UTC)));
+        milestoneType.setValue(m.type());
+        milestoneSaveButton.setText("Save milestone");
+        milestoneDeleteButton.setDisable(false);
+    }
+
+    @FXML
+    private void onNewMilestone() {
+        milestonesTable.getSelectionModel().clearSelection();
+        milestoneName.clear();
+        milestoneDescription.clear();
+        milestoneDate.setValue(null);
+        milestoneTime.setText("23:59");
+        milestoneType.setValue(MilestoneType.INTERMEDIATE);
+        milestoneSaveButton.setText("Add milestone");
+        milestoneDeleteButton.setDisable(true);
+        for (Label l : List.of(milestoneNameError, milestoneDeadlineError, milestoneTypeError)) {
+            ScreenKit.fieldError(l, "");
+        }
+    }
+
+    @FXML
+    private void onSaveMilestone() {
+        if (isBusy() || edition == null) {
+            return;
+        }
+        MilestoneResponse editing = milestonesTable.getSelectionModel().getSelectedItem();
+        String date = milestoneDate.getValue() == null ? "" : milestoneDate.getValue().toString();
+        java.time.Instant deadline = DefenceValidation.toInstant(date, milestoneTime.getText() == null ? "" : milestoneTime.getText().trim());
+        List<MilestoneResponse> others = milestones.stream().filter(m -> editing == null || !m.id().equals(editing.id())).toList();
+        Map<String, String> errors = AdminValidation.validateMilestone(milestoneName.getText(), milestoneDescription.getText(),
+                deadline, milestoneType.getValue(), others);
+        ScreenKit.fieldError(milestoneNameError, errors.get("name"));
+        ScreenKit.fieldError(milestoneDeadlineError, errors.get("deadline"));
+        ScreenKit.fieldError(milestoneTypeError, errors.get("type"));
+        if (!errors.isEmpty()) {
+            return;
+        }
+        Long editionId = edition.id();
+        String description = milestoneDescription.getText() == null || milestoneDescription.getText().isBlank() ? null
+                : milestoneDescription.getText().trim();
+        MilestoneRequest request = new MilestoneRequest(milestoneName.getText().trim(), description, deadline,
+                editing == null ? null : editing.position(), milestoneType.getValue());
+        run(() -> editing == null ? app.services().milestones().create(editionId, request)
+                : app.services().milestones().update(editionId, editing.id(), request), saved -> {
+            showSuccess("Milestone " + saved.name() + " saved.");
+            loadMilestones();
+        });
+    }
+
+    @FXML
+    private void onDeleteMilestone() {
+        MilestoneResponse target = milestonesTable.getSelectionModel().getSelectedItem();
+        if (isBusy() || target == null || edition == null || !Dialogs.confirm(window(), "Delete " + target.name() + "?",
+                "The milestone is removed from the edition.", "Delete milestone")) {
+            return;
+        }
+        Long editionId = edition.id();
+        run(() -> {
+            app.services().milestones().delete(editionId, target.id());
+            return target;
+        }, done -> {
+            showSuccess("Milestone " + done.name() + " deleted.");
+            loadMilestones();
+        });
+    }
+
+    // ---- criteria ----
+
+    private void loadCriteria() {
+        Long id = edition.id();
+        run(() -> app.services().criteria().get(id), this::showCriteria);
+    }
+
+    private void showCriteria(CriteriaResponse response) {
+        locked = response.locked();
+        rows.clear();
+        int i = 0;
+        for (CriterionResponse c : response.criteria()) {
+            rows.add(new CriterionRow(i++, c.name(), ScreenKit.plain(c.weight()), ScreenKit.plain(c.scaleMin()), ScreenKit.plain(c.scaleMax())));
+        }
+        ScreenKit.setShown(lockedNotice, locked);
+        addCriterionButton.setDisable(locked);
+        saveCriteriaButton.setDisable(locked);
+        rebuildRows();
+    }
+
+    private void rebuildRows() {
+        criteriaRows.getChildren().clear();
+        if (rows.isEmpty()) {
+            criteriaRows.getChildren().add(ScreenKit.emptyState("No criteria yet",
+                    "Add the criteria the jury scores, for example Report, Code and Presentation."));
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            CriterionRow row = rows.get(i);
+            row.name.setId("crit-name-" + i);
+            row.weight.setId("crit-weight-" + i);
+            row.min.setId("crit-min-" + i);
+            row.max.setId("crit-max-" + i);
+            row.remove.setId("crit-remove-" + i);
+            criteriaRows.getChildren().add(row.box);
+        }
+        updateTotal();
+    }
+
+    private List<CriterionRequest> requests() {
+        List<CriterionRequest> list = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            list.add(rows.get(i).toRequest(i + 1));
+        }
+        return list;
+    }
+
+    private void updateTotal() {
+        BigDecimal total = AdminValidation.totalWeight(requests());
+        boolean ok = total.compareTo(AdminValidation.WEIGHT_TOTAL) == 0;
+        totalLabel.setText("Total weight: " + ScreenKit.plain(total) + " / 100" + (ok ? "  (complete)" : ""));
+        totalLabel.getStyleClass().removeAll("badge-success", "field-error");
+        totalLabel.getStyleClass().add(ok ? "badge-success" : "field-error");
+    }
+
+    @FXML
+    private void onAddCriterion() {
+        if (locked) {
+            return;
+        }
+        rows.add(new CriterionRow(rows.size(), "", "", "0", "20"));
+        rebuildRows();
+    }
+
+    @FXML
+    private void onSaveCriteria() {
+        if (isBusy() || locked || edition == null) {
+            return;
+        }
+        List<CriterionRequest> request = requests();
+        Map<String, String> errors = AdminValidation.validateCriteria(request);
+        for (int i = 0; i < rows.size(); i++) {
+            rows.get(i).name.getStyleClass().remove("invalid");
+            rows.get(i).weight.getStyleClass().remove("invalid");
+            rows.get(i).min.getStyleClass().remove("invalid");
+            rows.get(i).max.getStyleClass().remove("invalid");
+            if (errors.containsKey("name-" + i)) {
+                rows.get(i).name.getStyleClass().add("invalid");
+            }
+            if (errors.containsKey("weight-" + i)) {
+                rows.get(i).weight.getStyleClass().add("invalid");
+            }
+            if (errors.containsKey("scale-" + i)) {
+                rows.get(i).min.getStyleClass().add("invalid");
+                rows.get(i).max.getStyleClass().add("invalid");
+            }
+        }
+        String message = errors.containsKey("criteria") ? errors.get("criteria")
+                : errors.isEmpty() ? "" : "Check the highlighted fields: a name, a weight above 0 and a scale whose maximum is above its minimum.";
+        ScreenKit.fieldError(criteriaError, message);
+        if (!errors.isEmpty()) {
+            return;
+        }
+        Long id = edition.id();
+        run(() -> app.services().criteria().replaceAll(id, new CriteriaReplaceRequest(request)), saved -> {
+            showSuccess("Criteria saved. The weights add up to 100.");
+            showCriteria(saved);
+        }, (ApiException error) -> {
+            showError(error);
+            if (error.hasCode("CRITERIA_LOCKED")) {
+                loadCriteria();
+            }
+        });
+    }
+}
