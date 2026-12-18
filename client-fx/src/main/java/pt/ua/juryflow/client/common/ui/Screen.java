@@ -66,6 +66,14 @@ public enum Screen {
         return menuGroup;
     }
 
+    /** The first part of the breadcrumb: the menu group, or where a screen outside the menu belongs. */
+    public String breadcrumbGroup() {
+        if (menuGroup != null) {
+            return menuGroup;
+        }
+        return this == ACCOUNT ? "Account" : "Projects";
+    }
+
     public boolean inMenu() {
         return menuGroup != null;
     }

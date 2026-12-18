@@ -11,6 +11,7 @@
     <VBox styleClass="page-header">
         <Label fx:id="title" text="Deliverable review" styleClass="page-title" wrapText="true"/>
         <Label fx:id="subtitle" styleClass="page-subtitle" wrapText="true"/>
+        <Label fx:id="zoneHint" styleClass="field-hint"/>
     </VBox>
 
     <VBox fx:id="listPane" spacing="18">

@@ -141,7 +141,7 @@
     -fx-font-weight: bold;
 }
 
-.menu-item:focused {
+.menu-item:focus-visible {
     -fx-border-color: #a5b4fc;
     -fx-border-radius: 8;
     -fx-border-width: 1.5;
@@ -906,4 +906,10 @@
 .minutes-doc {
     -fx-spacing: 12;
     -fx-padding: 24 28;
+}
+
+/* == workflow screens == */
+
+.table-row-cell .table-cell {
+    -fx-alignment: center-left;
 }

@@ -84,15 +84,22 @@ public final class Ui {
         return column;
     }
 
-    /** A table that is as tall as its rows (the screen scrolls, the table does not). */
+    private static final double HEADER_HEIGHT = 38;
+
+    /** A table exactly as tall as its header and rows (the screen scrolls, the table does not). */
     public static <S> void fit(TableView<S> table) {
         table.setFixedCellSize(ROW_HEIGHT);
         int rows = Math.max(table.getItems().size(), 1);
-        double height = ROW_HEIGHT * rows + ROW_HEIGHT + 4;
+        double height = HEADER_HEIGHT + ROW_HEIGHT * rows + 5;
         table.setPrefHeight(height);
         table.setMinHeight(height);
         table.setMaxHeight(height);
-        table.setPlaceholder(new Label(""));
+        table.setPlaceholder(new Label("Nothing to show yet."));
+    }
+
+    /** "Times in Europe/Lisbon": dates are shown in the computer's time zone. */
+    public static Label zoneHint() {
+        return label("Times in " + java.time.ZoneId.systemDefault().getId(), "field-hint");
     }
 
     public static void show(Node node, boolean visible) {
