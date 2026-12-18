@@ -13,6 +13,9 @@ import pt.ua.juryflow.WorkflowIntegrationTest;
 
 class EditionComparisonIT extends WorkflowIntegrationTest {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private long courseOf(Scenario s) throws Exception {
         String body = mvc.perform(get("/api/editions/" + s.editionId).with(as(s.admin)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -75,6 +78,42 @@ class EditionComparisonIT extends WorkflowIntegrationTest {
                 .andExpect(jsonPath("$[1].gradeDistribution[2].label").value("13.5–16.4"))
                 .andExpect(jsonPath("$[1].gradeDistribution[2].count").value(2))
                 .andExpect(jsonPath("$[1].gradeDistribution[3].count").value(0));
+    }
+
+    @Test
+    void aRejectedProposalDoesNotLowerTheAverageDaysToApproval() throws Exception {
+        Scenario s = scenario(2);
+        // approved four days after the proposal was made (the proposal is back-dated; events are written now)
+        toSupervisorAssigned(s);
+        jdbc.update("update projects set created_at = now() - interval '4 days' where id = ?", s.projectId);
+        Person other = person(newStudent());
+        Person partner = person(newStudent());
+        mvc.perform(post("/api/editions/" + s.editionId + "/students").with(as(s.admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"studentIds\":[" + other.id() + "," + partner.id() + "]}"))
+                .andExpect(status().isOk());
+        long rejected = propose(other, s.editionId, "A rejected idea", List.of(partner));
+        startEvaluation(s.supervisor, rejected).andExpect(status().isOk());
+        decide(s.supervisor, rejected, "REJECT", "Out of scope for this course.", null).andExpect(status().isOk());
+
+        mvc.perform(get(url(courseOf(s))).with(as(s.supervisor.token())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].approvalRate").value(0.5))
+                .andExpect(jsonPath("$[0].averageDaysToApproval").value(org.hamcrest.Matchers.closeTo(4.0, 0.01)));
+    }
+
+    @Test
+    void theAverageDaysToApprovalIsNullWhenNothingWasApproved() throws Exception {
+        Scenario s = scenario(2);
+        long rejected = propose(s.student(0), s.editionId, "A rejected idea", List.of(s.student(1)));
+        startEvaluation(s.supervisor, rejected).andExpect(status().isOk());
+        decide(s.supervisor, rejected, "REJECT", "Out of scope for this course.", null).andExpect(status().isOk());
+
+        mvc.perform(get(url(courseOf(s))).with(as(s.supervisor.token())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].projects.byState.REJECTED").value(1))
+                .andExpect(jsonPath("$[0].approvalRate").value(0))
+                .andExpect(jsonPath("$[0].averageDaysToApproval").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test
