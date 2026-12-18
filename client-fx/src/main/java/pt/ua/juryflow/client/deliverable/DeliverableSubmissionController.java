@@ -74,6 +74,9 @@ public class DeliverableSubmissionController extends BaseController {
     @FXML
     private VBox comments;
 
+    private static java.util.function.Function<javafx.stage.Window, java.io.File> picker =
+            DeliverableSubmissionController::nativePicker;
+
     private ProjectResponse project;
     private Path chosen;
     private boolean reloading;
@@ -216,17 +219,25 @@ public class DeliverableSubmissionController extends BaseController {
 
     @FXML
     private void onChoose() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle("Choose the deliverable");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF or ZIP", "*.pdf", "*.zip"));
-        java.io.File file = chooser.showOpenDialog(window());
+        java.io.File file = picker.apply(window());
         if (file != null) {
             choose(file.toPath());
         }
     }
 
-    /** Sets the file to upload (also used by tests, which cannot drive the native dialog). */
-    public void choose(Path file) {
+    /** Replaces the native file dialog (tests cannot drive it). */
+    public static void usePicker(java.util.function.Function<javafx.stage.Window, java.io.File> custom) {
+        picker = custom == null ? DeliverableSubmissionController::nativePicker : custom;
+    }
+
+    private static java.io.File nativePicker(javafx.stage.Window owner) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Choose the deliverable");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PDF or ZIP", "*.pdf", "*.zip"));
+        return chooser.showOpenDialog(owner);
+    }
+
+    private void choose(Path file) {
         chosen = file;
         fileName.setText(file.getFileName().toString());
         Ui.text(fileError, null);
