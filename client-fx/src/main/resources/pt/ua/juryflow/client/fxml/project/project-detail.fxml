@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.project.ProjectDetailController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <Label fx:id="title" text="Project" styleClass="page-title" wrapText="true"/>
+            <Label fx:id="stateBadge"/>
+        </HBox>
+        <Label fx:id="subtitle" styleClass="page-subtitle" wrapText="true"/>
+    </VBox>
+
+    <VBox fx:id="empty" managed="false" visible="false"/>
+
+    <VBox fx:id="body" spacing="18" managed="false" visible="false">
+        <VBox styleClass="card">
+            <Label text="Workflow" styleClass="card-title"/>
+            <FlowPane fx:id="stepper" styleClass="stepper" hgap="6" vgap="6"/>
+        </VBox>
+
+        <VBox fx:id="reviewAlert" styleClass="alert, alert-warning" managed="false" visible="false">
+            <Label text="Comment from the evaluator" styleClass="alert-title"/>
+            <Label fx:id="reviewText" wrapText="true"/>
+        </VBox>
+
+        <VBox styleClass="card, card-accent">
+            <Label text="What happens next" styleClass="card-title"/>
+            <Label fx:id="nextText" wrapText="true" styleClass="muted"/>
+            <HBox fx:id="nextActions" styleClass="actions"/>
+        </VBox>
+
+        <HBox spacing="18">
+            <VBox styleClass="card" HBox.hgrow="ALWAYS">
+                <Label text="Summary" styleClass="card-title"/>
+                <Label fx:id="summary" wrapText="true"/>
+            </VBox>
+            <VBox styleClass="card" prefWidth="320" minWidth="260">
+                <Label text="Group" styleClass="card-title"/>
+                <VBox fx:id="members" spacing="4"/>
+                <Label text="Supervisor" styleClass="field-label"/>
+                <Label fx:id="supervisor"/>
+            </VBox>
+        </HBox>
+
+        <VBox fx:id="gradeCard" styleClass="card" managed="false" visible="false">
+            <Label text="Your final grade" styleClass="card-title"/>
+            <Label fx:id="gradeValue" styleClass="stat-value"/>
+            <Label fx:id="gradeNote" styleClass="muted" wrapText="true"/>
+        </VBox>
+
+        <VBox fx:id="reassignCard" styleClass="card" managed="false" visible="false">
+            <Label text="Change the supervisor" styleClass="card-title"/>
+            <Label text="An administrator can hand the project to another professor until the defence is scheduled." styleClass="muted" wrapText="true"/>
+            <HBox styleClass="actions">
+                <javafx.scene.control.ComboBox fx:id="supervisorChoice" promptText="Select a professor" prefWidth="320" accessibleText="New supervisor"/>
+                <javafx.scene.control.Button fx:id="reassignButton" text="Reassign" styleClass="button-primary" onAction="#onReassign"/>
+            </HBox>
+        </VBox>
+
+        <VBox styleClass="card">
+            <Label text="Deliverables" styleClass="card-title"/>
+            <VBox fx:id="deliverables" spacing="6"/>
+        </VBox>
+
+        <VBox styleClass="card">
+            <Label text="History" styleClass="card-title"/>
+            <VBox fx:id="history"/>
+        </VBox>
+    </VBox>
+</VBox>

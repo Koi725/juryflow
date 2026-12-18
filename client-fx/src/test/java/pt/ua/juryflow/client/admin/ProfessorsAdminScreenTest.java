@@ -1,0 +1,72 @@
+package pt.ua.juryflow.client.admin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import javafx.scene.control.Button;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.testfx.api.FxRobot;
+import org.testfx.framework.junit5.ApplicationExtension;
+import org.testfx.framework.junit5.Start;
+import org.testfx.util.WaitForAsyncUtils;
+import pt.ua.juryflow.client.common.ui.Screen;
+import pt.ua.juryflow.client.support.ScreenHarness;
+import pt.ua.juryflow.client.support.StubServer;
+
+@ExtendWith(ApplicationExtension.class)
+class ProfessorsAdminScreenTest {
+
+    private static String prof(int id, String name, boolean admin) {
+        return "{\"id\":" + id + ",\"username\":\"u" + id + "\",\"fullName\":\"" + name + "\",\"email\":\"u" + id + "@ua.pt\",\"role\":\"PROFESSOR\","
+                + "\"admin\":" + admin + ",\"active\":true,\"studentNumber\":null,\"mustChangePassword\":false}";
+    }
+
+    private final StubServer stub = ScreenHarness.stub()
+            .on("GET", "/api/users", 200, "{\"items\":[" + prof(5, "Marta Silva", true) + "," + prof(6, "Paulo Reis", false) + "],"
+                    + "\"page\":0,\"size\":100,\"totalElements\":2,\"totalPages\":1}")
+            .on("PUT", "/api/users/6/admin", 200, prof(6, "Paulo Reis", true));
+    private final ScreenHarness harness = new ScreenHarness();
+
+    @Start
+    void start(Stage stage) {
+        harness.open(stage, stub, Screen.PROFESSORS_ADMIN, null);
+    }
+
+    @AfterEach
+    void stop() {
+        stub.close();
+    }
+
+    private void settle(FxRobot robot) {
+        robot.sleep(400);
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    @Test
+    void ownRowHasNoRevokeAndOthersCanBeGrantedAdmin(FxRobot robot) {
+        settle(robot);
+        assertThat(robot.lookup("#admin-5").queryAs(Button.class).isDisabled()).isTrue();
+        assertThat(robot.lookup("#active-5").queryAs(Button.class).isDisabled()).isTrue();
+        assertThat(robot.lookup("#admin-6").queryAs(Button.class).getText()).isEqualTo("Grant admin");
+        robot.interact(() -> harness.snapshot("professors-admin"));
+        robot.clickOn("#admin-6");
+        settle(robot);
+        robot.type(javafx.scene.input.KeyCode.ENTER);
+        settle(robot);
+        StubServer.Recorded put = stub.requests().stream().filter(r -> r.method().equals("PUT")).findFirst().orElseThrow();
+        assertThat(put.bodyText()).isEqualTo("{\"admin\":true}");
+    }
+
+    @Test
+    void lastAdminIsExplained(FxRobot robot) {
+        stub.on("PUT", "/api/users/6/admin", 409, "{\"code\":\"LAST_ADMIN\",\"message\":\"last\"}");
+        settle(robot);
+        robot.clickOn("#admin-6");
+        settle(robot);
+        robot.type(javafx.scene.input.KeyCode.ENTER);
+        settle(robot);
+        assertThat(robot.lookup("The last active administrator cannot be removed.").tryQuery()).isPresent();
+    }
+}
