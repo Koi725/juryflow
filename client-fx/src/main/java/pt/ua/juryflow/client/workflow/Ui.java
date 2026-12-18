@@ -1,0 +1,111 @@
+package pt.ua.juryflow.client.workflow;
+
+import java.util.function.Consumer;
+import java.util.function.Function;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+
+/** Small builders shared by the workflow screens, so every screen uses the same theme classes. */
+public final class Ui {
+
+    private static final double ROW_HEIGHT = 40;
+
+    private Ui() {
+    }
+
+    public static Label label(String text, String... styleClasses) {
+        Label label = new Label(text);
+        label.setWrapText(true);
+        label.getStyleClass().addAll(styleClasses);
+        return label;
+    }
+
+    public static Button button(String text, String styleClass, Runnable action) {
+        Button button = new Button(text);
+        button.getStyleClass().add(styleClass);
+        button.setOnAction(e -> action.run());
+        return button;
+    }
+
+    public static VBox card(String title, Node... content) {
+        VBox card = new VBox();
+        card.getStyleClass().add("card");
+        if (title != null) {
+            card.getChildren().add(label(title, "card-title"));
+        }
+        card.getChildren().addAll(content);
+        return card;
+    }
+
+    public static VBox emptyState(String title, String text, Node... actions) {
+        VBox box = new VBox(label(title, "empty-title"), label(text, "muted"));
+        box.getStyleClass().add("empty-state");
+        if (actions.length > 0) {
+            HBox row = new HBox(actions);
+            row.getStyleClass().add("actions");
+            row.setAlignment(javafx.geometry.Pos.CENTER);
+            box.getChildren().add(row);
+        }
+        return box;
+    }
+
+    public static VBox stat(String value, String caption) {
+        VBox box = new VBox(label(value, "stat-value"), label(caption, "stat-label"));
+        box.getStyleClass().addAll("card", "stat-card");
+        return box;
+    }
+
+    public static <S> TableColumn<S, String> textColumn(String title, double width, Function<S, String> value) {
+        TableColumn<S, String> column = new TableColumn<>(title);
+        column.setPrefWidth(width);
+        column.setSortable(false);
+        column.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(value.apply(cell.getValue())));
+        return column;
+    }
+
+    public static <S> TableColumn<S, S> nodeColumn(String title, double width, Function<S, Node> node) {
+        TableColumn<S, S> column = new TableColumn<>(title);
+        column.setPrefWidth(width);
+        column.setSortable(false);
+        column.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue()));
+        column.setCellFactory(c -> new TableCell<>() {
+            @Override
+            protected void updateItem(S item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty || item == null ? null : node.apply(item));
+            }
+        });
+        return column;
+    }
+
+    /** A table that is as tall as its rows (the screen scrolls, the table does not). */
+    public static <S> void fit(TableView<S> table) {
+        table.setFixedCellSize(ROW_HEIGHT);
+        int rows = Math.max(table.getItems().size(), 1);
+        double height = ROW_HEIGHT * rows + ROW_HEIGHT + 4;
+        table.setPrefHeight(height);
+        table.setMinHeight(height);
+        table.setMaxHeight(height);
+        table.setPlaceholder(new Label(""));
+    }
+
+    public static void show(Node node, boolean visible) {
+        node.setVisible(visible);
+        node.setManaged(visible);
+    }
+
+    public static void text(Label label, String text) {
+        label.setText(text == null ? "" : text);
+        show(label, text != null && !text.isBlank());
+    }
+
+    public static <T> Consumer<T> ignore() {
+        return value -> { };
+    }
+}

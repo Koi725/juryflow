@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.admin.StudentsAdminController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <Label text="Students" styleClass="page-title"/>
+        <Label styleClass="page-subtitle" wrapText="true"
+               text="Register students, enrol them in an edition or import a whole class from an Excel file."/>
+    </VBox>
+
+    <VBox styleClass="card">
+        <Label text="Edition" styleClass="card-title"/>
+        <HBox styleClass="toolbar">
+            <ComboBox fx:id="editionPicker" prefWidth="320" promptText="Choose an edition"/>
+            <Label fx:id="editionHint" styleClass="field-hint"/>
+        </HBox>
+        <TableView fx:id="enrolledTable" fixedCellSize="44" prefHeight="200"/>
+        <VBox fx:id="enrolledEmpty" managed="false" visible="false"/>
+    </VBox>
+
+    <VBox styleClass="card, card-accent">
+        <Label text="Import students from Excel" styleClass="card-title"/>
+        <Label styleClass="field-hint" wrapText="true"
+               text="An .xlsx file (up to 500 rows, 2 MB) with the columns student_number, full_name, email and username. Run a dry run first: it shows what would happen without writing anything. The import is all or nothing."/>
+        <HBox styleClass="toolbar">
+            <TextField fx:id="importPath" promptText="Path of the .xlsx file" HBox.hgrow="ALWAYS"/>
+            <Button fx:id="browseButton" text="Browse..." onAction="#onBrowse" styleClass="button"/>
+            <Button fx:id="dryRunButton" text="Dry run" onAction="#onDryRun" styleClass="button"/>
+            <Button fx:id="commitButton" text="Import now" onAction="#onCommit" styleClass="button-primary" disable="true"/>
+        </HBox>
+        <Label fx:id="importError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
+        <VBox fx:id="reportBox" spacing="10" managed="false" visible="false">
+            <Label fx:id="reportSummary" styleClass="section-title" wrapText="true"/>
+            <VBox fx:id="passwordNotice" styleClass="alert, alert-warning" managed="false" visible="false">
+                <Label text="Initial passwords" styleClass="alert-title"/>
+                <Label wrapText="true" text="These passwords are shown only once. Copy them now and hand them over; each student must choose a new password at the first sign-in."/>
+                <HBox styleClass="actions">
+                    <Button fx:id="copyAllButton" text="Copy all passwords" onAction="#onCopyAll" styleClass="button"/>
+                </HBox>
+            </VBox>
+            <TableView fx:id="reportTable" fixedCellSize="40" prefHeight="260"/>
+        </VBox>
+    </VBox>
+
+    <VBox styleClass="card">
+        <Label text="Register a student" styleClass="card-title"/>
+        <GridPane styleClass="form-grid">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="33"/>
+                <ColumnConstraints percentWidth="33"/>
+                <ColumnConstraints percentWidth="33"/>
+            </columnConstraints>
+            <VBox styleClass="field" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                <Label text="Student number" styleClass="field-label" labelFor="$studentNumber"/>
+                <TextField fx:id="studentNumber"/>
+                <Label fx:id="studentNumberError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <VBox styleClass="field" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                <Label text="Full name" styleClass="field-label" labelFor="$fullName"/>
+                <TextField fx:id="fullName"/>
+                <Label fx:id="fullNameError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <VBox styleClass="field" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                <Label text="Email" styleClass="field-label" labelFor="$email"/>
+                <TextField fx:id="email"/>
+                <Label fx:id="emailError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <VBox styleClass="field" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                <Label text="Username" styleClass="field-label" labelFor="$username"/>
+                <TextField fx:id="username"/>
+                <Label fx:id="usernameError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+            <VBox styleClass="field" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                <Label text="Initial password (8 to 72 characters)" styleClass="field-label" labelFor="$password"/>
+                <PasswordField fx:id="password"/>
+                <Label fx:id="passwordError" styleClass="field-error" managed="false" visible="false"/>
+            </VBox>
+        </GridPane>
+        <HBox styleClass="actions">
+            <Button fx:id="registerButton" text="Register student" onAction="#onRegister" styleClass="button-primary"/>
+        </HBox>
+    </VBox>
+
+    <VBox styleClass="card">
+        <HBox styleClass="toolbar">
+            <Label text="All students" styleClass="card-title"/>
+            <HBox HBox.hgrow="ALWAYS"/>
+            <TextField fx:id="search" promptText="Search by name, number or username" prefWidth="300" onAction="#onSearch"/>
+            <Button text="Search" onAction="#onSearch" styleClass="button"/>
+        </HBox>
+        <TableView fx:id="studentsTable" fixedCellSize="44" prefHeight="360"/>
+        <VBox fx:id="studentsEmpty" managed="false" visible="false"/>
+        <HBox styleClass="toolbar">
+            <Button fx:id="previousButton" text="Previous" onAction="#onPrevious" styleClass="button"/>
+            <Label fx:id="pageLabel" styleClass="muted"/>
+            <Button fx:id="nextButton" text="Next" onAction="#onNext" styleClass="button"/>
+        </HBox>
+    </VBox>
+</VBox>
