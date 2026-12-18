@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.admin.EditionAdminController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <Label text="Courses and editions" styleClass="page-title"/>
+        <Label styleClass="page-subtitle" wrapText="true"
+               text="Create courses and their yearly editions, then set up the milestones and the grading criteria of an edition."/>
+    </VBox>
+
+    <HBox spacing="18">
+        <VBox styleClass="card" HBox.hgrow="ALWAYS">
+            <Label text="Courses" styleClass="card-title"/>
+            <TableView fx:id="coursesTable" fixedCellSize="38" prefHeight="200"/>
+            <VBox fx:id="coursesEmpty" managed="false" visible="false"/>
+            <HBox styleClass="toolbar">
+                <VBox styleClass="field">
+                    <Label text="Code" styleClass="field-label" labelFor="$courseCode"/>
+                    <TextField fx:id="courseCode" prefWidth="120"/>
+                    <Label fx:id="courseCodeError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
+                </VBox>
+                <VBox styleClass="field" HBox.hgrow="ALWAYS">
+                    <Label text="Name" styleClass="field-label" labelFor="$courseName"/>
+                    <TextField fx:id="courseName"/>
+                    <Label fx:id="courseNameError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
+                </VBox>
+            </HBox>
+            <HBox styleClass="actions">
+                <Button fx:id="courseSaveButton" text="Add course" onAction="#onSaveCourse" styleClass="button-primary"/>
+                <Button fx:id="courseNewButton" text="New course" onAction="#onNewCourse" styleClass="button-ghost"/>
+            </HBox>
+        </VBox>
+
+        <VBox styleClass="card" HBox.hgrow="ALWAYS">
+            <Label fx:id="editionsTitle" text="Editions" styleClass="card-title"/>
+            <TableView fx:id="editionsTable" fixedCellSize="38" prefHeight="200"/>
+            <VBox fx:id="editionsEmpty" managed="false" visible="false"/>
+            <VBox styleClass="field">
+                <Label text="Academic year (2026/2027)" styleClass="field-label" labelFor="$yearField"/>
+                <TextField fx:id="yearField" promptText="2026/2027"/>
+                <Label fx:id="yearError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
+            </VBox>
+            <HBox styleClass="actions">
+                <Button fx:id="editionSaveButton" text="Add edition" onAction="#onSaveEdition" styleClass="button-primary"/>
+                <Button fx:id="editionDeleteButton" text="Delete edition" onAction="#onDeleteEdition" styleClass="button-danger"/>
+                <Button fx:id="editionNewButton" text="New edition" onAction="#onNewEdition" styleClass="button-ghost"/>
+            </HBox>
+        </VBox>
+    </HBox>
+
+    <VBox fx:id="editionCard" styleClass="card" managed="false" visible="false">
+        <Label fx:id="editionCardTitle" styleClass="section-title"/>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+            <Tab text="Milestones">
+                <VBox spacing="12" styleClass="tab-body">
+                    <TableView fx:id="milestonesTable" fixedCellSize="38" prefHeight="180"/>
+                    <VBox fx:id="milestonesEmpty" managed="false" visible="false"/>
+                    <GridPane styleClass="form-grid">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="34"/>
+                            <ColumnConstraints percentWidth="22"/>
+                            <ColumnConstraints percentWidth="22"/>
+                            <ColumnConstraints percentWidth="22"/>
+                        </columnConstraints>
+                        <VBox styleClass="field" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                            <Label text="Name" styleClass="field-label" labelFor="$milestoneName"/>
+                            <TextField fx:id="milestoneName"/>
+                            <Label fx:id="milestoneNameError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
+                        </VBox>
+                        <VBox styleClass="field" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                            <Label text="Deadline date (UTC)" styleClass="field-label" labelFor="$milestoneDate"/>
+                            <DatePicker fx:id="milestoneDate" maxWidth="Infinity"/>
+                            <Label fx:id="milestoneDeadlineError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
+                        </VBox>
+                        <VBox styleClass="field" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                            <Label text="Time (hh:mm, UTC)" styleClass="field-label" labelFor="$milestoneTime"/>
+                            <TextField fx:id="milestoneTime" text="23:59"/>
+                        </VBox>
+                        <VBox styleClass="field" GridPane.columnIndex="3" GridPane.rowIndex="0">
+                            <Label text="Type" styleClass="field-label" labelFor="$milestoneType"/>
+                            <ComboBox fx:id="milestoneType" maxWidth="Infinity"/>
+                            <Label fx:id="milestoneTypeError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
+                        </VBox>
+                        <VBox styleClass="field" GridPane.columnIndex="0" GridPane.rowIndex="1" GridPane.columnSpan="4">
+                            <Label text="Description (optional)" styleClass="field-label" labelFor="$milestoneDescription"/>
+                            <TextField fx:id="milestoneDescription"/>
+                        </VBox>
+                    </GridPane>
+                    <HBox styleClass="actions">
+                        <Button fx:id="milestoneSaveButton" text="Add milestone" onAction="#onSaveMilestone" styleClass="button-primary"/>
+                        <Button fx:id="milestoneDeleteButton" text="Delete milestone" onAction="#onDeleteMilestone" styleClass="button-danger"/>
+                        <Button text="New milestone" onAction="#onNewMilestone" styleClass="button-ghost"/>
+                    </HBox>
+                </VBox>
+            </Tab>
+            <Tab text="Grading criteria">
+                <VBox spacing="12" styleClass="tab-body">
+                    <VBox fx:id="lockedNotice" styleClass="alert, alert-warning" managed="false" visible="false">
+                        <Label text="Criteria are locked" styleClass="alert-title"/>
+                        <Label wrapText="true" text="A jury member already submitted a sheet in this edition, so the criteria can no longer be changed. A new edition is needed to use different criteria."/>
+                    </VBox>
+                    <Label styleClass="field-hint" wrapText="true"
+                           text="Each criterion has a weight (percent, the weights add up to exactly 100) and its own scale. Scores are normalised per scale and shown on 0 to 20."/>
+                    <VBox fx:id="criteriaRows" spacing="8"/>
+                    <HBox styleClass="toolbar">
+                        <Label fx:id="totalLabel" styleClass="section-title"/>
+                        <Label fx:id="criteriaError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
+                    </HBox>
+                    <HBox styleClass="actions">
+                        <Button fx:id="addCriterionButton" text="Add criterion" onAction="#onAddCriterion" styleClass="button"/>
+                        <Button fx:id="saveCriteriaButton" text="Save criteria" onAction="#onSaveCriteria" styleClass="button-primary"/>
+                    </HBox>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </VBox>
+</VBox>
