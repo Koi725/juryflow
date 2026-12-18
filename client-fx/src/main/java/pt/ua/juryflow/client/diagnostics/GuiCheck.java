@@ -30,6 +30,8 @@ import javax.imageio.ImageIO;
 public final class GuiCheck {
 
     private static final long STEP_TIMEOUT_MS = 90_000;
+    private static final long SIGN_IN_RETRY_MS = 180_000;
+    private static final long SHEET_WAIT_MS = 120_000;
 
     private final GuiCheckOptions options;
     private final Stage stage;
@@ -80,15 +82,7 @@ public final class GuiCheck {
             waitFor("professor shell", () -> find("#menu-professor-dashboard") != null);
             open("#menu-professor-dashboard");
             capture("04-professor-dashboard.png");
-            open("#menu-grading-sheet");
-            // The sheet needs a held defence: open the first one in the list when there is one.
-            if (fx(() -> findByIdPrefix("open-") != null)) {
-                fx(() -> {
-                    ((ButtonBase) findByIdPrefix("open-")).fire();
-                    return null;
-                });
-                settle();
-            }
+            openGradingSheet();
             capture("05-grading-sheet.png");
             open("#menu-edition-comparison");
             capture("06-edition-comparison.png");
@@ -103,19 +97,56 @@ public final class GuiCheck {
                 // nothing more to do
             }
         } finally {
-            Platform.exit();
+            // Hide the window on the FX thread first, then exit in a later pulse (avoids "Not on FX application thread" noise).
+            Platform.runLater(() -> {
+                stage.hide();
+                Platform.runLater(Platform::exit);
+            });
         }
     }
 
+    /** Signs in through the form; a wrong-password or network failure (the demo data may still be loading) is retried. */
     private void signIn(String user) throws Exception {
-        waitFor("login view", () -> find("#signInButton") != null);
-        fx(() -> {
-            ((TextInputControl) find("#username")).setText(user);
-            ((TextInputControl) find("#password")).setText(options.password());
-            ((ButtonBase) find("#signInButton")).fire();
-            return null;
-        });
-        settle();
+        long end = System.currentTimeMillis() + SIGN_IN_RETRY_MS;
+        while (true) {
+            waitFor("login view", () -> find("#signInButton") != null);
+            fx(() -> {
+                ((TextInputControl) find("#username")).setText(user);
+                ((TextInputControl) find("#password")).setText(options.password());
+                ((ButtonBase) find("#signInButton")).fire();
+                return null;
+            });
+            settle();
+            if (fx(() -> find("#signOutButton") != null || find("#menu-student-dashboard") != null)) {
+                return;
+            }
+            if (System.currentTimeMillis() > end) {
+                throw new IllegalStateException("Could not sign in as " + user + " after retrying");
+            }
+            System.out.println("GUICHECK sign in as " + user + " failed, retrying in 5 s");
+            pause(5000);
+        }
+    }
+
+    /** Opens the grading sheet of the first held defence; waits for the demo data to have one (up to 2 minutes). */
+    private void openGradingSheet() throws Exception {
+        long end = System.currentTimeMillis() + SHEET_WAIT_MS;
+        while (true) {
+            open("#menu-grading-sheet");
+            if (fx(() -> findByIdPrefix("open-") != null)) {
+                fx(() -> {
+                    ((ButtonBase) findByIdPrefix("open-")).fire();
+                    return null;
+                });
+                settle();
+                return;
+            }
+            if (System.currentTimeMillis() > end) {
+                return; // the empty state is captured as it is
+            }
+            pause(8000);
+            open("#menu-professor-dashboard");
+        }
     }
 
     private void signOut() throws Exception {

@@ -118,7 +118,12 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           Write-Host "Screen: $($screen.Width)x$($screen.Height)"
+          # Health is UP before the demo seeder is done; wait for the seeder line when the server log is known (the check retries too).
+          $serverLog = Join-Path $env:APPDATA 'JuryFlow\logs\server.log'
           $app = Start-Process (Join-Path $env:JURYFLOW_DIR 'JuryFlow.exe') -ArgumentList "--gui-check=$shots" -PassThru
+          $seedDeadline = (Get-Date).AddMinutes(6)
+          while ((Get-Date) -lt $seedDeadline -and -not $app.HasExited -and -not ((Test-Path $serverLog) -and (Select-String -Path $serverLog -Pattern 'Seeded demo data' -Quiet))) { Start-Sleep -Seconds 3 }
+          Write-Host "Seeder finished: $((Test-Path $serverLog) -and (Select-String -Path $serverLog -Pattern 'Seeded demo data' -Quiet))"
           $done = Join-Path $shots 'done.txt'
           $failed = Join-Path $shots 'failed.txt'
           $deadline = (Get-Date).AddMinutes(12)
