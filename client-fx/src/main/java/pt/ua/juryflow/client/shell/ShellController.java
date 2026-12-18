@@ -67,7 +67,7 @@ public class ShellController extends BaseController {
     public void showScreen(Screen screen, ScreenFrame view) {
         shown = screen;
         content.getChildren().setAll(view);
-        breadcrumb.setText(screen.menuGroup() == null ? screen.title() : screen.menuGroup() + "  /  " + screen.title());
+        breadcrumb.setText(screen.breadcrumbGroup() + "  /  " + screen.title());
         ToggleButton item = menuItems.get(screen);
         menuGroup.selectToggle(item);
         helpPanel.show(screen);
