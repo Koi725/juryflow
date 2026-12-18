@@ -97,7 +97,11 @@ public final class GuiCheck {
                 // nothing more to do
             }
         } finally {
-            Platform.exit();
+            // Hide the window on the FX thread first, then exit in a later pulse (avoids "Not on FX application thread" noise).
+            Platform.runLater(() -> {
+                stage.hide();
+                Platform.runLater(Platform::exit);
+            });
         }
     }
 
