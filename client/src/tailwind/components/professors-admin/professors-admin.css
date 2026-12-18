@@ -1,9 +1,0 @@
-.professors__form {
-  @apply grid max-w-xl grid-cols-1 gap-4;
-}
-.professors__you {
-  @apply text-sm font-semibold text-ink-muted;
-}
-.professors__check {
-  @apply h-4 w-4 accent-accent;
-}

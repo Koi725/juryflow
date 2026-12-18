@@ -1,9 +1,0 @@
-.activity {
-  @apply flex flex-col divide-y divide-line;
-}
-.activity__item {
-  @apply flex items-baseline justify-between gap-4 py-2 text-sm;
-}
-.activity__meta {
-  @apply text-xs text-ink-muted;
-}

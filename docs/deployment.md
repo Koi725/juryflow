@@ -40,7 +40,7 @@ Start it:
 ```bash
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod ps
-curl -s http://127.0.0.1:8080/api/health        # {"status":"UP","database":"UP","version":"1.1.0"}
+curl -s http://127.0.0.1:8080/api/health        # {"status":"UP","database":"UP","version":"1.2.0"}
 ```
 
 Flyway creates the schema on the first start. All containers restart automatically after a reboot (`restart: unless-stopped`).
@@ -167,6 +167,51 @@ Restoring on a new server: do the first deployment (without creating anything el
 - Failed-login counters are kept in the memory of **one** server process. Do not run two server containers behind a load balancer without changing that.
 - The server image is built on the server itself (`--build`, about 440 MB with the JRE and the application). Remove old images with `docker image prune`.
 
+## Without Docker
+
+Docker Compose (above) stays the way to run a production server. For a single computer, a demonstration or the Windows installer you can run the server JAR directly against a local PostgreSQL. You need Java 21 and PostgreSQL 15 or newer (16 is tested).
+
+**1. Create the role and the database** (once; `psql` as the PostgreSQL superuser, on Windows the "SQL Shell (psql)" from the PostgreSQL installer):
+
+```sql
+CREATE ROLE juryflow LOGIN PASSWORD 'choose-a-password';
+CREATE DATABASE juryflow OWNER juryflow;
+```
+
+Flyway creates the tables when the server starts; nothing else is needed in the database.
+
+**2. Get the JAR.** From the source: `cd server && ./mvnw -B package -DskipTests` produces `server/target/juryflow-server.jar` (on Windows `mvnw.cmd`). The Windows installer contains the same file in `<install folder>\app\server\`.
+
+**3. Configure and start.** Copy `scripts/server.env.example` to `scripts/server.env`, edit it and run the script:
+
+```bash
+./scripts/start-server.sh            # macOS / Linux
+scripts\start-server.bat             :: Windows (cmd or double-click)
+curl -s http://127.0.0.1:8080/api/health     # {"status":"UP","database":"UP","version":"1.2.0"}
+```
+
+The scripts find Java through `JAVA_HOME` or `PATH`, read `server.env` next to them (`JURYFLOW_ENV_FILE` names another file; variables already set in the environment win) and run `java -jar juryflow-server.jar`. Pass the JAR path as the first argument if it is somewhere else. Stop the server with Ctrl+C.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5432/juryflow` | JDBC URL of the database |
+| `DB_USER` / `DB_PASSWORD` | `juryflow` / empty | Database role |
+| `SERVER_PORT` | `8080` | HTTP port |
+| `SERVER_ADDRESS` | all interfaces | Set `127.0.0.1` to accept connections from this computer only |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_FULL_NAME` | empty | First administrator, created only when the database has no users |
+| `SPRING_PROFILES_ACTIVE` | empty | `demo` seeds sample data and needs `DEMO_PASSWORD` |
+| `DEMO_PASSWORD` | empty | Shared password of the demo accounts (8+ characters) |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,app://juryflow` | Browser origins allowed to call the API (the JavaFX client is not a browser and does not need it) |
+| `DELIVERABLE_MAX_SIZE`, `TOKEN_TTL` | `25MB`, `8h` | Upload limit, login lifetime |
+
+Backups: `scripts/db-dump.sh` expects the Docker stack; with a local PostgreSQL use `pg_dump -U juryflow juryflow > juryflow.sql` and `psql -U juryflow juryflow < juryflow.sql` on an empty database.
+
+## Windows installer (standalone app)
+
+The installer (`JuryFlow-1.2.0.msi`, built by `client-fx/packaging/build-installer.ps1` or by the "Windows installer" workflow) installs the JavaFX client together with the server JAR and a Java runtime, so no Java is needed on the computer. Default install folder: `C:\Program Files\JuryFlow` (choose another one in the installer; `msiexec /i JuryFlow-1.2.0.msi /qn` installs silently, `msiexec /x` removes it).
+
+PostgreSQL is **not** bundled: install it (see "Without Docker", step 1) before the first start. The installed `app\juryflow.properties` has `mode=local`: the app starts its own server on `127.0.0.1:8080`, waits for `/api/health` and stops the server when it closes. Set the database and the first administrator in that file (or put your own copy in a folder of your choice and start with `JURYFLOW_CONFIG` or `--config=<path>`); every key is explained in the file. To use a Docker or remote server instead, set `mode=remote` and `server.url`. The server log is `%APPDATA%\JuryFlow\logs\server.log`. More in `client-fx/packaging/README.md`.
+
 ## Release version
 
-The release is the `<version>` in `server/pom.xml` (1.1.0). It is shown by `GET /api/health` (`version`) and is part of the build, so after an update `curl .../api/health` tells you which release is really running. Change it in `pom.xml` for the next release; there is no other place to edit.
+The release is the `<version>` in `server/pom.xml` (1.2.0). It is shown by `GET /api/health` (`version`) and is part of the build, so after an update `curl .../api/health` tells you which release is really running. Change it in `pom.xml` for the next release; there is no other place to edit.
