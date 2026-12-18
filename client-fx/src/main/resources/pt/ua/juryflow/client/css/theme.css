@@ -141,7 +141,7 @@
     -fx-font-weight: bold;
 }
 
-.menu-item:focused {
+.menu-item:focus-visible {
     -fx-border-color: #a5b4fc;
     -fx-border-radius: 8;
     -fx-border-width: 1.5;
