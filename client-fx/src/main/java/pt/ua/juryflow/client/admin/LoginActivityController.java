@@ -28,6 +28,7 @@ public class LoginActivityController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        ScreenKit.fit(table);
         table.getColumns().setAll(
                 ScreenKit.column("When", 180, a -> Formats.dateTime(a.at())),
                 ScreenKit.column("Username", 200, LoginAuditResponse::username),

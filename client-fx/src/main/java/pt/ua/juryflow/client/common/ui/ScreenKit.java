@@ -50,6 +50,30 @@ public final class ScreenKit {
         return column;
     }
 
+    /** The columns share the full width of the table (no empty strip on the right). */
+    public static void fit(javafx.scene.control.TableView<?> table) {
+        table.setColumnResizePolicy(javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+    }
+
+    /** Dates typed and shown as yyyy-mm-dd, the way the API takes them. */
+    public static void isoDates(javafx.scene.control.DatePicker picker) {
+        picker.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(java.time.LocalDate date) {
+                return date == null ? "" : date.toString();
+            }
+
+            @Override
+            public java.time.LocalDate fromString(String text) {
+                try {
+                    return text == null || text.isBlank() ? null : java.time.LocalDate.parse(text.trim());
+                } catch (java.time.format.DateTimeParseException e) {
+                    return null;
+                }
+            }
+        });
+    }
+
     /** Shows a field message under a control; an empty message hides it. */
     public static void fieldError(Label error, String message) {
         boolean has = message != null && !message.isBlank();

@@ -62,6 +62,8 @@ public class DefenceSchedulingController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        ScreenKit.isoDates(datePicker);
+        ScreenKit.fit(overview);
         projectId = param instanceof Long id ? id : null;
         setupOverview();
         for (ComboBox<UserResponse> combo : List.of(jury1, jury2, jury3)) {

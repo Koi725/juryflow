@@ -76,6 +76,9 @@ public class StudentsAdminController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        ScreenKit.fit(enrolledTable);
+        ScreenKit.fit(studentsTable);
+        ScreenKit.fit(reportTable);
         editionPicker.setConverter(new StringConverter<>() {
             @Override
             public String toString(EditionResponse edition) {
@@ -171,7 +174,9 @@ public class StudentsAdminController extends BaseController {
                 Button copy = new Button("Copy");
                 copy.getStyleClass().add("button-ghost");
                 copy.setOnAction(e -> copy(item));
-                setGraphic(new javafx.scene.layout.HBox(8, value, copy));
+                javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(8, value, copy);
+                box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                setGraphic(box);
             }
         });
         return column;

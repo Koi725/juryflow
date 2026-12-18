@@ -43,6 +43,7 @@ public class ProfessorsAdminController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        ScreenKit.fit(table);
         table.getColumns().setAll(
                 ScreenKit.column("Name", 200, UserResponse::fullName),
                 ScreenKit.column("Username", 140, UserResponse::username),
@@ -80,6 +81,7 @@ public class ProfessorsAdminController extends BaseController {
                 active.setDisable(own);
                 active.setOnAction(e -> toggleActive(user));
                 HBox box = new HBox(6, admin, active);
+                box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
                 setGraphic(box);
             }
         });

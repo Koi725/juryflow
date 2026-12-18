@@ -140,6 +140,10 @@ public class EditionAdminController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        ScreenKit.isoDates(milestoneDate);
+        ScreenKit.fit(coursesTable);
+        ScreenKit.fit(editionsTable);
+        ScreenKit.fit(milestonesTable);
         coursesTable.getColumns().setAll(ScreenKit.column("Code", 100, CourseResponse::code),
                 ScreenKit.column("Name", 260, CourseResponse::name));
         coursesTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {

@@ -329,6 +329,7 @@ public class GradingSheetController extends BaseController {
         boolean show = !grades.isEmpty() && (final_ || sheet.members().stream().anyMatch(m -> m.submitted()));
         ScreenKit.setShown(gradesCard, show);
         gradesTitle.setText(final_ ? "Final grades" : "Grades from the submitted sheets so far");
+        ScreenKit.fit(gradesTable);
         gradesTable.getColumns().clear();
         gradesTable.getColumns().add(ScreenKit.column("Student", 240, g -> g.student().fullName()));
         for (int i = 0; i < sheet.members().size(); i++) {

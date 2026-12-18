@@ -36,6 +36,7 @@ public class EditionComparisonController extends BaseController {
 
     @Override
     public void onShow(Object param) {
+        ScreenKit.fit(metrics);
         coursePicker.setConverter(new StringConverter<>() {
             @Override
             public String toString(CourseChoice choice) {
