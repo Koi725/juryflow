@@ -70,9 +70,16 @@
     </VBox>
 
     <VBox styleClass="card">
+        <Label text="Ready for a defence" styleClass="card-title"/>
+        <Label styleClass="field-hint" wrapText="true"
+               text="Projects with a final submission and no defence yet. Pick one to set its date, room and jury."/>
+        <VBox fx:id="readyBox" styleClass="pick-list"/>
+    </VBox>
+
+    <VBox styleClass="card">
         <Label text="Schedule overview" styleClass="card-title"/>
         <Label fx:id="overviewHint" styleClass="field-hint" wrapText="true"
-               text="Pick a defence to reschedule it. A new defence is scheduled from the project page of a project that submitted its final work."/>
+               text="Pick a defence to reschedule it."/>
         <TableView fx:id="overview" fixedCellSize="38" prefHeight="220"/>
         <VBox fx:id="overviewEmpty" managed="false" visible="false"/>
     </VBox>
