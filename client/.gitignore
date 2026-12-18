@@ -1,8 +1,0 @@
-node_modules/
-.next/
-out/
-next-env.d.ts
-*.tsbuildinfo
-
-# Written by `next dev`; the project conventions live in the root AGENTS.md
-AGENTS.md
