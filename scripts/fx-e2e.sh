@@ -77,7 +77,11 @@ ENVEOF
   ) &
   echo $! > "$PID_FILE"
   for _ in $(seq 1 90); do
-    curl -s "http://localhost:$PORT/api/health" 2>/dev/null | grep -q '"UP"' && { echo "== server is up"; return 0; }
+    if curl -s "http://localhost:$PORT/api/health" 2>/dev/null | grep -q '"UP"'; then
+      # The demo seeder runs after the server reports UP: wait until it has finished.
+      for _ in $(seq 1 120); do grep -q "Seeded demo data" "$LOG_FILE" && { echo "== server is up, demo data seeded"; return 0; }; sleep 1; done
+      echo "== server is up (no 'Seeded demo data' line seen)"; return 0
+    fi
     kill -0 "$(cat "$PID_FILE")" 2>/dev/null || break
     sleep 2
   done
