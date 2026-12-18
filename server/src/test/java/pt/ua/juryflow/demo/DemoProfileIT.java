@@ -20,6 +20,8 @@ class DemoProfileIT extends ApiIntegrationTest {
 
     @Autowired
     private DemoDataSeeder seeder;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
     void theSeededAccountsCanLogInWithTheDemoPassword() throws Exception {
@@ -47,8 +49,7 @@ class DemoProfileIT extends ApiIntegrationTest {
         mvc.perform(get("/api/projects").with(as(marta)))
                 .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)));
         mvc.perform(get("/api/projects/supervised").with(as(login("carlos", DEMO_PASSWORD))))
-                .andExpect(jsonPath("$[0].project.state").value("IN_PROGRESS"))
-                .andExpect(jsonPath("$[0].awaitingReview").value(1));
+                .andExpect(jsonPath("$[?(@.project.state == 'IN_PROGRESS')].awaitingReview").value(org.hamcrest.Matchers.contains(1)));
     }
 
     @Test
@@ -66,6 +67,34 @@ class DemoProfileIT extends ApiIntegrationTest {
         mvc.perform(get("/api/editions/" + editionId + "/milestones").with(as(marta)))
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[2].type").value("FINAL"));
+    }
+
+    @Test
+    void theCurrentEditionHasAProjectInEveryWorkflowState() throws Exception {
+        String editions = mvc.perform(get("/api/editions/mine").with(as(login("ana", DEMO_PASSWORD))))
+                .andReturn().getResponse().getContentAsString();
+        int editionId = com.jayway.jsonpath.JsonPath.read(editions, "$[0].id");
+        java.util.List<String> states = jdbc.queryForList("select state from projects where edition_id = ?", String.class, editionId);
+        assertThat(states).contains("PROPOSED", "UNDER_EVALUATION", "CHANGES_REQUESTED", "IN_PROGRESS", "FINAL_SUBMITTED",
+                "DEFENCE_SCHEDULED", "DEFENDED", "CLOSED");
+    }
+
+    @Test
+    void thePreviousEditionGivesTheComparisonSomethingToCompare() throws Exception {
+        String carlos = login("carlos", DEMO_PASSWORD);
+        String editions = mvc.perform(get("/api/editions/mine").with(as(login("ana", DEMO_PASSWORD))))
+                .andReturn().getResponse().getContentAsString();
+        int courseId = com.jayway.jsonpath.JsonPath.read(editions, "$[0].courseId");
+
+        String body = mvc.perform(get("/api/courses/" + courseId + "/editions/comparison").with(as(carlos)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        java.util.List<Double> approvalRate = com.jayway.jsonpath.JsonPath.read(body, "$[?(@.academicYear == '2025/2026')].approvalRate");
+        java.util.List<Double> days = com.jayway.jsonpath.JsonPath.read(body, "$[?(@.academicYear == '2025/2026')].averageDaysToApproval");
+        java.util.List<Object> buckets = com.jayway.jsonpath.JsonPath.read(
+                body, "$[?(@.academicYear == '2025/2026')].gradeDistribution[*].count");
+        assertThat(approvalRate.get(0)).isBetween(0.5, 0.99);
+        assertThat(days.get(0)).isGreaterThan(1.0);
+        assertThat(buckets.stream().filter(count -> ((Number) count).intValue() > 0)).hasSizeGreaterThanOrEqualTo(3);
     }
 
     @Test
