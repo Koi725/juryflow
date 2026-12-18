@@ -12,7 +12,7 @@ A path of about ten minutes through JuryFlow with the demo data: a student group
 
    It builds and starts PostgreSQL and the server with the demo profile, waits until `GET /api/health` answers and the demo data is seeded, and prints the demo accounts and their password. The password is generated on the first start and kept in `.demo/env` (gitignored); to choose your own, run `DEMO_PASSWORD='a-long-password' ./scripts/demo-up.sh` on the first start.
 2. Start the JavaFX client in remote mode against that server (it connects to `http://localhost:8080` by default):
-   - installed Windows app: TODO(Agent C): shortcut/app name and how to select remote mode; or
+   - installed Windows app (`JuryFlow` in the Start menu): set `mode=remote` and `server.url=http://localhost:8080` in `juryflow.properties` (the installed copy is in `%LOCALAPPDATA%\JuryFlow`; or point `JURYFLOW_CONFIG` at your own copy). With the shipped `mode=local` the app starts its own server and needs PostgreSQL instead of Docker; or
    - from the repository: `cd client-fx && ./mvnw javafx:run`.
 3. Check the top bar of any screen: **Server connected**.
 
@@ -87,6 +87,6 @@ If `demo-up.sh` complains that the demo data exists with another password, a dat
 
 ## If something does not work
 
-- **Server unreachable** in the top bar: `docker compose --env-file .demo/env logs server`, and check that nothing else uses port 8080 (`SERVER_PORT=8081 ./scripts/demo-up.sh` on the first start changes it; the client then needs `server-url` in `juryflow.properties`, see the README).
+- **Server unreachable** in the top bar: `docker compose --env-file .demo/env logs server`, and check that nothing else uses port 8080 (`SERVER_PORT=8081 ./scripts/demo-up.sh` on the first start changes it; the client then needs `server.url` in `juryflow.properties`, see the README).
 - **Too many failed sign-ins**: after five failures for one username the server answers 429 for 15 minutes. Wait or reset.
 - **Defence cannot be scheduled**: the date must be free for all three jury members; choose another slot.
