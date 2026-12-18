@@ -894,3 +894,16 @@
     -fx-text-fill: -jf-muted;
     -fx-font-weight: normal;
 }
+
+.tab-body {
+    -fx-padding: 14 0 0 0;
+}
+
+.total-ok {
+    -fx-text-fill: -jf-success;
+}
+
+.minutes-doc {
+    -fx-spacing: 12;
+    -fx-padding: 24 28;
+}

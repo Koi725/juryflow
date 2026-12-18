@@ -458,8 +458,8 @@ public class EditionAdminController extends BaseController {
         BigDecimal total = AdminValidation.totalWeight(requests());
         boolean ok = total.compareTo(AdminValidation.WEIGHT_TOTAL) == 0;
         totalLabel.setText("Total weight: " + ScreenKit.plain(total) + " / 100" + (ok ? "  (complete)" : ""));
-        totalLabel.getStyleClass().removeAll("badge-success", "field-error");
-        totalLabel.getStyleClass().add(ok ? "badge-success" : "field-error");
+        totalLabel.getStyleClass().removeAll("total-ok", "field-error");
+        totalLabel.getStyleClass().add(ok ? "total-ok" : "field-error");
     }
 
     @FXML
