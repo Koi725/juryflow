@@ -135,7 +135,8 @@
       "who": "Professors and administrators.",
       "steps": [
         "Choose a course.",
-        "Read the table, then the charts."
+        "Read the table, then the charts.",
+        "Choose another course to compare its editions."
       ]
     },
     "projectDetailStaff": {
@@ -173,7 +174,9 @@
       "who": "Administrators.",
       "steps": [
         "Create a professor with an initial password.",
-        "Give or remove administrator rights (never your own)."
+        "Give or remove administrator rights (never your own). You are asked to confirm first.",
+        "Deactivate a professor who left; they can no longer sign in. Reactivate them the same way.",
+        "There is always at least one active administrator; the last one cannot be removed."
       ]
     },
     "loginActivity": {
@@ -182,7 +185,8 @@
       "who": "Administrators.",
       "steps": [
         "Look for repeated failures.",
-        "Page through older entries."
+        "Page through older entries.",
+        "Many failures in a short time make the sign-in screen wait before the next try."
       ]
     },
     "account": {
@@ -191,7 +195,8 @@
       "who": "Everyone.",
       "steps": [
         "Enter your current password.",
-        "Choose a new one (8 to 72 characters) and repeat it."
+        "Choose a new one (8 to 72 characters) and repeat it.",
+        "Press Enter or Save new password. Your other sessions are signed out."
       ]
     }
   },

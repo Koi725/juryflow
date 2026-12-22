@@ -63,6 +63,13 @@ public class DeliverableReviewController extends BaseController {
 
     private ReviewItemResponse item;
 
+    @FXML
+    private void initialize() {
+        // Nothing to send until something is written.
+        commentButton.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> comment.getText() == null || comment.getText().isBlank(), comment.textProperty()));
+    }
+
     @Override
     public void onShow(Object param) {
         zoneHint.setText(Ui.zoneHint().getText());
@@ -136,7 +143,6 @@ public class DeliverableReviewController extends BaseController {
         Ui.text(notes, s.notes() == null || s.notes().isBlank() ? null : "Notes: " + s.notes());
         boolean closed = superseded || s.status() == SubmissionStatus.ACKNOWLEDGED;
         acknowledgeButton.setDisable(closed);
-        commentButton.setDisable(superseded);
         Ui.show(commentForm, !superseded);
         comments.getChildren().clear();
         List<CommentResponse> list = s.comments() == null ? List.of() : s.comments();

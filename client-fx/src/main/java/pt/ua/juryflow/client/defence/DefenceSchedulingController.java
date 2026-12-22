@@ -68,6 +68,13 @@ public class DefenceSchedulingController extends BaseController {
     private List<UserResponse> professors = List.of();
     private boolean rescheduling;
 
+    @FXML
+    private void initialize() {
+        // Enter saves the form, Escape closes it.
+        saveButton.setDefaultButton(true);
+        cancelButton.setCancelButton(true);
+    }
+
     @Override
     public void onShow(Object param) {
         ScreenKit.isoDates(datePicker);

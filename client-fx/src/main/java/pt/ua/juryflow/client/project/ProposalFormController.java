@@ -79,6 +79,9 @@ public class ProposalFormController extends BaseController {
     private final List<Long> memberIds = new ArrayList<>();
     private final Map<Long, String> names = new HashMap<>();
     private List<CandidateResponse> candidates = List.of();
+    private String initialTheme = "";
+    private String initialSummary = "";
+    private List<Long> initialMembers = List.of();
 
     @FXML
     private void initialize() {
@@ -107,6 +110,8 @@ public class ProposalFormController extends BaseController {
         summary.textProperty().addListener((o, a, b) ->
                 summaryCount.setText(b.length() + " / " + ProposalValidation.SUMMARY_MAX));
         summaryCount.setText("0 / " + ProposalValidation.SUMMARY_MAX);
+        // Enter in the theme field submits; the summary keeps Enter for new lines.
+        submitButton.setDefaultButton(true);
         edition.valueProperty().addListener((o, a, b) -> {
             if (b != null && existing == null && a != b) {
                 loadCandidates(b.id());
@@ -166,6 +171,20 @@ public class ProposalFormController extends BaseController {
             });
         }
         setCandidates(loaded.candidates());
+        initialTheme = text(theme);
+        initialSummary = summary.getText() == null ? "" : summary.getText();
+        initialMembers = List.copyOf(memberIds);
+    }
+
+    private static String text(TextField field) {
+        return field.getText() == null ? "" : field.getText();
+    }
+
+    /** True when the person typed or changed something that Cancel would throw away. */
+    boolean hasUnsavedChanges() {
+        String summaryText = summary.getText() == null ? "" : summary.getText();
+        return !text(theme).equals(initialTheme) || !summaryText.equals(initialSummary)
+                || !memberIds.equals(initialMembers);
     }
 
     private void loadCandidates(Long editionId) {
@@ -234,15 +253,16 @@ public class ProposalFormController extends BaseController {
         List<Long> ids = List.copyOf(memberIds);
         if (existing != null) {
             run(() -> app.services().projects().updateProposal(existing.id(), new ProposalRequest(themeText, summaryText, ids)),
-                    saved -> done(), this::failed);
+                    saved -> done("Proposal resubmitted. The professors will review it again."), this::failed);
         } else {
             long editionId = edition.getValue().id();
             run(() -> app.services().projects().createProposal(new CreateProposalRequest(editionId, themeText, summaryText, ids)),
-                    saved -> done(), this::failed);
+                    saved -> done("Proposal submitted. You are notified when the professors decide."), this::failed);
         }
     }
 
-    private void done() {
+    private void done(String message) {
+        showSuccessOnNextScreen(message);
         app.navigator().go(Screen.PROJECT_DETAIL, null);
     }
 
@@ -266,6 +286,10 @@ public class ProposalFormController extends BaseController {
 
     @FXML
     private void onCancel() {
+        if (form.isVisible() && hasUnsavedChanges() && !pt.ua.juryflow.client.common.ui.Dialogs.confirm(window(),
+                "Discard your changes?", "What you typed in the proposal is not saved and will be lost.", "Discard")) {
+            return;
+        }
         app.navigator().goHome();
     }
 
