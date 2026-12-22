@@ -49,7 +49,7 @@ public class MinutesController extends BaseController {
                     defences.stream().filter(d -> d.project() == null || d.project().state() == WorkflowState.DEFENDED
                             || d.project().state() == WorkflowState.GRADED || d.project().state() == WorkflowState.CLOSED).toList(),
                     "Open minutes", id -> app.navigator().go(Screen.MINUTES, id),
-                    "No minutes yet", "Minutes exist once a defence has taken place."));
+                    "No defence minutes yet", "Minutes appear here after a defence is scheduled."));
         }
     }
 

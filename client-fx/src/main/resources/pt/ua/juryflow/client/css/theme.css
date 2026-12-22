@@ -194,6 +194,11 @@
 }
 
 .breadcrumb {
+    -fx-spacing: 6;
+    -fx-alignment: center-left;
+}
+
+.breadcrumb .label {
     -fx-text-fill: -jf-muted;
     -fx-font-size: 13px;
 }
@@ -921,6 +926,23 @@
 /* (keep this line) */
 
 /* --- navigation: back, breadcrumbs (fix/ui-navigation) --- */
+
+.breadcrumb .crumb-link {
+    -fx-font-size: 13px;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+
+.breadcrumb .crumb-current {
+    -fx-text-fill: -jf-ink;
+    -fx-font-weight: bold;
+}
+
+.back-to-list {
+    -fx-font-size: 13px;
+    -fx-padding: 0 0 4 0;
+    -fx-border-width: 0;
+}
 
 /* (keep this line) */
 

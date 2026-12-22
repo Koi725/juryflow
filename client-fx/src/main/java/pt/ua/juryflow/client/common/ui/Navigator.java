@@ -1,5 +1,7 @@
 package pt.ua.juryflow.client.common.ui;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import pt.ua.juryflow.client.common.AppContext;
@@ -9,6 +11,7 @@ import pt.ua.juryflow.client.shell.ShellController;
 /**
  * Moves between the sign-in view, the forced password change and the shell screens.
  * A screen the role may not open falls back to the person's dashboard.
+ * Keeps a back/forward history of the shell screens; signing out clears it.
  */
 public class Navigator {
 
@@ -21,6 +24,13 @@ public class Navigator {
     private Session session;
     private ShellController shell;
     private Screen current;
+    private Entry shownEntry;
+    private final Deque<Entry> backStack = new ArrayDeque<>();
+    private final Deque<Entry> forwardStack = new ArrayDeque<>();
+
+    /** One visited page: the screen and the parameter it was opened with. */
+    public record Entry(Screen screen, Object param) {
+    }
 
     public Navigator(Scene scene) {
         this.scene = scene;
@@ -43,6 +53,7 @@ public class Navigator {
     public void showLogin(String notice) {
         shell = null;
         current = null;
+        clearHistory();
         showFullWindow(LOGIN_VIEW, notice);
     }
 
@@ -50,6 +61,7 @@ public class Navigator {
     public void showPasswordChange() {
         shell = null;
         current = null;
+        clearHistory();
         showFullWindow(PASSWORD_VIEW, Boolean.TRUE);
     }
 
@@ -59,6 +71,53 @@ public class Navigator {
 
     /** Opens a shell screen; {@code param} goes to the controller's onShow (often a project id). */
     public void go(Screen screen, Object param) {
+        open(screen, param, true);
+    }
+
+    /** Opens the previous page of the history, if any. */
+    public void back() {
+        if (backStack.isEmpty() || !session.isSignedIn()) {
+            return;
+        }
+        Entry target = backStack.pop();
+        if (shownEntry != null) {
+            forwardStack.push(shownEntry);
+        }
+        open(target.screen(), target.param(), false);
+    }
+
+    /** Opens the page left with {@link #back()}, if any. */
+    public void forward() {
+        if (forwardStack.isEmpty() || !session.isSignedIn()) {
+            return;
+        }
+        Entry target = forwardStack.pop();
+        if (shownEntry != null) {
+            backStack.push(shownEntry);
+        }
+        open(target.screen(), target.param(), false);
+    }
+
+    public boolean canGoBack() {
+        return !backStack.isEmpty();
+    }
+
+    public boolean canGoForward() {
+        return !forwardStack.isEmpty();
+    }
+
+    /** The page shown before the current one, or null. */
+    public Entry previous() {
+        return backStack.peek();
+    }
+
+    private void clearHistory() {
+        backStack.clear();
+        forwardStack.clear();
+        shownEntry = null;
+    }
+
+    private void open(Screen screen, Object param, boolean record) {
         if (!session.isSignedIn()) {
             showLogin(null);
             return;
@@ -68,6 +127,12 @@ public class Navigator {
             goHome();
             return;
         }
+        Entry entry = new Entry(target, param);
+        if (record && shownEntry != null && !shownEntry.equals(entry)) {
+            backStack.push(shownEntry);
+            forwardStack.clear();
+        }
+        shownEntry = entry;
         if (shell == null) {
             ViewLoader.View view = loader.load(SHELL_VIEW, false);
             shell = (ShellController) view.controller();
@@ -76,7 +141,7 @@ public class Navigator {
         }
         ViewLoader.View view = loader.load(target.fxml(), true);
         current = target;
-        shell.showScreen(target, view.frame());
+        shell.showScreen(target, param, view.frame());
         if (view.controller() != null) {
             view.controller().onShow(param);
         }

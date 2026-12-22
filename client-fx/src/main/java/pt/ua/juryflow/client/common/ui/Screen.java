@@ -21,7 +21,7 @@ public enum Screen {
             "Defences"),
     DEFENCE_SESSION("defence/defence-session", "Session record", "defenceSession", Audience.PROFESSOR, "Defences"),
     GRADING_SHEET("grading/grading-sheet", "Grading sheet", "gradingSheet", Audience.PROFESSOR, "Defences"),
-    MINUTES("minutes/minutes-preview", "Minutes", "minutesPreview", Audience.PROFESSOR, "Defences"),
+    MINUTES("minutes/minutes-preview", "Defence minutes", "minutesPreview", Audience.PROFESSOR, "Defences"),
     PROJECT_STAFF("project/project-detail", "Project", "projectDetailStaff", Audience.PROFESSOR, null),
 
     EDITION_ADMIN("admin/edition-admin", "Editions", "editionAdmin", Audience.ADMIN, "Administration"),
@@ -76,5 +76,34 @@ public enum Screen {
 
     public boolean inMenu() {
         return menuGroup != null;
+    }
+
+    /**
+     * The list page a detail page belongs to, or null. A screen opened with a parameter (a project or a submission)
+     * is a detail page; most go back to the same screen without one, which lists the items to pick from.
+     */
+    public Screen parent() {
+        return switch (this) {
+            case DEFENCE_SCHEDULING, DEFENCE_SESSION, GRADING_SHEET, MINUTES, DELIVERABLE_REVIEW -> this;
+            case PROPOSAL_REVIEW, PROJECT_STAFF -> PROFESSOR_DASHBOARD;
+            case DELIVERABLE_SUBMISSION -> PROJECT_DETAIL;
+            default -> null;
+        };
+    }
+
+    /** True when the screen opened with this parameter shows one item of a list (see {@link #parent()}). */
+    public boolean isDetail(Object param) {
+        return parent() != null && (param != null || this == PROJECT_STAFF);
+    }
+
+    /** The name of this screen used as a list ("Back to ..."). */
+    public String listName() {
+        return switch (this) {
+            case DEFENCE_SESSION -> "Session records";
+            case GRADING_SHEET -> "Grading sheets";
+            case DELIVERABLE_REVIEW -> "Deliverable reviews";
+            case PROJECT_DETAIL -> "My project";
+            default -> title;
+        };
     }
 }

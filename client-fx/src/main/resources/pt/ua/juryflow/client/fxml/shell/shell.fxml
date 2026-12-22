@@ -33,7 +33,9 @@
     <center>
         <VBox>
             <HBox styleClass="topbar">
-                <Label fx:id="breadcrumb" styleClass="breadcrumb"/>
+                <Button fx:id="backButton" text="&#8592; Back" styleClass="button-ghost, back-button"
+                        accessibleText="Back to the previous page"/>
+                <HBox fx:id="breadcrumb" styleClass="breadcrumb"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label fx:id="connection" styleClass="connection"/>
                 <Button fx:id="helpButton" text="Help  F1" styleClass="button-ghost"/>

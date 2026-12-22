@@ -120,7 +120,7 @@
       ]
     },
     "minutesPreview": {
-      "title": "Jury minutes",
+      "title": "Defence minutes",
       "purpose": "The official minutes of the defence: attendance, time used, averages and final grades. A draft until grading is complete.",
       "who": "The jury, the supervisor and administrators.",
       "steps": [
