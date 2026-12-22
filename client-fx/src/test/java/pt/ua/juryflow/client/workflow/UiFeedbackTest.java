@@ -57,8 +57,15 @@ class UiFeedbackTest {
     }
 
     @AfterEach
-    void stop() {
+    void stop() throws Exception {
         stub.close();
+        // The stage is shared by every TestFX class: give the next one back the full 1440 x 900 scene size.
+        org.testfx.api.FxToolkit.setupFixture(() -> {
+            stage.setMinWidth(0);
+            stage.setMinHeight(0);
+            stage.setWidth(1440);
+            stage.setHeight(900);
+        });
     }
 
     @Test

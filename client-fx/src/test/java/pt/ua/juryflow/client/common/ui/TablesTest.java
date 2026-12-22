@@ -61,6 +61,19 @@ class TablesTest {
     }
 
     @Test
+    void buttonAndBadgeColumnsKeepTheirMinimumWhenFitted() {
+        TableView<String> table = new TableView<>();
+        TableColumn<String, String> text = Tables.textColumn("Project", 300, s -> s);
+        TableColumn<String, String> badge = pt.ua.juryflow.client.workflow.Ui.nodeColumn("State", 170, Label::new);
+        TableColumn<String, String> actions = pt.ua.juryflow.client.workflow.Ui.nodeColumn("", 120, Button::new);
+        table.getColumns().addAll(List.of(text, badge, actions));
+        Tables.fit(table);
+        assertThat(text.getMinWidth()).isEqualTo(Tables.MIN_COLUMN_WIDTH);
+        assertThat(badge.getMinWidth()).isEqualTo(130);
+        assertThat(actions.getMinWidth()).isEqualTo(120);
+    }
+
+    @Test
     void placeholdersGoFromLoadingToErrorToLoadedEmpty(FxRobot robot) {
         AtomicInteger retries = new AtomicInteger();
         AtomicReference<TableView<String>> ref = new AtomicReference<>();

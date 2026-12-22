@@ -137,7 +137,7 @@ public class ProfessorDashboardController extends BaseController {
             }
             return box;
         }));
-        table.getColumns().add(Ui.<SupervisedProjectResponse>nodeColumn("", 330, s -> {
+        table.getColumns().add(Ui.<SupervisedProjectResponse>nodeColumn("", 280, s -> {
             HBox box = new HBox(6, Ui.button("Open", "button-ghost", () -> app.navigator().go(Screen.PROJECT_STAFF, s.project().id())));
             if (s.awaitingReview() > 0) {
                 box.getChildren().add(Ui.button("Review files", "button-ghost", () -> app.navigator().go(Screen.DELIVERABLE_REVIEW, null)));

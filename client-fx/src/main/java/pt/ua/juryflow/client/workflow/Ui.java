@@ -68,6 +68,10 @@ public final class Ui {
     public static <S> TableColumn<S, S> nodeColumn(String title, double width, Function<S, Node> node) {
         TableColumn<S, S> column = new TableColumn<>(title);
         column.setPrefWidth(width);
+        // A column of buttons (no title) never cuts its buttons; a badge column keeps room for a short badge.
+        double min = title.isEmpty() ? width : Math.min(width, 130);
+        column.getProperties().put(pt.ua.juryflow.client.common.ui.Tables.MIN_WIDTH_KEY, min);
+        column.setMinWidth(min);
         column.setSortable(false);
         column.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<>(cell.getValue()));
         column.setCellFactory(c -> new TableCell<>() {

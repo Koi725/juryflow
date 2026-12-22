@@ -90,6 +90,7 @@ class NavigationHistoryTest {
         settle(robot);
         Hyperlink back = robot.lookup("#backToList").queryAs(Hyperlink.class);
         assertThat(back.getText()).isEqualTo("← Back to Defence minutes");
+        assertThat(robot.lookup(".crumb-current").queryAs(Label.class).getText()).isEqualTo("Details");
         assertThat(robot.lookup("#menu-minutes").queryAs(ToggleButton.class).isSelected()).isTrue();
         robot.clickOn("#backToList");
         settle(robot);

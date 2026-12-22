@@ -29,6 +29,8 @@ public final class Tables {
     public static final double MIN_COLUMN_WIDTH = 60;
     private static final String EMPTY_KEY = "tables.empty";
     private static final String STATE_KEY = "tables.state";
+    /** Column property: a minimum width that {@link #fit} keeps. */
+    public static final String MIN_WIDTH_KEY = "tables.minWidth";
 
     private Tables() {
     }
@@ -50,7 +52,9 @@ public final class Tables {
     }
 
     private static void size(TableColumn<?, ?> column, double prefWidth) {
-        column.setMinWidth(Math.min(MIN_COLUMN_WIDTH, prefWidth));
+        // Columns of buttons or badges set their own minimum (Ui.nodeColumn): only text columns, which have tooltips, shrink.
+        Object own = column.getProperties().get(MIN_WIDTH_KEY);
+        column.setMinWidth(own instanceof Double min ? min : Math.min(MIN_COLUMN_WIDTH, prefWidth));
     }
 
     /** A read-only text column whose cells show the full text in a tooltip. */

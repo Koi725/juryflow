@@ -114,11 +114,16 @@ public class ShellController extends BaseController {
         String group = screen.breadcrumbGroup();
         Screen groupHome = groupHome(group);
         breadcrumb.getChildren().add(groupHome == null ? crumbText(group) : crumbLink(group, groupHome, "crumb-group"));
+        String title = screen.title();
         if (detail) {
             Screen parent = screen.parent();
             breadcrumb.getChildren().addAll(separator(), crumbLink(parent.listName(), parent, "crumb-parent"));
+            // A list and its detail page can share a title ("Defence minutes"): do not repeat it.
+            if (parent.listName().equals(title)) {
+                title = "Details";
+            }
         }
-        Label current = crumbText(screen.title());
+        Label current = crumbText(title);
         current.getStyleClass().add("crumb-current");
         breadcrumb.getChildren().addAll(separator(), current);
     }
