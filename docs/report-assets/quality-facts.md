@@ -1,5 +1,8 @@
 # Quality facts (material for the critical-analysis chapter)
 
+> **Note (version 1.2.0):** these facts were recorded for version 1.1.0, when the client was a Next.js app inside Electron. In 1.2.0 the client is a JavaFX desktop app (`client-fx/`) and the old client and Electron shell were removed. See [javafx-changes.md](javafx-changes.md) for what changed and the README for current test results.
+
+
 Facts only. Each item names where it comes from. Version 3 of this file (2026-11-08): server test figures and coverage are from the full `mvn clean verify` of the hardening batch (branch `feature/backend-hardening`, base `d8e2046`, changes not yet committed); the CI section covers the fix and the first Windows smoke run; the limitation list follows the updated `docs/traceability.md`.
 
 ## 1. Test totals and coverage

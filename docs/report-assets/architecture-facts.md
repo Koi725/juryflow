@@ -1,5 +1,8 @@
 # Architecture facts
 
+> **Note (version 1.2.0):** these facts were recorded for version 1.1.0, when the client was a Next.js app inside Electron. In 1.2.0 the client is a JavaFX desktop app (`client-fx/`) and the old client and Electron shell were removed. See [javafx-changes.md](javafx-changes.md) for what changed and the README for current test results.
+
+
 Everything here was read from the repository or counted with `grep`, `find`, `wc`. Version 3 (2026-11-08): server figures are those of the working tree on branch `feature/backend-hardening` (base `d8e2046`, hardening batch not committed); client and desktop figures are unchanged from version 2. Line counts are raw `wc -l` of the files named, comments and blank lines included.
 
 ## 1. Stack with exact versions

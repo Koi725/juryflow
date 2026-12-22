@@ -1,5 +1,8 @@
 # Tests
 
+> **Note (version 1.2.0):** these facts were recorded for version 1.1.0, when the client was a Next.js app inside Electron. In 1.2.0 the client is a JavaFX desktop app (`client-fx/`) and the old client and Electron shell were removed. See [javafx-changes.md](javafx-changes.md) for what changed and the README for current test results.
+
+
 ## 1. Suite inventory
 
 Figures in the "Last recorded result" column are copied from `docs/testing.md` ("results of the last full run (2026-11-07, macOS, Docker Desktop)"). Only the two server suites were re-run for this pack (on 2026-11-08, see sections 3 and 4); the client, desktop and e2e figures are the recorded ones. The "static count" column was counted with `grep` on the sources.

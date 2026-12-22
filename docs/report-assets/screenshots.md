@@ -1,5 +1,8 @@
 # Screenshots
 
+> **Note (version 1.2.0):** these facts were recorded for version 1.1.0, when the client was a Next.js app inside Electron. In 1.2.0 the client is a JavaFX desktop app (`client-fx/`) and the old client and Electron shell were removed. See [javafx-changes.md](javafx-changes.md) for what changed and the README for current test results.
+
+
 Catalogue of `client/screenshots/final/` (21 files, produced by `client/scripts/capture-final.mjs`, api mode, demo backend, 1440 x 900) and `client/screenshots/e2e/` (41 files: 38 from the browser e2e `client/scripts/e2e.mjs`, 3 from the desktop e2e). Paths are relative to the repository root. CSV: [data/screenshots.csv](data/screenshots.csv).
 
 How the columns were derived: screen and role come from the capture script (final) and from the file names and the step list in `docs/testing.md` (e2e). Captions describe the step named by the file; **the image contents were not individually inspected for this catalogue**. The demo users (ana, hugo, carlos, marta) are the accounts of the `demo` profile (`docs/domain.md`); in the e2e, rui, sofia and marta are the three jury members named in the file names. The related UC is the UC-ID of [use-cases.md](use-cases.md).

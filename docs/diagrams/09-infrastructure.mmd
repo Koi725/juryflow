@@ -1,6 +1,6 @@
-flowchart LR
+flowchart TB
   subgraph PC["Windows PC"]
-    direction TB
+    direction LR
     Cfg["juryflow.properties<br/>mode, server-url, local.* settings"]
     App["JuryFlow desktop app<br/>JavaFX 21, jpackage installer<br/>bundled Java runtime"]
     LocalSrv["bundled server jar<br/>local mode only, 127.0.0.1"]
@@ -11,7 +11,7 @@ flowchart LR
   end
 
   subgraph Host["Server host (Docker)"]
-    direction TB
+    direction LR
     Nginx["nginx<br/>TLS + reverse proxy"]
     subgraph Compose["Docker Compose"]
       API["juryflow-server<br/>Java 21 + Spring Boot REST API<br/>non-root, 127.0.0.1:8080"]
@@ -22,7 +22,7 @@ flowchart LR
   end
 
   subgraph GH["GitHub"]
-    direction TB
+    direction LR
     Repo["Repository"]
     CI["GitHub Actions<br/>tests, Docker image build,<br/>Windows installer (jpackage)"]
   end
