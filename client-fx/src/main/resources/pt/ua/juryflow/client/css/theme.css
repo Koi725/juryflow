@@ -913,3 +913,25 @@
 .table-row-cell .table-cell {
     -fx-alignment: center-left;
 }
+
+/* ===== 1.2.1 polish: each section is owned by one branch; add rules only inside your own section. ===== */
+
+/* --- buttons and sidebar footer (fix/ui-buttons) --- */
+
+/* (keep this line) */
+
+/* --- navigation: back, breadcrumbs (fix/ui-navigation) --- */
+
+/* (keep this line) */
+
+/* --- search and admin lists (fix/ui-lists) --- */
+
+/* (keep this line) */
+
+/* --- tables, empty/loading/error states (fix/ui-tables) --- */
+
+/* (keep this line) */
+
+/* --- feedback: toasts, validation, focus (fix/ui-audit) --- */
+
+/* (keep this line) */
