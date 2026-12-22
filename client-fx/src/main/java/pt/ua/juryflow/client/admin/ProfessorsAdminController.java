@@ -21,6 +21,7 @@ import pt.ua.juryflow.client.common.model.UserResponse;
 import pt.ua.juryflow.client.common.ui.BaseController;
 import pt.ua.juryflow.client.common.ui.Dialogs;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
+import pt.ua.juryflow.client.common.ui.SearchBox;
 
 /** Professor accounts: create, grant or revoke the administrator right, deactivate. */
 public class ProfessorsAdminController extends BaseController {
@@ -38,7 +39,11 @@ public class ProfessorsAdminController extends BaseController {
     @FXML private TextField search;
     @FXML private TableView<UserResponse> table;
 
+    private static final String EMPTY_TITLE = "No professors yet";
+    private static final String EMPTY_BODY = "Create the first professor above.";
+
     private List<UserResponse> professors = List.of();
+    private SearchBox searchBox;
 
     @Override
     public void onShow(Object param) {
@@ -50,7 +55,10 @@ public class ProfessorsAdminController extends BaseController {
                 ScreenKit.column("Role", 120, u -> u.admin() ? "Administrator" : "Professor"),
                 ScreenKit.column("Status", 90, u -> u.active() ? "Active" : "Inactive"),
                 actions());
-        ScreenKit.placeholder(table, "No professors found", "Create the first professor above, or change your search.");
+        if (searchBox == null) {
+            searchBox = SearchBox.attach(search, q -> load());
+        }
+        ScreenKit.placeholder(table, EMPTY_TITLE, EMPTY_BODY);
         load();
     }
 
@@ -89,17 +97,20 @@ public class ProfessorsAdminController extends BaseController {
     }
 
     private void load() {
-        String q = search.getText();
-        run(() -> app.services().users().list(Role.PROFESSOR, null, q, 0, 100), page -> {
+        String q = searchBox.query();
+        run(() -> app.services().users().list(Role.PROFESSOR, null, q.isEmpty() ? null : q, 0, 100), page -> {
+            if (!searchBox.isCurrent(q)) {
+                return;
+            }
             professors = page.items();
+            searchBox.placeholder(table, q, EMPTY_TITLE, EMPTY_BODY);
             ScreenKit.fill(table, professors);
-            boolean empty = professors.isEmpty();
         });
     }
 
     @FXML
     private void onSearch() {
-        load();
+        searchBox.searchNow();
     }
 
     @FXML

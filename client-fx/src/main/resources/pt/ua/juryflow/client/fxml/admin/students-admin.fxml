@@ -95,7 +95,7 @@
         <HBox styleClass="toolbar">
             <Label text="All students" styleClass="card-title"/>
             <HBox HBox.hgrow="ALWAYS"/>
-            <TextField fx:id="search" promptText="Search by name, number or username" prefWidth="300" onAction="#onSearch"/>
+            <TextField fx:id="search" promptText="Search by name, number or username" prefWidth="300" accessibleText="Search"/>
             <Button text="Search" onAction="#onSearch" styleClass="button"/>
         </HBox>
         <TableView fx:id="studentsTable" fixedCellSize="44" prefHeight="360"/>

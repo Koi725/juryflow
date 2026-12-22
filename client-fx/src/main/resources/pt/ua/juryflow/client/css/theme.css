@@ -925,6 +925,28 @@
 /* (keep this line) */
 
 /* --- search and admin lists (fix/ui-lists) --- */
+.search-box > .search-field {
+    -fx-padding: 6 30 6 10;
+}
+
+.search-clear {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 0 8 0 8;
+    -fx-min-height: 0;
+    -fx-font-size: 15px;
+    -fx-text-fill: -jf-muted;
+}
+
+.search-clear:hover {
+    -fx-text-fill: -jf-ink;
+}
+
+.search-empty {
+    -fx-spacing: 4;
+}
+
 
 /* (keep this line) */
 

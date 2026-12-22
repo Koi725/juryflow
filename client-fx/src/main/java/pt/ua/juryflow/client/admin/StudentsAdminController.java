@@ -33,6 +33,7 @@ import pt.ua.juryflow.client.common.ui.BaseController;
 import pt.ua.juryflow.client.common.ui.Dialogs;
 import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
+import pt.ua.juryflow.client.common.ui.SearchBox;
 
 /** Students: register, enrol in an edition, and the Excel import with a dry run before the real one. */
 public class StudentsAdminController extends BaseController {
@@ -71,6 +72,7 @@ public class StudentsAdminController extends BaseController {
     private List<UserResponse> shown = List.of();
     private ImportReport lastReport;
     private Path lastFile;
+    private SearchBox searchBox;
 
     @Override
     public void onShow(Object param) {
@@ -119,6 +121,12 @@ public class StudentsAdminController extends BaseController {
         ScreenKit.placeholder(enrolledTable, "Nobody is enrolled yet", "Enrol students from the list below, or import a class from Excel.");
         ScreenKit.placeholder(reportTable, "No report yet", "Run a dry run to see what the import would do.");
         ScreenKit.fill(enrolledTable, List.of());
+        if (searchBox == null) {
+            searchBox = SearchBox.attach(search, q -> {
+                page = 0;
+                loadStudents();
+            });
+        }
         page = 0;
         run(() -> app.services().editions().mine(), editions -> {
             editionPicker.setItems(FXCollections.observableArrayList(editions));
@@ -204,18 +212,21 @@ public class StudentsAdminController extends BaseController {
     }
 
     private void loadStudents() {
-        String q = search.getText();
-        run(() -> app.services().users().list(Role.STUDENT, null, q, page, SIZE), this::showStudents);
+        String q = searchBox.query();
+        int wanted = page;
+        run(() -> app.services().users().list(Role.STUDENT, null, q.isEmpty() ? null : q, wanted, SIZE), result -> {
+            if (searchBox.isCurrent(q)) {
+                showStudents(result, q);
+            }
+        });
     }
 
-    private void showStudents(PageResponse<UserResponse> result) {
+    private void showStudents(PageResponse<UserResponse> result, String q) {
         shown = result.items();
         page = result.page();
         totalPages = Math.max(1, result.totalPages());
+        searchBox.placeholder(studentsTable, q, "No students yet", "Register the first student above, or import a class from Excel.");
         ScreenKit.fill(studentsTable, shown);
-        String q = search.getText();
-        ScreenKit.placeholder(studentsTable, "No students found",
-                q == null || q.isBlank() ? "Register the first student above, or import a class from Excel." : "No student matches your search.");
         pageLabel.setText("Page " + (page + 1) + " of " + totalPages + "  ·  " + result.totalElements() + " students");
         previousButton.setDisable(page <= 0);
         nextButton.setDisable(page + 1 >= totalPages);
@@ -223,8 +234,7 @@ public class StudentsAdminController extends BaseController {
 
     @FXML
     private void onSearch() {
-        page = 0;
-        loadStudents();
+        searchBox.searchNow();
     }
 
     @FXML
