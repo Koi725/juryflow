@@ -1085,4 +1085,15 @@
 
 /* --- feedback: toasts, validation, focus (fix/ui-audit) --- */
 
+/* Success toasts read as a short, calm confirmation. */
+.banner-success {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.12), 12, 0, 0, 3);
+}
+
+/* Inline validation: a little space above the message, close to its field. */
+.field-error {
+    -fx-padding: 2 0 0 0;
+    -fx-font-weight: bold;
+}
+
 /* (keep this line) */

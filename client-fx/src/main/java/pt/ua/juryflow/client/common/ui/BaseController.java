@@ -16,11 +16,24 @@ public abstract class BaseController {
 
     protected AppContext app;
     private ScreenFrame frame;
+    /** A success message to show on the next screen that opens (set before navigating away). */
+    private static String carriedSuccess;
 
     /** Called by the ViewLoader before {@link #onShow}. */
     final void attach(AppContext context, ScreenFrame screenFrame) {
         this.app = context;
         this.frame = screenFrame;
+        if (carriedSuccess != null && !(this instanceof pt.ua.juryflow.client.shell.ShellController)) {
+            String text = carriedSuccess;
+            carriedSuccess = null;
+            // After onShow, which often clears old messages.
+            javafx.application.Platform.runLater(() -> screenFrame.show(MessageKind.SUCCESS, text));
+        }
+    }
+
+    /** Confirms a step on the screen the person is sent to next, when the current screen closes on success. */
+    protected void showSuccessOnNextScreen(String text) {
+        carriedSuccess = text;
     }
 
     /** Called each time the screen opens; {@code param} is what the caller passed to the navigator (often a project id). */

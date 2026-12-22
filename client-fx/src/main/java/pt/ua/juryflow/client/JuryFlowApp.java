@@ -29,6 +29,9 @@ import pt.ua.juryflow.client.local.StartupCoordinator;
 public class JuryFlowApp extends Application {
 
     public static final String THEME = "/pt/ua/juryflow/client/css/theme.css";
+    /** The smallest window every screen is laid out for (content scrolls below this). */
+    public static final double MIN_WIDTH = 1024;
+    public static final double MIN_HEIGHT = 700;
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
     @Override
@@ -38,8 +41,7 @@ public class JuryFlowApp extends Application {
         scene.setRoot(startup);
         stage.setTitle("JuryFlow");
         stage.getIcons().add(new Image(JuryFlowApp.class.getResourceAsStream("/pt/ua/juryflow/client/img/icon.png")));
-        stage.setMinWidth(1100);
-        stage.setMinHeight(700);
+        applyWindowLimits(stage);
         stage.setScene(scene);
         stage.show();
         connect(stage, scene, startup, getParameters().getRaw().toArray(String[]::new));
@@ -67,6 +69,12 @@ public class JuryFlowApp extends Application {
         task.setOnFailed(event -> startup.failed(task.getException().getMessage(),
                 () -> connect(stage, scene, startup, args), Platform::exit));
         TaskRunner.submit(task);
+    }
+
+    /** The window never shrinks below the size the screens are laid out for. */
+    public static void applyWindowLimits(Stage stage) {
+        stage.setMinWidth(MIN_WIDTH);
+        stage.setMinHeight(MIN_HEIGHT);
     }
 
     /** One scene for the whole app with the theme; the navigator swaps its root. */
