@@ -38,7 +38,7 @@
             <VBox styleClass="field">
                 <Label text="File (PDF or ZIP, up to 25 MB)" styleClass="field-label"/>
                 <HBox styleClass="actions">
-                    <Button fx:id="chooseButton" text="Choose file..." styleClass="button-ghost" onAction="#onChoose"/>
+                    <Button fx:id="chooseButton" text="Choose file..." styleClass="button" onAction="#onChoose"/>
                     <Label fx:id="fileName" text="No file chosen" styleClass="muted"/>
                 </HBox>
                 <Label fx:id="fileError" styleClass="field-error" managed="false" visible="false"/>

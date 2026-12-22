@@ -53,7 +53,7 @@
             </VBox>
             <HBox styleClass="actions">
                 <Button fx:id="editionSaveButton" text="Add edition" onAction="#onSaveEdition" styleClass="button-primary"/>
-                <Button fx:id="editionDeleteButton" text="Delete edition" onAction="#onDeleteEdition" styleClass="button-danger"/>
+                <Button fx:id="editionDeleteButton" text="Delete edition" onAction="#onDeleteEdition" styleClass="button-danger-outline"/>
                 <Button fx:id="editionNewButton" text="New edition" onAction="#onNewEdition" styleClass="button-ghost"/>
             </HBox>
         </VBox>
@@ -99,7 +99,7 @@
                     </GridPane>
                     <HBox styleClass="actions">
                         <Button fx:id="milestoneSaveButton" text="Add milestone" onAction="#onSaveMilestone" styleClass="button-primary"/>
-                        <Button fx:id="milestoneDeleteButton" text="Delete milestone" onAction="#onDeleteMilestone" styleClass="button-danger"/>
+                        <Button fx:id="milestoneDeleteButton" text="Delete milestone" onAction="#onDeleteMilestone" styleClass="button-danger-outline"/>
                         <Button text="New milestone" onAction="#onNewMilestone" styleClass="button-ghost"/>
                     </HBox>
                 </VBox>

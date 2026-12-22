@@ -25,8 +25,12 @@
             <VBox styleClass="sidebar-user">
                 <Label fx:id="userName" styleClass="user-name"/>
                 <Label fx:id="userRole" styleClass="user-role"/>
-                <Button fx:id="changePasswordButton" text="Change password" onAction="#onChangePassword" styleClass="sidebar-link"/>
-                <Button fx:id="signOutButton" text="Sign out" onAction="#onSignOut" styleClass="sidebar-link"/>
+                <Button fx:id="changePasswordButton" text="Change password" onAction="#onChangePassword" styleClass="sidebar-link" maxWidth="Infinity">
+                    <graphic><Region styleClass="sidebar-glyph, glyph-lock"/></graphic>
+                </Button>
+                <Button fx:id="signOutButton" text="Sign out" onAction="#onSignOut" styleClass="sidebar-link, sign-out" maxWidth="Infinity">
+                    <graphic><Region styleClass="sidebar-glyph, glyph-sign-out"/></graphic>
+                </Button>
             </VBox>
         </VBox>
     </left>

@@ -29,7 +29,7 @@
             <Label fx:id="fileInfo" wrapText="true"/>
             <Label fx:id="notes" styleClass="muted" wrapText="true"/>
             <HBox styleClass="actions">
-                <Button fx:id="downloadButton" text="Download" styleClass="button-ghost" onAction="#onDownload"/>
+                <Button fx:id="downloadButton" text="Download" styleClass="button" onAction="#onDownload"/>
                 <Button fx:id="acknowledgeButton" text="Acknowledge" styleClass="button-primary" onAction="#onAcknowledge"/>
                 <Button text="Back to the list" styleClass="button-ghost" onAction="#onBack"/>
             </HBox>
@@ -43,7 +43,7 @@
                 <Label text="3 to 1000 characters" styleClass="field-hint"/>
                 <Label fx:id="commentError" styleClass="field-error" managed="false" visible="false"/>
                 <HBox styleClass="actions">
-                    <Button fx:id="commentButton" text="Send comment" styleClass="button-ghost" onAction="#onComment"/>
+                    <Button fx:id="commentButton" text="Send comment" styleClass="button" onAction="#onComment"/>
                 </HBox>
             </VBox>
         </VBox>
