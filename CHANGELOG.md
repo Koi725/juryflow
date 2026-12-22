@@ -2,6 +2,12 @@
 
 All notable changes to JuryFlow. Versions follow `server/pom.xml` and `client-fx/pom.xml`, which are released together (before 1.2.0 the previous web client and desktop shell were versioned with them).
 
+## 1.2.1
+
+### Changed
+- UI polish of the JavaFX client: sidebar footer actions, one button hierarchy, back/forward navigation with clickable breadcrumbs, search that clears back to the full list, table empty, loading and error states, "Defence minutes" naming, confirmations and success messages.
+- Version 1.2.1 for the server and the client.
+
 ## 1.2.0
 
 ### Changed

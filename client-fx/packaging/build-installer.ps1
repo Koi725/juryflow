@@ -19,7 +19,7 @@ param(
     [switch]$SkipBuild
 )
 $ErrorActionPreference = 'Stop'
-$version = '1.2.0'
+$version = '1.2.1'
 $packaging = $PSScriptRoot
 $root = (Resolve-Path (Join-Path $packaging '..\..')).Path
 $work = Join-Path $root 'client-fx\target\packaging'

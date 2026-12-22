@@ -1,6 +1,6 @@
 # Packaging the JavaFX client
 
-Output: a standalone Windows installer (`JuryFlow-1.2.0.msi`) that contains the client, the server JAR and a Java runtime. PostgreSQL is the only thing the computer must provide (or the app connects to a server elsewhere).
+Output: a standalone Windows installer (`JuryFlow-1.2.1.msi`) that contains the client, the server JAR and a Java runtime. PostgreSQL is the only thing the computer must provide (or the app connects to a server elsewhere).
 
 | File | Purpose |
 |---|---|
@@ -25,8 +25,8 @@ Decision: msi, installed **per user** by default (`%LOCALAPPDATA%\JuryFlow`): no
 ## Install, uninstall, silent
 
 ```powershell
-msiexec /i JuryFlow-1.2.0.msi /qn /l*v install.log
-msiexec /x JuryFlow-1.2.0.msi /qn /l*v uninstall.log
+msiexec /i JuryFlow-1.2.1.msi /qn /l*v install.log
+msiexec /x JuryFlow-1.2.1.msi /qn /l*v uninstall.log
 ```
 
 ## Check an installation (`--smoke`)
@@ -34,7 +34,7 @@ msiexec /x JuryFlow-1.2.0.msi /qn /l*v uninstall.log
 `JuryFlowSmoke.exe` loads the configuration, starts the bundled server in local mode (or just contacts the server in remote mode), calls `/api/health`, stops the server and exits with 0 only when the status is UP:
 
 ```
-SMOKE OK: http://127.0.0.1:8080/api/health -> UP version=1.2.0
+SMOKE OK: http://127.0.0.1:8080/api/health -> UP version=1.2.1
 ```
 
 `JURYFLOW_CONFIG=<file>` selects another properties file. The "Windows installer" workflow does exactly this on `windows-latest` (install, smoke test, uninstall, check the folder is gone).

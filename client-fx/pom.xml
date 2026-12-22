@@ -6,7 +6,7 @@
 
     <groupId>pt.ua.juryflow</groupId>
     <artifactId>juryflow-client-fx</artifactId>
-    <version>1.2.0</version>
+    <version>1.2.1</version>
     <name>juryflow-client-fx</name>
     <description>JuryFlow - JavaFX desktop client</description>
 

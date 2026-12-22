@@ -8,7 +8,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
-version="1.2.0"
+version="1.2.1"
 work="$root/client-fx/target/packaging"
 out="$root/client-fx/target/installer"
 : "${JAVA_HOME:?set JAVA_HOME to a JDK 21}"
