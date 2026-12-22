@@ -90,11 +90,11 @@ public class ProfessorsAdminController extends BaseController {
 
     private void load() {
         String q = search.getText();
-        run(() -> app.services().users().list(Role.PROFESSOR, null, q, 0, 100), page -> {
+        load(table, () -> app.services().users().list(Role.PROFESSOR, null, q, 0, 100), page -> {
             professors = page.items();
             ScreenKit.fill(table, professors);
             boolean empty = professors.isEmpty();
-        });
+        }, this::load);
     }
 
     @FXML

@@ -2,7 +2,6 @@ package pt.ua.juryflow.client.common.ui;
 
 import java.math.BigDecimal;
 import java.util.function.Function;
-import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -43,11 +42,7 @@ public final class ScreenKit {
     }
 
     public static <T> TableColumn<T, String> column(String title, double width, Function<T, String> text) {
-        TableColumn<T, String> column = new TableColumn<>(title);
-        column.setPrefWidth(width);
-        column.setCellValueFactory(cell -> new SimpleStringProperty(text.apply(cell.getValue())));
-        column.setSortable(false);
-        return column;
+        return Tables.textColumn(title, width, text);
     }
 
     private static final double HEADER = 40;
@@ -70,12 +65,12 @@ public final class ScreenKit {
 
     /** The friendly text shown inside an empty table. */
     public static void placeholder(javafx.scene.control.TableView<?> table, String title, String body) {
-        table.setPlaceholder(emptyState(title, body));
+        Tables.empty(table, title, body);
     }
 
     /** The columns share the full width of the table (no empty strip on the right). */
     public static void fit(javafx.scene.control.TableView<?> table) {
-        table.setColumnResizePolicy(javafx.scene.control.TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        Tables.fit(table);
     }
 
     /** Dates typed and shown as yyyy-mm-dd, the way the API takes them. */

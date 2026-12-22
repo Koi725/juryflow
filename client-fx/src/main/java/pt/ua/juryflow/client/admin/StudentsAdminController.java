@@ -197,15 +197,15 @@ public class StudentsAdminController extends BaseController {
             ScreenKit.fill(enrolledTable, List.of());
             return;
         }
-        run(() -> app.services().editionAdmin().students(edition.id()), students -> {
+        load(enrolledTable, () -> app.services().editionAdmin().students(edition.id()), students -> {
             ScreenKit.fill(enrolledTable, students);
             editionHint.setText(students.size() + " students enrolled");
-        });
+        }, this::loadEnrolled);
     }
 
     private void loadStudents() {
         String q = search.getText();
-        run(() -> app.services().users().list(Role.STUDENT, null, q, page, SIZE), this::showStudents);
+        load(studentsTable, () -> app.services().users().list(Role.STUDENT, null, q, page, SIZE), this::showStudents, this::loadStudents);
     }
 
     private void showStudents(PageResponse<UserResponse> result) {

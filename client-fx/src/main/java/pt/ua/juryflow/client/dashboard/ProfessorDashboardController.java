@@ -12,6 +12,7 @@ import pt.ua.juryflow.client.common.model.WorkflowState;
 import pt.ua.juryflow.client.common.ui.BaseController;
 import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.Screen;
+import pt.ua.juryflow.client.common.ui.Tables;
 import pt.ua.juryflow.client.common.ui.StatusBadge;
 import pt.ua.juryflow.client.defence.model.DefenceWithProjectResponse;
 import pt.ua.juryflow.client.project.model.SupervisedProjectResponse;
@@ -108,6 +109,7 @@ public class ProfessorDashboardController extends BaseController {
                 p -> Ui.button(action, "button-ghost", () -> app.navigator().go(screen, p.id()))));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         Ui.fit(table);
+        Tables.onOpen(table, p -> app.navigator().go(screen, p.id()));
         target.getChildren().add(table);
     }
 
@@ -148,6 +150,7 @@ public class ProfessorDashboardController extends BaseController {
         }));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         Ui.fit(table);
+        Tables.onOpen(table, s -> app.navigator().go(Screen.PROJECT_STAFF, s.project().id()));
         supervised.getChildren().add(table);
     }
 
@@ -168,6 +171,7 @@ public class ProfessorDashboardController extends BaseController {
                 Ui.button("Open", "button-ghost", () -> app.navigator().go(Screen.PROJECT_STAFF, d.project().id()))));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         Ui.fit(table);
+        Tables.onOpen(table, d -> app.navigator().go(Screen.PROJECT_STAFF, d.project().id()));
         juries.getChildren().add(table);
     }
 

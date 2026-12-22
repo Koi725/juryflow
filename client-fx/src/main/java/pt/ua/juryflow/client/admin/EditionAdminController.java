@@ -188,14 +188,14 @@ public class EditionAdminController extends BaseController {
     // ---- courses ----
 
     private void loadCourses(Long keep) {
-        run(() -> app.services().editionAdmin().courses(), list -> {
+        load(coursesTable, () -> app.services().editionAdmin().courses(), list -> {
             courses = list;
             ScreenKit.fill(coursesTable, list);
             Long target = keep != null ? keep : list.isEmpty() ? null : list.get(0).id();
             if (target != null) {
                 list.stream().filter(c -> c.id().equals(target)).findFirst().ifPresent(c -> coursesTable.getSelectionModel().select(c));
             }
-        });
+        }, () -> loadCourses(keep));
     }
 
     private void selectCourse(CourseResponse selected) {
@@ -249,7 +249,7 @@ public class EditionAdminController extends BaseController {
 
     private void loadEditions(Long keep) {
         Long courseId = course.id();
-        run(() -> app.services().editionAdmin().editions(courseId), list -> {
+        load(editionsTable, () -> app.services().editionAdmin().editions(courseId), list -> {
             editions = list;
             ScreenKit.fill(editionsTable, list);
             Long target = keep != null ? keep : list.isEmpty() ? null : list.get(0).id();
@@ -258,7 +258,7 @@ public class EditionAdminController extends BaseController {
             } else {
                 onNewEdition();
             }
-        });
+        }, () -> loadEditions(keep));
     }
 
     private void selectEdition(EditionResponse selected) {
@@ -338,11 +338,11 @@ public class EditionAdminController extends BaseController {
 
     private void loadMilestones() {
         Long id = edition.id();
-        run(() -> app.services().milestones().list(id), list -> {
+        load(milestonesTable, () -> app.services().milestones().list(id), list -> {
             milestones = list;
             ScreenKit.fill(milestonesTable, list);
             onNewMilestone();
-        });
+        }, this::loadMilestones);
     }
 
     private void fillMilestone(MilestoneResponse m) {
