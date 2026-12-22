@@ -44,7 +44,7 @@ public final class ProjectPicker {
             }
             Button button = new Button(actionLabel);
             button.setId("open-" + projectId);
-            button.getStyleClass().add("button-primary");
+            button.getStyleClass().add("button");
             button.setOnAction(event -> open.accept(projectId));
             row.getChildren().add(button);
             target.getChildren().add(row);

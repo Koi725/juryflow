@@ -149,7 +149,7 @@
 
 .sidebar-user {
     -fx-spacing: 2;
-    -fx-padding: 14 8 0 8;
+    -fx-padding: 12 0 0 0;
     -fx-border-color: #1e293b transparent transparent transparent;
     -fx-border-width: 1 0 0 0;
 }
@@ -165,22 +165,42 @@
     -fx-padding: 0 0 8 0;
 }
 
-.sidebar-link {
+/* Footer actions: look like the menu items above them, not like form buttons. */
+.button.sidebar-link {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
     -fx-text-fill: -jf-sidebar-text;
-    -fx-padding: 4 0;
+    -fx-font-size: 13px;
+    -fx-font-weight: normal;
+    -fx-alignment: center-left;
+    -fx-padding: 7 12;
+    -fx-graphic-text-gap: 10;
     -fx-cursor: hand;
+    -fx-effect: null;
 }
 
-.sidebar-link:hover {
+.button.sidebar-link:hover {
+    -fx-background-color: -jf-sidebar-hover;
+    -fx-border-color: transparent;
     -fx-text-fill: white;
-    -fx-underline: true;
 }
 
-.sidebar-link:focused {
+.button.sidebar-link:armed {
+    -fx-background-color: #334155;
     -fx-text-fill: white;
-    -fx-underline: true;
+}
+
+.button.sidebar-link:focused {
+    -fx-border-color: transparent;
+    -fx-text-fill: white;
+    -fx-effect: null;
+}
+
+.button.sidebar-link:focus-visible {
+    -fx-border-color: #a5b4fc;
 }
 
 .topbar {
@@ -448,14 +468,20 @@
 }
 
 /* ---------- Buttons ---------- */
+/* One hierarchy: .button-primary (filled, one per screen or section), .button (outlined secondary),
+   .button-ghost (text / tertiary). .button-danger is the filled destructive primary,
+   .button-danger-outline the destructive secondary. Same height, padding, radius and focus ring for all. */
 
 .button {
     -fx-background-color: -jf-surface;
     -fx-border-color: -jf-line-strong;
+    -fx-border-width: 1;
     -fx-border-radius: 8;
     -fx-background-radius: 8;
     -fx-padding: 7 14;
+    -fx-min-height: 34px;
     -fx-text-fill: -jf-ink;
+    -fx-font-weight: normal;
     -fx-cursor: hand;
 }
 
@@ -464,13 +490,18 @@
     -fx-border-color: #94a3b8;
 }
 
+.button:armed {
+    -fx-background-color: -jf-neutral-soft;
+}
+
 .button:focused {
     -fx-border-color: -jf-focus;
-    -fx-border-width: 2;
+    -fx-effect: dropshadow(three-pass-box, rgba(99, 102, 241, 0.35), 4, 0.6, 0, 0);
 }
 
 .button:disabled {
     -fx-opacity: 0.5;
+    -fx-cursor: default;
 }
 
 .button-primary {
@@ -480,7 +511,7 @@
     -fx-font-weight: bold;
 }
 
-.button-primary:hover {
+.button-primary:hover, .button-primary:armed {
     -fx-background-color: -jf-accent-dark;
     -fx-border-color: -jf-accent-dark;
 }
@@ -496,8 +527,13 @@
     -fx-font-weight: bold;
 }
 
-.button-danger:hover {
+.button-danger:hover, .button-danger:armed {
     -fx-background-color: #991b1b;
+    -fx-border-color: #991b1b;
+}
+
+.button-danger:focused {
+    -fx-border-color: #7f1d1d;
 }
 
 .button-ghost {
@@ -506,9 +542,13 @@
     -fx-text-fill: -jf-accent-dark;
 }
 
-.button-ghost:hover, .button-ghost.active {
+.button-ghost:hover, .button-ghost:armed, .button-ghost.active {
     -fx-background-color: -jf-accent-soft;
     -fx-border-color: transparent;
+}
+
+.button-ghost:focused {
+    -fx-border-color: -jf-focus;
 }
 
 .hyperlink {
@@ -917,6 +957,62 @@
 /* ===== 1.2.1 polish: each section is owned by one branch; add rules only inside your own section. ===== */
 
 /* --- buttons and sidebar footer (fix/ui-buttons) --- */
+
+.button-danger-outline {
+    -fx-background-color: -jf-surface;
+    -fx-border-color: #fca5a5;
+    -fx-text-fill: -jf-danger;
+}
+
+.button-danger-outline:hover, .button-danger-outline:armed {
+    -fx-background-color: -jf-danger-soft;
+    -fx-border-color: -jf-danger;
+}
+
+.button-danger-outline:focused {
+    -fx-border-color: -jf-danger;
+}
+
+/* Sidebar footer: user labels share the menu items' left edge (12px). */
+.sidebar-user .user-name {
+    -fx-padding: 0 12;
+}
+
+.sidebar-user .user-role {
+    -fx-padding: 0 12 8 12;
+}
+
+.sidebar-glyph {
+    -fx-min-width: 14px;
+    -fx-pref-width: 14px;
+    -fx-max-width: 14px;
+    -fx-min-height: 14px;
+    -fx-pref-height: 14px;
+    -fx-max-height: 14px;
+    -fx-background-color: #94a3b8;
+}
+
+.glyph-lock {
+    -fx-shape: "M5 11h14v10H5z M7 11V8a5 5 0 0 1 10 0v3h-2.5V8a2.5 2.5 0 0 0-5 0v3z";
+}
+
+.glyph-sign-out {
+    -fx-shape: "M3 3h9v2.5H5.5v13H12V21H3z M15 7l5 5-5 5v-3.5H9v-3h6z";
+}
+
+.button.sidebar-link:hover .sidebar-glyph, .button.sidebar-link:focused .sidebar-glyph {
+    -fx-background-color: white;
+}
+
+/* Sign out stays calm: a muted red only when pointed at. */
+.button.sidebar-link.sign-out:hover, .button.sidebar-link.sign-out:armed {
+    -fx-text-fill: #fca5a5;
+    -fx-background-color: rgba(239, 68, 68, 0.12);
+}
+
+.button.sidebar-link.sign-out:hover .sidebar-glyph, .button.sidebar-link.sign-out:armed .sidebar-glyph {
+    -fx-background-color: #fca5a5;
+}
 
 /* (keep this line) */
 

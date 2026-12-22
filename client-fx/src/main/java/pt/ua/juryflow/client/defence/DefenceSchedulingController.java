@@ -199,7 +199,7 @@ public class DefenceSchedulingController extends BaseController {
             javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
             Button pick = new Button("Schedule");
             pick.setId("ready-" + project.id());
-            pick.getStyleClass().add("button-primary");
+            pick.getStyleClass().add("button");
             pick.setOnAction(e -> {
                 projectId = project.id();
                 overview.getSelectionModel().clearSelection();
