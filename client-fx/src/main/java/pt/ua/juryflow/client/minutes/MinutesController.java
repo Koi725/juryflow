@@ -159,7 +159,8 @@ public class MinutesController extends BaseController {
     private static <T> TableView<T> table() {
         TableView<T> table = new TableView<>();
         table.setFixedCellSize(38);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        pt.ua.juryflow.client.common.ui.Tables.fit(table);
+        pt.ua.juryflow.client.common.ui.Tables.showEmpty(table, "No entries yet.");
         return table;
     }
 

@@ -929,6 +929,17 @@
 /* (keep this line) */
 
 /* --- tables, empty/loading/error states (fix/ui-tables) --- */
+.table-state-loading,
+.table-state-error {
+    -fx-alignment: center;
+    -fx-spacing: 8;
+}
+.table-state-error .error-text {
+    -fx-text-fill: -jf-danger;
+}
+.table-openable .table-row-cell:filled {
+    -fx-cursor: hand;
+}
 
 /* (keep this line) */
 

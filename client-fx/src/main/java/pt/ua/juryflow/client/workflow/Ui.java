@@ -62,11 +62,7 @@ public final class Ui {
     }
 
     public static <S> TableColumn<S, String> textColumn(String title, double width, Function<S, String> value) {
-        TableColumn<S, String> column = new TableColumn<>(title);
-        column.setPrefWidth(width);
-        column.setSortable(false);
-        column.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(value.apply(cell.getValue())));
-        return column;
+        return pt.ua.juryflow.client.common.ui.Tables.textColumn(title, width, value);
     }
 
     public static <S> TableColumn<S, S> nodeColumn(String title, double width, Function<S, Node> node) {
@@ -94,7 +90,10 @@ public final class Ui {
         table.setPrefHeight(height);
         table.setMinHeight(height);
         table.setMaxHeight(height);
-        table.setPlaceholder(new Label("Nothing to show yet."));
+        pt.ua.juryflow.client.common.ui.Tables.fit(table);
+        if (!table.getProperties().containsKey("tables.empty")) {
+            pt.ua.juryflow.client.common.ui.Tables.showEmpty(table, "Nothing to show yet.");
+        }
     }
 
     /** "Times in Europe/Lisbon": dates are shown in the computer's time zone. */

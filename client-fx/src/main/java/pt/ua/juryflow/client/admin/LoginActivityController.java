@@ -11,6 +11,7 @@ import pt.ua.juryflow.client.common.model.PageResponse;
 import pt.ua.juryflow.client.common.ui.BaseController;
 import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
+import pt.ua.juryflow.client.common.ui.Tables;
 
 /** Paged table of login attempts (admin). */
 public class LoginActivityController extends BaseController {
@@ -29,7 +30,7 @@ public class LoginActivityController extends BaseController {
     public void onShow(Object param) {
         ScreenKit.fit(table);
         table.getColumns().setAll(
-                ScreenKit.column("When", 180, a -> Formats.dateTime(a.at())),
+                Tables.dateTimeColumn("When", 180, LoginAuditResponse::at),
                 ScreenKit.column("Username", 200, LoginAuditResponse::username),
                 ScreenKit.column("Result", 120, a -> a.success() ? "Signed in" : "Failed"),
                 ScreenKit.column("Reason", 200, a -> a.failureReason() == null ? Formats.EMPTY : reason(a.failureReason())),
@@ -50,7 +51,7 @@ public class LoginActivityController extends BaseController {
     }
 
     private void load() {
-        run(() -> app.services().audit().logins(page, SIZE), this::render);
+        load(table, () -> app.services().audit().logins(page, SIZE), this::render, this::load);
     }
 
     private void render(PageResponse<LoginAuditResponse> result) {

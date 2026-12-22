@@ -56,6 +56,21 @@ public abstract class BaseController {
         TaskRunner.submit(task);
     }
 
+    /**
+     * Like {@link #run(Callable, Consumer)} for a table's rows: the table shows "Loading…" meanwhile and, on failure,
+     * the message with a Retry button that calls {@code retry}.
+     */
+    protected <T> void load(javafx.scene.control.TableView<?> table, Callable<T> work, Consumer<T> onSuccess, Runnable retry) {
+        Tables.showLoading(table);
+        run(work, value -> {
+            Tables.showLoaded(table);
+            onSuccess.accept(value);
+        }, error -> {
+            Tables.showError(table, ErrorMessages.friendly(error), retry);
+            showError(error);
+        });
+    }
+
     protected void showError(ApiException error) {
         frame.show(MessageKind.ERROR, ErrorMessages.friendly(error));
     }

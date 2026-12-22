@@ -29,6 +29,7 @@ import pt.ua.juryflow.client.common.model.UserResponse;
 import pt.ua.juryflow.client.common.ui.BaseController;
 import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
+import pt.ua.juryflow.client.common.ui.Tables;
 import pt.ua.juryflow.client.defence.model.DefenceResponse;
 import pt.ua.juryflow.client.defence.model.DefenceValidation;
 import pt.ua.juryflow.client.defence.model.DefenceWithProjectResponse;
@@ -93,7 +94,7 @@ public class DefenceSchedulingController extends BaseController {
 
     private void setupOverview() {
         overview.getColumns().setAll(
-                ScreenKit.column("Date", 170, d -> Formats.dateTime(d.defence().startsAt())),
+                Tables.dateTimeColumn("Date", 170, d -> d.defence().startsAt()),
                 ScreenKit.column("Project", 280, d -> d.project() == null ? "Project " + d.defence().projectId() : d.project().theme()),
                 ScreenKit.column("Room", 120, d -> d.defence().room()),
                 ScreenKit.column("Jury", 320, d -> d.defence().jury().stream().map(PersonRef::fullName).collect(Collectors.joining(", "))),
@@ -138,7 +139,7 @@ public class DefenceSchedulingController extends BaseController {
     }
 
     private void load() {
-        run(() -> {
+        load(overview, () -> {
             List<UserResponse> list = app.services().professors().listActive();
             List<DefenceWithProjectResponse> all = app.services().defences().all();
             DefenceResponse current = projectId == null ? null : app.services().defences().get(projectId).orElse(null);
@@ -182,7 +183,7 @@ public class DefenceSchedulingController extends BaseController {
             } else {
                 ScreenKit.setShown(formCard, false);
             }
-        });
+        }, this::load);
     }
 
     private void showReady(List<ProjectResponse> ready) {
