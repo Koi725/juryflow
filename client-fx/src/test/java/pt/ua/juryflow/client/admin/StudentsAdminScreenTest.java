@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -104,5 +105,56 @@ class StudentsAdminScreenTest {
         assertThat(robot.lookup("#passwordError").queryAs(Label.class).getText()).isEqualTo("8 to 72 characters");
         assertThat(stub.requests().stream().filter(r -> r.method().equals("POST"))).isEmpty();
         robot.interact(() -> harness.snapshot("students-admin"));
+    }
+
+    private static final String ALL_STUDENTS = "{\"items\":[" + STUDENT + "," + STUDENT.replace("\"id\":9", "\"id\":10").replace("ana", "rui")
+            + "],\"page\":0,\"size\":15,\"totalElements\":2,\"totalPages\":1}";
+    private static final String ONE_STUDENT = "{\"items\":[" + STUDENT + "],\"page\":0,\"size\":15,\"totalElements\":1,\"totalPages\":1}";
+    private static final String NO_STUDENTS = "{\"items\":[],\"page\":0,\"size\":15,\"totalElements\":0,\"totalPages\":0}";
+
+    private int studentRows(FxRobot robot) {
+        return robot.lookup("#studentsTable").queryAs(TableView.class).getItems().size();
+    }
+
+    private void search(FxRobot robot, String text) {
+        robot.interact(() -> robot.lookup("#search").queryAs(TextField.class).setText(text));
+        settle(robot);
+    }
+
+    @Test
+    void searchNarrowsAndClearingRestoresTheFullList(FxRobot robot) {
+        stub.on("GET", "/api/users", 200, ALL_STUDENTS);
+        settle(robot);
+        robot.interact(() -> robot.lookup("#search").queryAs(TextField.class).fireEvent(new javafx.event.ActionEvent()));
+        settle(robot);
+        assertThat(studentRows(robot)).isEqualTo(2);
+        stub.on("GET", "/api/users", 200, ONE_STUDENT);
+        search(robot, "ana");
+        assertThat(studentRows(robot)).isEqualTo(1);
+        assertThat(stub.lastRequest().query()).contains("q=ana");
+        stub.on("GET", "/api/users", 200, ALL_STUDENTS);
+        search(robot, "");
+        assertThat(studentRows(robot)).isEqualTo(2);
+        assertThat(stub.lastRequest().query()).doesNotContain("q=");
+        stub.on("GET", "/api/users", 200, ONE_STUDENT);
+        search(robot, "ana");
+        stub.on("GET", "/api/users", 200, ALL_STUDENTS);
+        robot.interact(() -> robot.lookup("#searchClear").queryAs(Button.class).fire());
+        settle(robot);
+        assertThat(studentRows(robot)).isEqualTo(2);
+    }
+
+    @Test
+    void noResultsOffersClearSearch(FxRobot robot) {
+        settle(robot);
+        stub.on("GET", "/api/users", 200, NO_STUDENTS);
+        search(robot, "zzz");
+        assertThat(studentRows(robot)).isZero();
+        assertThat(robot.lookup("No results for 'zzz'").tryQuery()).isPresent();
+        stub.on("GET", "/api/users", 200, ALL_STUDENTS);
+        robot.interact(() -> robot.lookup("#clearSearch").queryAs(javafx.scene.control.Hyperlink.class).fire());
+        settle(robot);
+        assertThat(studentRows(robot)).isEqualTo(2);
+        assertThat(robot.lookup("#search").queryAs(TextField.class).getText()).isEmpty();
     }
 }

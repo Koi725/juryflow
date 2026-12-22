@@ -57,7 +57,7 @@
         <HBox styleClass="toolbar">
             <Label text="All professors" styleClass="card-title"/>
             <HBox HBox.hgrow="ALWAYS"/>
-            <TextField fx:id="search" promptText="Search by name, username or email" prefWidth="300" onAction="#onSearch"/>
+            <TextField fx:id="search" promptText="Search by name, username or email" prefWidth="300" accessibleText="Search"/>
             <Button text="Search" onAction="#onSearch" styleClass="button"/>
         </HBox>
         <TableView fx:id="table" fixedCellSize="44" prefHeight="360"/>

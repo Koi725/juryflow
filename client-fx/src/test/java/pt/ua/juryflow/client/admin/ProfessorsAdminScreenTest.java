@@ -3,6 +3,8 @@ package pt.ua.juryflow.client.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import javafx.scene.control.Button;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -68,5 +70,73 @@ class ProfessorsAdminScreenTest {
         robot.type(javafx.scene.input.KeyCode.ENTER);
         settle(robot);
         assertThat(robot.lookup("The last active administrator cannot be removed.").tryQuery()).isPresent();
+    }
+
+    private static final String ONE = "{\"items\":[" + prof(5, "Marta Silva", true) + "],\"page\":0,\"size\":100,\"totalElements\":1,\"totalPages\":1}";
+    private static final String ALL = "{\"items\":[" + prof(5, "Marta Silva", true) + "," + prof(6, "Paulo Reis", false) + "],\"page\":0,\"size\":100,\"totalElements\":2,\"totalPages\":1}";
+    private static final String NONE = "{\"items\":[],\"page\":0,\"size\":100,\"totalElements\":0,\"totalPages\":0}";
+
+    private int rows(FxRobot robot) {
+        return robot.lookup("#table").queryAs(TableView.class).getItems().size();
+    }
+
+    private void type(FxRobot robot, String text) {
+        robot.interact(() -> robot.lookup("#search").queryAs(TextField.class).setText(text));
+        settle(robot);
+    }
+
+    @Test
+    void searchNarrowsAndEmptyingTheFieldRestoresTheFullList(FxRobot robot) {
+        settle(robot);
+        assertThat(rows(robot)).isEqualTo(2);
+        stub.on("GET", "/api/users", 200, ONE);
+        type(robot, "Marta");
+        assertThat(rows(robot)).isEqualTo(1);
+        assertThat(stub.lastRequest().query()).contains("q=Marta");
+        stub.on("GET", "/api/users", 200, ALL);
+        type(robot, "");
+        assertThat(rows(robot)).isEqualTo(2);
+        assertThat(stub.lastRequest().query()).doesNotContain("q=");
+    }
+
+    @Test
+    void enterSearchesAndClearButtonRestoresTheFullList(FxRobot robot) {
+        settle(robot);
+        assertThat(robot.lookup("#searchClear").queryAs(Button.class).isVisible()).isFalse();
+        stub.on("GET", "/api/users", 200, ONE);
+        robot.clickOn("#search").write("Marta").type(javafx.scene.input.KeyCode.ENTER);
+        settle(robot);
+        assertThat(rows(robot)).isEqualTo(1);
+        assertThat(robot.lookup("#searchClear").queryAs(Button.class).isVisible()).isTrue();
+        stub.on("GET", "/api/users", 200, ALL);
+        robot.clickOn("#searchClear");
+        settle(robot);
+        assertThat(rows(robot)).isEqualTo(2);
+        assertThat(robot.lookup("#search").queryAs(TextField.class).getText()).isEmpty();
+        assertThat(robot.lookup("#searchClear").queryAs(Button.class).isVisible()).isFalse();
+    }
+
+    @Test
+    void noResultsOffersClearSearch(FxRobot robot) {
+        settle(robot);
+        stub.on("GET", "/api/users", 200, NONE);
+        type(robot, "zzz");
+        assertThat(rows(robot)).isZero();
+        assertThat(robot.lookup("No results for 'zzz'").tryQuery()).isPresent();
+        stub.on("GET", "/api/users", 200, ALL);
+        robot.clickOn("#clearSearch");
+        settle(robot);
+        assertThat(rows(robot)).isEqualTo(2);
+        assertThat(robot.lookup("No results for 'zzz'").tryQuery()).isEmpty();
+    }
+
+    @Test
+    void emptyListWithoutSearchKeepsTheNormalEmptyState(FxRobot robot) {
+        settle(robot);
+        stub.on("GET", "/api/users", 200, NONE);
+        type(robot, "x");
+        type(robot, "");
+        assertThat(robot.lookup("No professors yet").tryQuery()).isPresent();
+        assertThat(robot.lookup("#clearSearch").tryQuery()).isEmpty();
     }
 }
