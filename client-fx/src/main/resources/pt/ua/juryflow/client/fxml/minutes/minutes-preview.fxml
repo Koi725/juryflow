@@ -10,7 +10,7 @@
     <VBox styleClass="page-header">
         <Label text="Defence minutes" styleClass="page-title"/>
         <Label styleClass="page-subtitle" wrapText="true"
-               text="A preview of the minutes. They are a draft until every jury member has submitted; then they become the official record."/>
+               text="Official record of each defence: attendance, time used and final grades. Becomes official when all jury members submit."/>
     </VBox>
 
     <VBox fx:id="pickerBox" styleClass="pick-list" managed="false" visible="false"/>

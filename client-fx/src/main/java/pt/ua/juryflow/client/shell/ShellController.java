@@ -10,11 +10,18 @@ import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
@@ -25,11 +32,18 @@ import pt.ua.juryflow.client.common.ui.Screen;
 import pt.ua.juryflow.client.common.ui.ScreenFrame;
 import pt.ua.juryflow.client.help.HelpPanel;
 
-/** The frame around every screen: menu by role, top bar with the server connection, the help panel (F1). */
+/**
+ * The frame around every screen: menu by role, top bar with Back, the breadcrumb and the server connection,
+ * the help panel (F1). Back: Cmd/Ctrl+[ or Alt+Left; Forward: Cmd/Ctrl+] or Alt+Right.
+ */
 public class ShellController extends BaseController {
 
     private static final String SHORTCUT_KEY = ShellController.class.getName() + ".shortcuts";
     private static final Duration HEALTH_PERIOD = Duration.seconds(30);
+    private static final KeyCombination BACK_SHORTCUT = new KeyCodeCombination(KeyCode.OPEN_BRACKET, KeyCombination.SHORTCUT_DOWN);
+    private static final KeyCombination BACK_ALT = new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN);
+    private static final KeyCombination FORWARD_SHORTCUT = new KeyCodeCombination(KeyCode.CLOSE_BRACKET, KeyCombination.SHORTCUT_DOWN);
+    private static final KeyCombination FORWARD_ALT = new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN);
 
     @FXML
     private VBox menu;
@@ -38,7 +52,9 @@ public class ShellController extends BaseController {
     @FXML
     private Label userRole;
     @FXML
-    private Label breadcrumb;
+    private Button backButton;
+    @FXML
+    private HBox breadcrumb;
     @FXML
     private Label connection;
     @FXML
@@ -61,19 +77,93 @@ public class ShellController extends BaseController {
         buildMenu();
         setHelpVisible(false);
         helpButton.setOnAction(e -> setHelpVisible(!helpPanel.isVisible()));
+        backButton.setOnAction(e -> app.navigator().back());
+        showBack(false);
         content.sceneProperty().addListener((obs, old, scene) -> installShortcuts(scene));
         installShortcuts(content.getScene());
         startHealthChecks();
     }
 
-    /** Puts a loaded screen in the content area and marks it in the menu. */
-    public void showScreen(Screen screen, ScreenFrame view) {
+    /** Puts a loaded screen in the content area, marks it in the menu and updates Back and the breadcrumb. */
+    public void showScreen(Screen screen, Object param, ScreenFrame view) {
         shown = screen;
         content.getChildren().setAll(view);
-        breadcrumb.setText(screen.breadcrumbGroup() + "  /  " + screen.title());
+        boolean detail = screen.isDetail(param);
+        buildBreadcrumb(screen, detail);
         ToggleButton item = menuItems.get(screen);
+        if (item == null && screen.parent() != null) {
+            item = menuItems.get(screen.parent());
+        }
+        // A screen with no menu entry and no parent in the menu (Change password) leaves nothing selected.
         menuGroup.selectToggle(item);
+        showBack(app.navigator().canGoBack());
+        if (detail) {
+            addBackToList(view, screen.parent());
+        }
         helpPanel.show(screen);
+    }
+
+    private void showBack(boolean visible) {
+        backButton.setVisible(visible);
+        backButton.setManaged(visible);
+    }
+
+    /** Group (a link to its first list page) / [parent list] / current page (plain text). */
+    private void buildBreadcrumb(Screen screen, boolean detail) {
+        breadcrumb.getChildren().clear();
+        String group = screen.breadcrumbGroup();
+        Screen groupHome = groupHome(group);
+        breadcrumb.getChildren().add(groupHome == null ? crumbText(group) : crumbLink(group, groupHome, "crumb-group"));
+        if (detail) {
+            Screen parent = screen.parent();
+            breadcrumb.getChildren().addAll(separator(), crumbLink(parent.listName(), parent, "crumb-parent"));
+        }
+        Label current = crumbText(screen.title());
+        current.getStyleClass().add("crumb-current");
+        breadcrumb.getChildren().addAll(separator(), current);
+    }
+
+    /** The first menu screen of a group the person may open, or null. */
+    private Screen groupHome(String group) {
+        return menuItems.keySet().stream().filter(s -> s.menuGroup().equals(group)).findFirst().orElse(null);
+    }
+
+    private Hyperlink crumbLink(String text, Screen target, String id) {
+        Hyperlink link = new Hyperlink(text);
+        link.setId(id);
+        link.getStyleClass().add("crumb-link");
+        link.setOnAction(e -> app.navigator().go(target, null));
+        return link;
+    }
+
+    private static Label crumbText(String text) {
+        Label label = new Label(text);
+        label.getStyleClass().add("crumb");
+        return label;
+    }
+
+    private static Label separator() {
+        Label label = new Label("/");
+        label.getStyleClass().add("crumb-separator");
+        return label;
+    }
+
+    /** "← Back to <list>" at the top of the page header of a detail page. */
+    private void addBackToList(ScreenFrame view, Screen parent) {
+        Hyperlink link = new Hyperlink("\u2190 Back to " + parent.listName());
+        link.setId("backToList");
+        link.getStyleClass().add("back-to-list");
+        link.setOnAction(e -> app.navigator().go(parent, null));
+        Node page = view.getChildren().get(0);
+        if (page instanceof ScrollPane scroll) {
+            page = scroll.getContent();
+        }
+        Node header = page == null ? null : page.lookup(".page-header");
+        if (header instanceof Pane pane) {
+            pane.getChildren().add(0, link);
+        } else if (page instanceof Pane pane) {
+            pane.getChildren().add(0, link);
+        }
     }
 
     @FXML
@@ -148,10 +238,21 @@ public class ShellController extends BaseController {
             } else if (event.getCode() == KeyCode.ESCAPE && helpPanel.isVisible()) {
                 setHelpVisible(false);
                 event.consume();
+            } else if (BACK_SHORTCUT.match(event) || BACK_ALT.match(event) && !inTextField(scene)) {
+                app.navigator().back();
+                event.consume();
+            } else if (FORWARD_SHORTCUT.match(event) || FORWARD_ALT.match(event) && !inTextField(scene)) {
+                app.navigator().forward();
+                event.consume();
             }
         };
         scene.addEventFilter(KeyEvent.KEY_PRESSED, filter);
         scene.getProperties().put(SHORTCUT_KEY, filter);
+    }
+
+    /** Alt+Left/Right move by word in text fields on macOS: leave them to the field. */
+    private static boolean inTextField(Scene scene) {
+        return scene.getFocusOwner() instanceof TextInputControl;
     }
 
     private void setHelpVisible(boolean visible) {
