@@ -194,7 +194,7 @@ class NeedsNowDashboardsTest {
     void adminButtonsOpenTheRightScreens(FxRobot robot) {
         adminData(false);
         adminUsers(page(student(true), 1));
-        Screen[] expected = {Screen.EDITION_ADMIN, Screen.STUDENTS_ADMIN, Screen.LOGIN_ACTIVITY};
+        Screen[] expected = {Screen.STUDENTS_ADMIN, Screen.STUDENTS_ADMIN, Screen.LOGIN_ACTIVITY};
         String[] buttons = {"Enrol students", "Open students", "See login activity"};
         for (int i = 0; i < buttons.length; i++) {
             openAs(robot, adminUser(), Screen.ADMIN_DASHBOARD);

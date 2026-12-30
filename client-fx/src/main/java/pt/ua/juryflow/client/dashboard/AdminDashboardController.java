@@ -91,7 +91,7 @@ public class AdminDashboardController extends BaseController {
         }
         for (EditionResponse edition : loaded.emptyEditions()) {
             items.add(new NeedsNow.Item("No students enrolled", edition.label(),
-                    "Enrol students", Screen.EDITION_ADMIN, null));
+                    "Enrol students", Screen.STUDENTS_ADMIN, null));
         }
         if (loaded.professors() == 0) {
             items.add(new NeedsNow.Item("No active professor", "Add the professors who evaluate and supervise.",
