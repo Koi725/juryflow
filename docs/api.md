@@ -76,6 +76,16 @@ No other actuator or management endpoint exists; `/actuator/**` needs a token an
 
 Rows are kept for `AUDIT_RETENTION_DAYS` days (default 365) and then deleted by a daily job, so the list reaches back at most that far. Every attempt on `POST /api/auth/login` is recorded: success, wrong password, unknown user, inactive user, and attempts blocked by the rate limiter (`failureReason`: `WRONG_PASSWORD`, `UNKNOWN_USER`, `INACTIVE_USER`, `RATE_LIMITED`). `username` is what was typed (cut at 100 characters); `userId` is null when no such user exists or the attempt was blocked before the lookup. `address` is the client address from the trusted-proxy resolver. Passwords are never stored. Requests that fail validation (blank fields) are not attempts and leave no row.
 
+## Admin change log
+
+| Endpoint | Who | Request | Response |
+| --- | --- | --- | --- |
+| `GET /api/admin/audit/changes?personId=&kind=&from=&to=&page=0&size=20` | admin | all filters optional; `personId` is the admin who made the change; `kind` is one value from the list below; `from` and `to` are ISO-8601 instants (both inclusive, e.g. `2026-12-01T00:00:00Z`); `size` 1 to 100 | `{items:[{id, actorId, actorUsername, kind, targetType, targetId\|null, targetLabel\|null, summary, at}], page, size, totalElements, totalPages}`, newest first; 400 for bad paging, an unknown `kind`, or `from` after `to`; 403 for anyone who is not an administrator |
+
+`kind`: `USER_CREATED`, `USER_DEACTIVATED`, `USER_REACTIVATED`, `ADMIN_GRANTED`, `ADMIN_REVOKED`, `PASSWORD_RESET`, `EDITION_CREATED`, `EDITION_UPDATED`, `EDITION_DELETED`, `MILESTONE_CHANGED`, `CRITERIA_CHANGED`, `ENROLMENT_CHANGED`, `STUDENT_IMPORT`.
+
+A record is written when a change by an administrator succeeds (a failed or rolled-back change leaves none). It says who (`actorId`, `actorUsername`), what (`kind`, `targetType`, `targetId`, `targetLabel`), when (`at`) and a short before/after `summary` (up to 500 characters; never a password or token). Records are read-only: the API has no endpoint to change or delete them, and the database refuses `UPDATE` and `DELETE` on the table. They are removed only by the same daily job and the same `AUDIT_RETENTION_DAYS` setting as the login audit above.
+
 ## Auth and account
 
 | Endpoint | Who | Request | Response |

@@ -23,24 +23,40 @@ class AuditRetentionJobTest {
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final AuthEventRepository repository = mock(AuthEventRepository.class);
 
+    private final AdminChangeRepository changeRepository = mock(AdminChangeRepository.class);
+
     @Test
     void deletesRowsOlderThanTheRetentionPeriodAfterSwitchingOnThePurgeSetting() {
         when(repository.deleteOlderThan(Instant.parse("2025-11-08T10:00:00Z"))).thenReturn(7);
 
-        int removed = new AuditRetentionJob(repository, new AuditProperties(365), clock).purge();
+        int removed = new AuditRetentionJob(repository, changeRepository, new AuditProperties(365), clock).purge();
 
         assertThat(removed).isEqualTo(7);
-        InOrder order = inOrder(repository);
+        InOrder order = inOrder(repository, changeRepository);
         order.verify(repository).allowPurgeInThisTransaction();
         order.verify(repository).deleteOlderThan(Instant.parse("2025-11-08T10:00:00Z"));
+        order.verify(changeRepository).deleteOlderThan(Instant.parse("2025-11-08T10:00:00Z"));
+    }
+
+    @Test
+    void alsoDeletesOldAdminChangesWithTheSameCutoffAndCountsBothTables() {
+        when(repository.deleteOlderThan(Instant.parse("2025-11-08T10:00:00Z"))).thenReturn(3);
+        when(changeRepository.deleteOlderThan(Instant.parse("2025-11-08T10:00:00Z"))).thenReturn(4);
+
+        int removed = new AuditRetentionJob(repository, changeRepository, new AuditProperties(365), clock).purge();
+
+        assertThat(removed).isEqualTo(7);
+        verify(changeRepository).deleteOlderThan(Instant.parse("2025-11-08T10:00:00Z"));
     }
 
     @Test
     void theCutoffFollowsTheConfiguredNumberOfDays() {
-        new AuditRetentionJob(repository, new AuditProperties(30), clock).purge();
+        new AuditRetentionJob(repository, changeRepository, new AuditProperties(30), clock).purge();
 
         verify(repository).deleteOlderThan(Instant.parse("2026-10-09T10:00:00Z"));
+        verify(changeRepository).deleteOlderThan(Instant.parse("2026-10-09T10:00:00Z"));
         verify(repository, never()).deleteOlderThan(Instant.parse("2025-11-08T10:00:00Z"));
+        verify(changeRepository, never()).deleteOlderThan(Instant.parse("2025-11-08T10:00:00Z"));
     }
 
     @Test
