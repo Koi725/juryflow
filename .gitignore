@@ -30,3 +30,6 @@ backups/
 .demo/
 delivery/
 coverage/
+
+# leadcrew offline check (local Maven repo)
+.m2/

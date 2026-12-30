@@ -1,0 +1,25 @@
+{
+  "setup": null,
+  "gates": [
+    {
+      "id": "verify",
+      "command": ["bash", "scripts/check.sh"],
+      "timeoutSeconds": 900,
+      "localServers": true
+    }
+  ],
+  "models": { "lead": "opus", "worker": "sonnet" },
+  "providers": { "lead": "claude-code", "worker": "claude-code" },
+  "protectedPaths": [
+    "server/pom.xml",
+    "client-fx/pom.xml",
+    "server/.mvn",
+    "client-fx/.mvn",
+    "server/mvnw",
+    "server/mvnw.cmd",
+    "client-fx/mvnw",
+    "client-fx/mvnw.cmd",
+    "scripts/check.sh",
+    "leadcrew.config.json"
+  ]
+}
