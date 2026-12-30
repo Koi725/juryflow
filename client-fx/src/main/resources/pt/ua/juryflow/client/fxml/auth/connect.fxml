@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="pt.ua.juryflow.client.auth.ConnectController" styleClass="password-page">
+    <VBox styleClass="auth-card" maxHeight="-Infinity">
+        <fx:define>
+            <ToggleGroup fx:id="choice"/>
+        </fx:define>
+        <Label fx:id="title" text="Connect to JuryFlow" styleClass="page-title"/>
+        <Label text="Choose where JuryFlow keeps its data. You can change this later from the sign-in screen." styleClass="muted" wrapText="true"/>
+        <RadioButton fx:id="localChoice" text="On this computer" toggleGroup="$choice" selected="true" accessibleText="On this computer"/>
+        <Label text="JuryFlow starts its own server here. PostgreSQL must be installed on this computer." styleClass="muted" wrapText="true"/>
+        <RadioButton fx:id="serverChoice" text="On a server" toggleGroup="$choice" accessibleText="On a server"/>
+        <VBox fx:id="addressBox" styleClass="field" managed="false" visible="false">
+            <Label text="Server address" labelFor="$address" styleClass="field-label"/>
+            <TextField fx:id="address" promptText="https://juryflow.example.com" accessibleText="Server address" onAction="#onSave"/>
+            <Label fx:id="addressError" styleClass="field-error" wrapText="true" managed="false" visible="false"/>
+        </VBox>
+        <VBox fx:id="resultBox" styleClass="alert" managed="false" visible="false">
+            <Label fx:id="result" wrapText="true"/>
+        </VBox>
+        <HBox spacing="10">
+            <Button fx:id="testButton" text="Test connection" onAction="#onTest"/>
+            <Button fx:id="saveButton" text="Save and continue" defaultButton="true" onAction="#onSave" styleClass="button-primary"/>
+        </HBox>
+    </VBox>
+</StackPane>
