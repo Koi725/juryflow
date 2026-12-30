@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="pt.ua.juryflow.client.dashboard.AdminDashboardController" styleClass="screen">
+    <VBox styleClass="page-header">
+        <Label fx:id="title" text="Dashboard" styleClass="page-title"/>
+        <Label text="What needs you now, then the totals of the school year." styleClass="page-subtitle"/>
+    </VBox>
+
+    <VBox fx:id="needsNow"/>
+
+    <HBox fx:id="stats" spacing="14"/>
+</VBox>

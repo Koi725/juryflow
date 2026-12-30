@@ -7,7 +7,7 @@
       fx:controller="pt.ua.juryflow.client.dashboard.StudentDashboardController" styleClass="screen">
     <VBox styleClass="page-header">
         <Label fx:id="title" text="Dashboard" styleClass="page-title"/>
-        <Label text="Your project at a glance." styleClass="page-subtitle"/>
+        <Label text="What needs you now, then your project at a glance." styleClass="page-subtitle"/>
     </VBox>
     <VBox fx:id="content" spacing="18"/>
 </VBox>

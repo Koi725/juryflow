@@ -8,9 +8,11 @@
       fx:controller="pt.ua.juryflow.client.dashboard.ProfessorDashboardController" styleClass="screen">
     <VBox styleClass="page-header">
         <Label fx:id="title" text="Dashboard" styleClass="page-title"/>
-        <Label text="What needs your attention." styleClass="page-subtitle"/>
+        <Label text="What needs you now, then your projects and juries." styleClass="page-subtitle"/>
         <Label fx:id="zoneHint" styleClass="field-hint"/>
     </VBox>
+
+    <VBox fx:id="needsNow"/>
 
     <HBox fx:id="stats" spacing="14"/>
 

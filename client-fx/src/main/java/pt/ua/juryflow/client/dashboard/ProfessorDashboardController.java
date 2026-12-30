@@ -1,5 +1,6 @@
 package pt.ua.juryflow.client.dashboard;
 
+import java.util.ArrayList;
 import java.util.List;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -33,6 +34,8 @@ public class ProfessorDashboardController extends BaseController {
     @FXML
     private Label title;
     @FXML
+    private VBox needsNow;
+    @FXML
     private HBox stats;
     @FXML
     private VBox pending;
@@ -48,7 +51,7 @@ public class ProfessorDashboardController extends BaseController {
     @Override
     public void onShow(Object param) {
         zoneHint.setText(Ui.zoneHint().getText());
-        title.setText("Welcome, " + firstName(app.session().user().fullName()));
+        title.setText("Welcome, " + NeedsNow.firstName(app.session().user().fullName()));
         clearMessages();
         boolean admin = app.session().isAdmin();
         run(() -> new Loaded(
@@ -67,7 +70,32 @@ public class ProfessorDashboardController extends BaseController {
         }
     }
 
+    private void renderNeedsNow(Loaded loaded) {
+        List<NeedsNow.Item> items = new ArrayList<>();
+        for (ProjectResponse proposal : loaded.pending()) {
+            items.add(new NeedsNow.Item("Evaluate a proposal", proposal.theme(), "Review",
+                    Screen.PROPOSAL_REVIEW, proposal.id()));
+        }
+        for (SupervisedProjectResponse s : loaded.supervised()) {
+            if (s.awaitingReview() > 0) {
+                items.add(new NeedsNow.Item(NeedsNow.plural(s.awaitingReview(), "file", "files") + " to review",
+                        s.project().theme(), "Review files", Screen.DELIVERABLE_REVIEW, null));
+            }
+            if (s.needsDefence()) {
+                items.add(new NeedsNow.Item("Schedule the defence", s.project().theme(), "Schedule",
+                        Screen.DEFENCE_SCHEDULING, s.project().id()));
+            }
+        }
+        VBox whenEmpty = Ui.emptyState(NeedsNow.NOTHING,
+                "New proposals and files to review appear here. Meanwhile, open the deliverable reviews or compare editions.",
+                Ui.button("Open deliverable reviews", "button-primary",
+                        () -> app.navigator().go(Screen.DELIVERABLE_REVIEW, null)));
+        needsNow.getChildren().setAll(NeedsNow.card(items,
+                item -> app.navigator().go(item.screen(), item.param()), whenEmpty));
+    }
+
     private void render(Loaded loaded) {
+        renderNeedsNow(loaded);
         int awaiting = loaded.supervised().stream().mapToInt(SupervisedProjectResponse::awaitingReview).sum();
         long defences = loaded.supervised().stream().filter(SupervisedProjectResponse::needsDefence).count();
         stats.getChildren().setAll(
@@ -173,9 +201,5 @@ public class ProfessorDashboardController extends BaseController {
         Ui.fit(table);
         Tables.onOpen(table, d -> app.navigator().go(Screen.PROJECT_STAFF, d.project().id()));
         juries.getChildren().add(table);
-    }
-
-    private static String firstName(String fullName) {
-        return fullName == null || fullName.isBlank() ? "" : fullName.trim().split("\\s+")[0];
     }
 }

@@ -1,5 +1,6 @@
 package pt.ua.juryflow.client.dashboard;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import javafx.fxml.FXML;
@@ -27,7 +28,7 @@ public class StudentDashboardController extends BaseController {
 
     @Override
     public void onShow(Object param) {
-        title.setText("Welcome, " + firstName(app.session().user().fullName()));
+        title.setText("Welcome, " + NeedsNow.firstName(app.session().user().fullName()));
         clearMessages();
         run(() -> app.services().projects().mine(), this::render);
     }
@@ -47,35 +48,39 @@ public class StudentDashboardController extends BaseController {
                 Ui.label(StatusTexts.of(current.state()).description(), "muted"));
         next.getStyleClass().add("card-accent");
 
-        if (current.state() == WorkflowState.CHANGES_REQUESTED && current.reviewComment() != null) {
-            VBox alert = new VBox(Ui.label("Comment from the evaluator", "alert-title"), Ui.label(current.reviewComment()));
-            alert.getStyleClass().addAll("alert", "alert-warning");
-            content.getChildren().add(alert);
-        }
-
         HBox stats = new HBox(14,
                 Ui.stat(String.valueOf(current.members().size()), "Group members"),
                 Ui.stat(current.supervisor() == null ? Formats.EMPTY : current.supervisor().fullName(), "Supervisor"),
                 Ui.stat(Formats.date(current.updatedAt()), "Last update"));
 
-        HBox actions = new HBox(Ui.button("Open project", "button-primary",
+        HBox actions = new HBox(Ui.button("Open project", "button-ghost",
                 () -> app.navigator().go(Screen.PROJECT_DETAIL, null)));
         actions.getStyleClass().add("actions");
-        if (current.state() == WorkflowState.CHANGES_REQUESTED) {
-            actions.getChildren().add(Ui.button("Edit and resubmit", "button-ghost",
-                    () -> app.navigator().go(Screen.PROPOSAL_FORM, current.id())));
-        }
-        if (current.state() == WorkflowState.SUPERVISOR_ASSIGNED || current.state() == WorkflowState.IN_PROGRESS) {
-            actions.getChildren().add(Ui.button("Submit a deliverable", "button-ghost",
-                    () -> app.navigator().go(Screen.DELIVERABLE_SUBMISSION, null)));
-        }
         VBox project = Ui.card(null, head,
                 Ui.label("Group: " + names(current.members()), "muted"), actions);
-        content.getChildren().addAll(project, stats, next);
+        content.getChildren().addAll(needsNow(items(current)), project, stats, next);
+    }
+
+    /** What the student can do now for the project, most urgent first. */
+    private static List<NeedsNow.Item> items(ProjectResponse current) {
+        List<NeedsNow.Item> items = new ArrayList<>();
+        if (current.state() == WorkflowState.CHANGES_REQUESTED) {
+            items.add(new NeedsNow.Item("Change your proposal",
+                    current.reviewComment() == null ? "The evaluator asked for changes." : current.reviewComment(),
+                    "Edit and resubmit", Screen.PROPOSAL_FORM, current.id()));
+        }
+        if (current.state() == WorkflowState.SUPERVISOR_ASSIGNED || current.state() == WorkflowState.IN_PROGRESS) {
+            items.add(new NeedsNow.Item("Submit a deliverable", current.theme(),
+                    "Submit a deliverable", Screen.DELIVERABLE_SUBMISSION, null));
+        }
+        return items;
     }
 
     private void renderWithoutProject(List<ProjectResponse> mine) {
         boolean rejected = mine.stream().anyMatch(p -> p.state() == WorkflowState.REJECTED);
+        String detail = "Form a group of 2 to 5 students and send a proposal.";
+        content.getChildren().add(needsNow(List.of(new NeedsNow.Item("You have no project yet", detail,
+                "Propose a project", Screen.PROPOSAL_FORM, null))));
         if (rejected) {
             ProjectResponse last = mine.get(0);
             VBox alert = new VBox(Ui.label("Your last proposal was rejected", "alert-title"),
@@ -84,16 +89,16 @@ public class StudentDashboardController extends BaseController {
             alert.getStyleClass().addAll("alert", "alert-error");
             content.getChildren().add(alert);
         }
-        content.getChildren().add(Ui.emptyState("You have no project yet",
-                "Form a group of 2 to 5 students and send a proposal. The professors evaluate it and you are notified.",
-                Ui.button("Propose a project", "button-primary", () -> app.navigator().go(Screen.PROPOSAL_FORM, null))));
+    }
+
+    private VBox needsNow(List<NeedsNow.Item> items) {
+        VBox whenEmpty = Ui.emptyState(NeedsNow.NOTHING,
+                "Your supervisor or the evaluators act next and you are notified. Open your project to follow its progress.",
+                Ui.button("Open project", "button-primary", () -> app.navigator().go(Screen.PROJECT_DETAIL, null)));
+        return NeedsNow.card(items, item -> app.navigator().go(item.screen(), item.param()), whenEmpty);
     }
 
     private static String names(List<PersonRef> members) {
         return members.stream().map(PersonRef::fullName).collect(Collectors.joining(", "));
-    }
-
-    private static String firstName(String fullName) {
-        return fullName == null || fullName.isBlank() ? "" : fullName.trim().split("\\s+")[0];
     }
 }
