@@ -46,6 +46,11 @@ public class ScreenFrame extends StackPane {
     }
 
     public void show(MessageKind kind, String text) {
+        show(kind, text, null);
+    }
+
+    /** Like {@link #show(MessageKind, String)}; with {@code retry} the banner has a Retry button that closes it and runs it. */
+    public void show(MessageKind kind, String text, Runnable retry) {
         Label label = new Label(text);
         label.setWrapText(true);
         label.getStyleClass().add("banner-text");
@@ -53,7 +58,18 @@ public class ScreenFrame extends StackPane {
         label.setMaxWidth(Double.MAX_VALUE);
         Button close = new Button("Close");
         close.getStyleClass().add("banner-close");
-        HBox banner = new HBox(12, label, close);
+        HBox banner = new HBox(12, label);
+        if (retry != null) {
+            Button again = new Button("Retry");
+            again.setId("bannerRetry");
+            again.getStyleClass().add("banner-close");
+            again.setOnAction(e -> {
+                banners.getChildren().remove(banner);
+                retry.run();
+            });
+            banner.getChildren().add(again);
+        }
+        banner.getChildren().add(close);
         banner.setAlignment(Pos.CENTER_LEFT);
         banner.getStyleClass().addAll("banner", kind.styleClass());
         banner.setAccessibleText(text);

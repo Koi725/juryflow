@@ -66,7 +66,19 @@ public class Navigator {
     }
 
     public void goHome() {
-        go(session.isStudent() ? Screen.STUDENT_DASHBOARD : Screen.PROFESSOR_DASHBOARD, null);
+        go(homeScreen(session), null);
+    }
+
+    /** The dashboard a person lands on: students, administrators and professors each have their own. */
+    public static Screen homeScreen(Session who) {
+        if (who.isStudent()) {
+            return Screen.STUDENT_DASHBOARD;
+        }
+        return who.isAdmin() && viewExists(Screen.ADMIN_DASHBOARD) ? Screen.ADMIN_DASHBOARD : Screen.PROFESSOR_DASHBOARD;
+    }
+
+    private static boolean viewExists(Screen screen) {
+        return Navigator.class.getResource(screen.fxml()) != null;
     }
 
     /** Opens a shell screen; {@code param} goes to the controller's onShow (often a project id). */

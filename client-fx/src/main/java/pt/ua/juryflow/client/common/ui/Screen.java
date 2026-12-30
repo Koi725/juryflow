@@ -24,6 +24,7 @@ public enum Screen {
     MINUTES("minutes/minutes-preview", "Defence minutes", "minutesPreview", Audience.PROFESSOR, "Defences"),
     PROJECT_STAFF("project/project-detail", "Project", "projectDetailStaff", Audience.PROFESSOR, null),
 
+    ADMIN_DASHBOARD("dashboard/admin-dashboard", "Dashboard", "adminDashboard", Audience.ADMIN, "Administration"),
     EDITION_ADMIN("admin/edition-admin", "Editions", "editionAdmin", Audience.ADMIN, "Administration"),
     STUDENTS_ADMIN("admin/students-admin", "Students", "studentsAdmin", Audience.ADMIN, "Administration"),
     PROFESSORS_ADMIN("admin/professors-admin", "Professors", "professorsAdmin", Audience.ADMIN, "Administration"),

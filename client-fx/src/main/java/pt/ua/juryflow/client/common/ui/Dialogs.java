@@ -22,6 +22,26 @@ public final class Dialogs {
         return answer.isPresent() && answer.get() == confirm;
     }
 
+    public static final String UNSAVED_TITLE = "Leave without saving?";
+    public static final String UNSAVED_TEXT = "You have changes that are not saved. If you leave now, they are lost.";
+    public static final String SUBMIT_TITLE = "Submit for good?";
+    public static final String SUBMIT_TEXT = "Once submitted, this cannot be changed afterwards. Check it before you continue.";
+
+    /** Asks before leaving a form with unsaved changes; true when the person chose to leave. */
+    public static boolean confirmUnsaved(Window owner) {
+        return confirm(owner, UNSAVED_TITLE, UNSAVED_TEXT, "Leave");
+    }
+
+    /** Asks before a final submit; {@code what} reads like "your grades". True when confirmed. */
+    public static boolean confirmSubmit(Window owner, String what) {
+        return confirm(owner, SUBMIT_TITLE, submitText(what), "Submit");
+    }
+
+    /** The warning of {@link #confirmSubmit}: what is submitted and that it cannot be changed afterwards. */
+    public static String submitText(String what) {
+        return what == null || what.isBlank() ? SUBMIT_TEXT : "You are about to submit " + what + ". " + SUBMIT_TEXT;
+    }
+
     public static void info(Window owner, String title, String text) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION, text, ButtonType.OK);
         prepare(alert, owner, title);

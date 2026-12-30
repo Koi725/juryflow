@@ -42,7 +42,13 @@ public abstract class BaseController {
 
     /** Runs {@code work} in a background task with the loading overlay; errors show as a friendly banner. */
     protected <T> void run(Callable<T> work, Consumer<T> onSuccess) {
-        run(work, onSuccess, this::showError);
+        run(work, onSuccess, error -> showError(error, () -> run(work, onSuccess)));
+    }
+
+    /** True when trying the same call again can help: no connection, a server problem or a time-out. */
+    public static boolean isRetryable(ApiException error) {
+        int status = error.status();
+        return error.isNetwork() || status <= 0 || status >= 500 || status == 408;
     }
 
     protected <T> void run(Callable<T> work, Consumer<T> onSuccess, Consumer<ApiException> onError) {
@@ -86,6 +92,11 @@ public abstract class BaseController {
 
     protected void showError(ApiException error) {
         frame.show(MessageKind.ERROR, ErrorMessages.friendly(error));
+    }
+
+    /** The friendly message, with a Retry button that runs {@code retry} when trying again can help. */
+    protected void showError(ApiException error, Runnable retry) {
+        frame.show(MessageKind.ERROR, ErrorMessages.friendly(error), isRetryable(error) ? retry : null);
     }
 
     protected void showError(String text) {

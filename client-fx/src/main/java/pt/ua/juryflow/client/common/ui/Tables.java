@@ -68,6 +68,56 @@ public final class Tables {
         return column;
     }
 
+    /** A text column the person sorts by clicking its header: text ignoring case, numbers by value, a dash last. */
+    public static <T> TableColumn<T, String> sortableColumn(String title, double prefWidth, Function<T, String> text) {
+        TableColumn<T, String> column = textColumn(title, prefWidth, text);
+        column.setSortable(true);
+        column.setComparator(Tables::compareText);
+        return column;
+    }
+
+    /** A date column that sorts by time, not by the shown text; rows without a date come first. */
+    public static <T> TableColumn<T, String> sortableDateTimeColumn(String title, double prefWidth, Function<T, Instant> instant) {
+        TableColumn<T, String> column = textColumn(title, prefWidth, row -> Formats.dateTime(instant.apply(row)));
+        column.setSortable(true);
+        column.setComparator((a, b) -> Formats.dateTimeOrder(a).compareTo(Formats.dateTimeOrder(b)));
+        return column;
+    }
+
+    /** Orders shown cell text: numbers by value, other text ignoring case, the dash after everything. */
+    static int compareText(String a, String b) {
+        boolean aEmpty = a == null || a.isBlank() || Formats.EMPTY.equals(a);
+        boolean bEmpty = b == null || b.isBlank() || Formats.EMPTY.equals(b);
+        if (aEmpty || bEmpty) {
+            return aEmpty == bEmpty ? 0 : aEmpty ? 1 : -1;
+        }
+        try {
+            return new java.math.BigDecimal(a.trim()).compareTo(new java.math.BigDecimal(b.trim()));
+        } catch (NumberFormatException e) {
+            return a.compareToIgnoreCase(b);
+        }
+    }
+
+    /** Sorts the table by one column now, as a click on its header does. */
+    public static <T> void sortBy(TableView<T> table, TableColumn<T, ?> column, boolean ascending) {
+        column.setSortType(ascending ? TableColumn.SortType.ASCENDING : TableColumn.SortType.DESCENDING);
+        table.getSortOrder().setAll(java.util.List.of(column));
+        table.sort();
+    }
+
+    /** The text of the table's current placeholder (the title of an empty state), or null when it is not a text. */
+    public static String emptyText(TableView<?> table) {
+        Node placeholder = table.getPlaceholder();
+        if (placeholder instanceof Label label) {
+            return label.getText();
+        }
+        if (placeholder instanceof VBox box) {
+            return box.getChildren().stream().filter(Label.class::isInstance).map(n -> ((Label) n).getText())
+                    .collect(java.util.stream.Collectors.joining(" "));
+        }
+        return null;
+    }
+
     /** A text column for an instant, in the app-wide {@link Formats#dateTime(Instant)} format. */
     public static <T> TableColumn<T, String> dateTimeColumn(String title, double prefWidth, Function<T, Instant> instant) {
         return textColumn(title, prefWidth, row -> Formats.dateTime(instant.apply(row)));

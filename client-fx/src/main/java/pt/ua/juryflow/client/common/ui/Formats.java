@@ -21,6 +21,20 @@ public final class Formats {
         return instant == null ? EMPTY : DATE_TIME.format(instant.atZone(ZoneId.systemDefault()));
     }
 
+    /** "30 Dec 2026, 14:00" in the given zone. */
+    public static String dateTime(Instant instant, ZoneId zone) {
+        return instant == null ? EMPTY : DATE_TIME.format(instant.atZone(zone));
+    }
+
+    /** A sortable value for text made by {@link #dateTime}: the time it shows, or the earliest for a dash. */
+    public static java.time.LocalDateTime dateTimeOrder(String shown) {
+        try {
+            return java.time.LocalDateTime.parse(shown, DATE_TIME);
+        } catch (RuntimeException e) {
+            return java.time.LocalDateTime.MIN;
+        }
+    }
+
     public static String date(Instant instant) {
         return instant == null ? EMPTY : DATE.format(instant.atZone(ZoneId.systemDefault()));
     }
