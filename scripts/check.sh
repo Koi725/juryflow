@@ -22,7 +22,9 @@ if [ -n "${JAVA_HOME:-}" ]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 # The sandbox may not let us write the real home folder; JavaFX caches native libraries under user.home.
 USER_HOME="${HOME:-$TMPDIR}"
 if [ ! -w "$USER_HOME" ]; then USER_HOME="$TMPDIR"; fi
-export JAVA_TOOL_OPTIONS="-Duser.home=$USER_HOME -Djava.io.tmpdir=$TMPDIR"
+# preferIPv4Stack: Java on macOS opens IPv6 sockets by default, and 127.0.0.1 then becomes ::ffff:127.0.0.1,
+# which the sandbox's "localhost" rule does not match. Plain IPv4 sockets let the tests' stub servers start.
+export JAVA_TOOL_OPTIONS="-Duser.home=$USER_HOME -Djava.io.tmpdir=$TMPDIR -Djava.net.preferIPv4Stack=true"
 
 # Mockito normally attaches its agent to the running JVM at test time; the sandbox blocks that, so we load it as a
 # -javaagent up front instead (the way Mockito's own docs recommend). Uses the version Maven already downloaded.
