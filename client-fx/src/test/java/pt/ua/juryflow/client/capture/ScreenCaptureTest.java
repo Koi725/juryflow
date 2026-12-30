@@ -113,6 +113,7 @@ class ScreenCaptureTest {
                 main("rui", Screen.GRADING_SHEET, LOST),
                 main("rui", Screen.MINUTES, BIKES),
                 main("rui", Screen.PROJECT_STAFF, BIKES),
+                main("marta", Screen.ADMIN_DASHBOARD, null),
                 main("marta", Screen.EDITION_ADMIN, null),
                 main("marta", Screen.STUDENTS_ADMIN, null),
                 main("marta", Screen.PROFESSORS_ADMIN, null),

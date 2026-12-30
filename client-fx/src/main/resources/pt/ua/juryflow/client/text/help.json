@@ -24,6 +24,7 @@
       "purpose": "Your project at a glance: its status, your supervisor, the next deadline and the latest activity.",
       "who": "Students.",
       "steps": [
+        "Read What needs me now first; each item has a button that opens the right screen.",
         "Check the status and the next deadline.",
         "Open the project for the full history.",
         "Use Submit when a milestone is open."
@@ -36,6 +37,8 @@
       "steps": [
         "Write the theme and a summary.",
         "Add your group members (2 to 5 students, you included).",
+        "Mistakes are shown next to the field in plain words.",
+        "Press Enter to submit the proposal or Escape to cancel; leaving with unsaved changes asks first.",
         "Submit the proposal and follow its status on the project page."
       ]
     },
@@ -46,7 +49,9 @@
       "steps": [
         "Read the workflow and the What happens next card.",
         "Check each milestone in the deliverables table.",
-        "Once the project is closed, students see their final grade here."
+        "Use Submit deliverable when a milestone is open.",
+        "Once the project is closed, students see their final grade here.",
+        "If loading fails, press Retry."
       ]
     },
     "deliverableSubmission": {
@@ -56,7 +61,18 @@
       "steps": [
         "Choose the milestone.",
         "Attach the file and add a note.",
-        "Submit; a new version replaces the old one until the supervisor acknowledges it."
+        "Press Enter or Submit; a new version replaces the old one until the supervisor acknowledges it.",
+        "Escape cancels; leaving with unsaved changes asks first. If the upload fails, press Retry."
+      ]
+    },
+    "adminDashboard": {
+      "title": "Administrator dashboard",
+      "purpose": "What needs you now: items to act on first, then the state of the editions, students and professors.",
+      "who": "Administrators.",
+      "steps": [
+        "Read What needs me now first; each item has a button that opens the right screen.",
+        "Open an administration screen to manage editions, students or professors.",
+        "If loading fails, press Retry."
       ]
     },
     "professorDashboard": {
@@ -64,9 +80,11 @@
       "purpose": "Everything that waits for you: proposals to evaluate, supervised projects and your juries.",
       "who": "Professors and administrators.",
       "steps": [
+        "Read What needs me now first; each item has a button that opens the right screen.",
         "Open a pending proposal to review it.",
         "Follow the link next to a supervised project to review or schedule.",
-        "Open a session or grade from My juries."
+        "Open a session or grade from My juries.",
+        "Click a column title to sort a list; type in the search box to find an item."
       ]
     },
     "proposalReview": {
@@ -76,7 +94,8 @@
       "steps": [
         "Start the evaluation.",
         "Choose Approve (and a supervisor), Reject or Request changes.",
-        "Write a comment for the group and submit the decision."
+        "Write a comment for the group; the problem is shown next to the field if it is missing.",
+        "Press Enter or Submit decision; Escape cancels, and leaving with unsaved changes asks first."
       ]
     },
     "deliverableReview": {
@@ -86,7 +105,8 @@
       "steps": [
         "Open the file.",
         "Send a comment if something must change.",
-        "Acknowledge the deliverable when it is good; it can no longer be replaced."
+        "Acknowledge the deliverable when it is good; it can no longer be replaced.",
+        "Use Retry if opening the file fails."
       ]
     },
     "defenceScheduling": {
@@ -96,7 +116,8 @@
       "steps": [
         "Choose the project.",
         "Enter the date, time, room and duration.",
-        "Pick three different professors for the jury and save."
+        "Pick three different professors for the jury.",
+        "Press Enter or Save to schedule; Escape cancels, and leaving with unsaved changes asks first."
       ]
     },
     "defenceSession": {
@@ -106,7 +127,8 @@
       "steps": [
         "Tick who was present.",
         "Fill in the time used and any note.",
-        "Save the record, then close the session (it cannot be changed afterwards)."
+        "Press Enter or Save to save the record; Escape cancels, and leaving with unsaved changes asks first.",
+        "Close the session when done; you are asked to confirm and it cannot be changed afterwards."
       ]
     },
     "gradingSheet": {
@@ -115,8 +137,9 @@
       "who": "The three jury members.",
       "steps": [
         "Enter a score for each student and criterion.",
+        "The grade formula is explained on the sheet: each score is weighted by its criterion's percentage, and the 0 to 20 grade is shown live as you type.",
         "Save as you go.",
-        "Submit your scores; the sheet is then locked."
+        "Submit your scores. You are asked to confirm, and it cannot be changed afterwards: the sheet is then locked."
       ]
     },
     "minutesPreview": {
@@ -125,7 +148,8 @@
       "who": "The jury, the supervisor and administrators.",
       "steps": [
         "Review the minutes.",
-        "Download the PDF.",
+        "Download the PDF: you choose where to save it, and a message confirms where it was saved.",
+        "If saving fails, press Retry.",
         "Close the project once everything is signed off."
       ]
     },
@@ -135,7 +159,7 @@
       "who": "Professors and administrators.",
       "steps": [
         "Choose a course.",
-        "Read the table, then the charts.",
+        "Read the table (click a column title to sort), then the charts.",
         "Choose another course to compare its editions."
       ]
     },
@@ -145,7 +169,8 @@
       "who": "Supervisors, jury members and administrators.",
       "steps": [
         "Read the workflow and what happens next.",
-        "Check the deliverables and the history."
+        "Check the deliverables and the history.",
+        "Administrators use Change supervisor to pick another supervisor."
       ]
     },
     "editionAdmin": {
@@ -155,7 +180,9 @@
       "steps": [
         "Create the course and the edition.",
         "Add milestones, with exactly one of type Final.",
-        "Set the criteria so that the weights total 100, before grading starts."
+        "Set the criteria so that the weights total 100, before grading starts.",
+        "Click a column title to sort a list; type in the search box to find an item.",
+        "Press Enter to save a form or Escape to cancel; field errors appear next to the field, and leaving with unsaved changes asks first."
       ]
     },
     "studentsAdmin": {
@@ -165,7 +192,9 @@
       "steps": [
         "Pick the edition.",
         "Register a student or import a spreadsheet (check the dry run first).",
-        "Enrol the students; they must change their initial password at the first sign-in."
+        "Enrol the students; they must change their initial password at the first sign-in.",
+        "Click a column title to sort; type in the search box to find a student.",
+        "Press Enter to save a form or Escape to cancel; if something fails, press Retry."
       ]
     },
     "professorsAdmin": {
@@ -176,7 +205,9 @@
         "Create a professor with an initial password.",
         "Give or remove administrator rights (never your own). You are asked to confirm first.",
         "Deactivate a professor who left; they can no longer sign in. Reactivate them the same way.",
-        "There is always at least one active administrator; the last one cannot be removed."
+        "There is always at least one active administrator; the last one cannot be removed.",
+        "Click a column title to sort; type in the search box to find a professor.",
+        "Press Enter to create a professor or Escape to cancel; field errors appear next to the field."
       ]
     },
     "loginActivity": {
@@ -184,6 +215,7 @@
       "purpose": "Every sign-in attempt, successful or failed, with its address and time.",
       "who": "Administrators.",
       "steps": [
+        "Search by name or address and click a column title to sort.",
         "Look for repeated failures.",
         "Page through older entries.",
         "Many failures in a short time make the sign-in screen wait before the next try."
@@ -196,7 +228,7 @@
       "steps": [
         "Enter your current password.",
         "Choose a new one (8 to 72 characters) and repeat it.",
-        "Press Enter or Save new password. Your other sessions are signed out."
+        "Press Enter or Save new password; Escape cancels. Your other sessions are signed out."
       ]
     }
   },
