@@ -6,6 +6,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.juryflow.audit.AdminChangeKind;
+import pt.ua.juryflow.audit.AdminChangeRecorder;
 import pt.ua.juryflow.auth.AccessGuard;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.BadRequestException;
@@ -25,9 +27,15 @@ public class UserAdminService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UserAdminService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    static final String TARGET_TYPE = "USER";
+
+    private final AdminChangeRecorder recorder;
+
+    public UserAdminService(
+            UserRepository userRepository, PasswordEncoder passwordEncoder, AdminChangeRecorder recorder) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.recorder = recorder;
     }
 
     @Transactional
@@ -48,7 +56,9 @@ public class UserAdminService {
                 request.email(),
                 studentNumber);
         student.requirePasswordChange();
-        return UserResponse.from(userRepository.save(student));
+        User saved = userRepository.save(student);
+        recordCreated(caller, saved);
+        return UserResponse.from(saved);
     }
 
     /** Creates a professor, optionally an administrator. The professor must change the given password at first login. */
@@ -64,7 +74,20 @@ public class UserAdminService {
                 ? User.adminProfessor(username, hash, request.fullName(), request.email())
                 : User.professor(username, hash, request.fullName(), request.email());
         professor.requirePasswordChange();
-        return UserResponse.from(userRepository.save(professor));
+        User saved = userRepository.save(professor);
+        recordCreated(caller, saved);
+        return UserResponse.from(saved);
+    }
+
+    /** Sets a new password for a user, who must change it at the next login. The password is never recorded. */
+    @Transactional
+    public void resetPassword(AuthenticatedUser caller, Long userId, String newPassword) {
+        AccessGuard.requireAdmin(caller);
+        User user = find(userId);
+        user.changePasswordHash(passwordEncoder.encode(newPassword));
+        user.requirePasswordChange();
+        recorder.record(caller, AdminChangeKind.PASSWORD_RESET, TARGET_TYPE, userId, user.getUsername(),
+                "Password reset; the user must choose a new one at next login");
     }
 
     /** Sets or removes the administrator flag of a professor. The last active administrator cannot be removed. */
@@ -76,7 +99,12 @@ public class UserAdminService {
             throw new BadRequestException("Only a professor can be an administrator");
         }
         if (admin) {
+            boolean changed = !user.isAdmin();
             user.grantAdmin();
+            if (changed) {
+                recorder.record(caller, AdminChangeKind.ADMIN_GRANTED, TARGET_TYPE, userId, user.getUsername(),
+                        "Administrator: no -> yes");
+            }
         } else if (user.isAdmin()) {
             if (caller.userId().equals(userId)) {
                 throw new BadRequestException("You cannot remove your own administrator rights");
@@ -85,6 +113,8 @@ public class UserAdminService {
                 throw new ConflictException("LAST_ADMIN", "The last administrator cannot be removed");
             }
             user.revokeAdmin();
+            recorder.record(caller, AdminChangeKind.ADMIN_REVOKED, TARGET_TYPE, userId, user.getUsername(),
+                    "Administrator: yes -> no");
         }
         return UserResponse.from(user);
     }
@@ -124,7 +154,12 @@ public class UserAdminService {
             throw new BadRequestException("You cannot deactivate your own account");
         }
         User user = find(userId);
+        boolean wasActive = user.isActive();
         user.deactivate();
+        if (wasActive) {
+            recorder.record(caller, AdminChangeKind.USER_DEACTIVATED, TARGET_TYPE, userId, user.getUsername(),
+                    "Active: yes -> no");
+        }
         return UserResponse.from(user);
     }
 
@@ -132,8 +167,21 @@ public class UserAdminService {
     public UserResponse reactivate(AuthenticatedUser caller, Long userId) {
         AccessGuard.requireAdmin(caller);
         User user = find(userId);
+        boolean wasActive = user.isActive();
         user.activate();
+        if (!wasActive) {
+            recorder.record(caller, AdminChangeKind.USER_REACTIVATED, TARGET_TYPE, userId, user.getUsername(),
+                    "Active: no -> yes");
+        }
         return UserResponse.from(user);
+    }
+
+    private void recordCreated(AuthenticatedUser caller, User created) {
+        String summary = created.getRole() == Role.STUDENT
+                ? "Created student " + created.getStudentNumber()
+                : "Created professor" + (created.isAdmin() ? " (administrator)" : "");
+        recorder.record(caller, AdminChangeKind.USER_CREATED, TARGET_TYPE, created.getId(), created.getUsername(),
+                summary);
     }
 
     private User find(Long userId) {

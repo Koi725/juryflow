@@ -9,6 +9,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.juryflow.audit.AdminChangeKind;
+import pt.ua.juryflow.audit.AdminChangeRecorder;
 import pt.ua.juryflow.auth.AccessGuard;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.BadRequestException;
@@ -23,14 +25,19 @@ import pt.ua.juryflow.user.dto.UserResponse;
 @Service
 public class EnrolmentService {
 
+    static final String TARGET_TYPE = "EDITION";
+
     private final EditionRepository editionRepository;
     private final EditionEnrolmentRepository enrolmentRepository;
     private final UserRepository userRepository;
+    private final AdminChangeRecorder recorder;
 
     public EnrolmentService(
             EditionRepository editionRepository,
             EditionEnrolmentRepository enrolmentRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            AdminChangeRecorder recorder) {
+        this.recorder = recorder;
         this.editionRepository = editionRepository;
         this.enrolmentRepository = enrolmentRepository;
         this.userRepository = userRepository;
@@ -72,16 +79,32 @@ public class EnrolmentService {
                 enrolled.add(id);
             }
         }
+        if (!enrolled.isEmpty()) {
+            record(caller, editionId, edition, "Enrolled " + enrolled.size() + " student(s), "
+                    + (requested.size() - enrolled.size()) + " already enrolled");
+        }
         return new EnrolmentResult(enrolled, requested.stream().filter(already::contains).toList());
     }
 
     @Transactional
     public void remove(AuthenticatedUser caller, Long editionId, Long studentId) {
         AccessGuard.requireAdmin(caller);
-        requireEdition(editionId);
+        Edition edition = requireEdition(editionId);
         if (enrolmentRepository.deleteByEditionIdAndStudentId(editionId, studentId) == 0) {
             throw new NotFoundException("Student is not enrolled in this edition");
         }
+        record(caller, editionId, edition, "Removed 1 student from the edition");
+    }
+
+    private void record(AuthenticatedUser caller, Long editionId, Edition edition, String summary) {
+        if (recorder == null) {
+            return;
+        }
+        recorder.record(caller, AdminChangeKind.ENROLMENT_CHANGED, TARGET_TYPE, editionId, label(edition), summary);
+    }
+
+    private static String label(Edition edition) {
+        return edition.getCourse().getCode() + " " + edition.getAcademicYear();
     }
 
     private Edition requireEdition(Long editionId) {

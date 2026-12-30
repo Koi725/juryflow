@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.juryflow.audit.AdminChangeKind;
+import pt.ua.juryflow.audit.AdminChangeRecorder;
 import pt.ua.juryflow.auth.AccessGuard;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.BadRequestException;
@@ -32,11 +34,14 @@ public class CriterionService {
     private final EditionRepository editionRepository;
     private final CriterionRepository criterionRepository;
     private final JurySubmissionRepository submissionRepository;
+    private final AdminChangeRecorder recorder;
 
     public CriterionService(
             EditionRepository editionRepository,
             CriterionRepository criterionRepository,
-            JurySubmissionRepository submissionRepository) {
+            JurySubmissionRepository submissionRepository,
+            AdminChangeRecorder recorder) {
+        this.recorder = recorder;
         this.editionRepository = editionRepository;
         this.criterionRepository = criterionRepository;
         this.submissionRepository = submissionRepository;
@@ -62,14 +67,16 @@ public class CriterionService {
         int position = request.position() != null ? request.position() : criterionRepository.maxPosition(editionId) + 1;
         Criterion criterion = new Criterion(
                 edition, name, request.weight(), request.scaleMin(), request.scaleMax(), position);
-        return CriterionResponse.from(criterionRepository.save(criterion));
+        Criterion saved = criterionRepository.save(criterion);
+        record(caller, edition, "Added criterion " + describe(saved));
+        return CriterionResponse.from(saved);
     }
 
     @Transactional
     public CriterionResponse update(
             AuthenticatedUser caller, Long editionId, Long criterionId, CriterionRequest request) {
         AccessGuard.requireAdmin(caller);
-        requireEdition(editionId);
+        Edition edition = requireEdition(editionId);
         requireUnlocked(editionId);
         Criterion criterion = find(editionId, criterionId);
         String name = request.name().trim();
@@ -79,16 +86,34 @@ public class CriterionService {
         BigDecimal others = criterionRepository.totalWeight(editionId).subtract(criterion.getWeight());
         requireTotalAtMost100(others.add(request.weight()));
         int position = request.position() != null ? request.position() : criterion.getPosition();
+        String before = describe(criterion);
         criterion.update(name, request.weight(), request.scaleMin(), request.scaleMax(), position);
+        record(caller, edition, "Changed criterion " + before + " -> " + describe(criterion));
         return CriterionResponse.from(criterion);
     }
 
     @Transactional
     public void delete(AuthenticatedUser caller, Long editionId, Long criterionId) {
         AccessGuard.requireAdmin(caller);
-        requireEdition(editionId);
+        Edition edition = requireEdition(editionId);
         requireUnlocked(editionId);
-        criterionRepository.delete(find(editionId, criterionId));
+        Criterion criterion = find(editionId, criterionId);
+        criterionRepository.delete(criterion);
+        record(caller, edition, "Deleted criterion " + describe(criterion));
+    }
+
+    private void record(AuthenticatedUser caller, Edition edition, String summary) {
+        if (recorder == null) {
+            return;
+        }
+        recorder.record(caller, AdminChangeKind.CRITERIA_CHANGED, "EDITION", edition.getId(),
+                edition.getCourse().getCode() + " " + edition.getAcademicYear(), summary);
+    }
+
+    private static String describe(Criterion criterion) {
+        return "'" + criterion.getName() + "' (weight " + criterion.getWeight().stripTrailingZeros().toPlainString()
+                + ", scale " + criterion.getScaleMin().stripTrailingZeros().toPlainString() + "-"
+                + criterion.getScaleMax().stripTrailingZeros().toPlainString() + ")";
     }
 
     /** Replaces the whole criteria set of the edition in one step. Weights must add up to exactly 100. */
@@ -110,6 +135,7 @@ public class CriterionService {
             throw new BadRequestException("Criterion weights must add up to 100 (they add up to " + total.stripTrailingZeros().toPlainString() + ")");
         }
 
+        long before = criterionRepository.findByEditionIdOrderByPositionAscIdAsc(editionId).size();
         criterionRepository.deleteByEditionId(editionId);
         criterionRepository.flush();
         int next = 1;
@@ -119,6 +145,8 @@ public class CriterionService {
                     edition, item.name(), item.weight(), item.scaleMin(), item.scaleMax(), position));
             next++;
         }
+        record(caller, edition, "Replaced the criteria: " + before + " -> " + request.criteria().size()
+                + " criteria, weights add up to 100");
         return respond(editionId);
     }
 

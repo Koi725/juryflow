@@ -14,6 +14,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import pt.ua.juryflow.audit.AdminChangeKind;
+import pt.ua.juryflow.audit.AdminChangeRecorder;
 import pt.ua.juryflow.auth.AccessGuard;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.BadRequestException;
@@ -45,6 +47,7 @@ public class StudentImportService {
     private final PasswordEncoder passwordEncoder;
     private final StudentSheetReader sheetReader;
     private final PasswordGenerator passwordGenerator;
+    private final AdminChangeRecorder recorder;
 
     StudentImportService(
             EditionRepository editionRepository,
@@ -52,7 +55,9 @@ public class StudentImportService {
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             StudentSheetReader sheetReader,
-            PasswordGenerator passwordGenerator) {
+            PasswordGenerator passwordGenerator,
+            AdminChangeRecorder recorder) {
+        this.recorder = recorder;
         this.editionRepository = editionRepository;
         this.enrolmentRepository = enrolmentRepository;
         this.userRepository = userRepository;
@@ -71,7 +76,14 @@ public class StudentImportService {
         List<PlannedRow> plan = plan(edition.getId(), rows);
         boolean hasErrors = plan.stream().anyMatch(row -> row.status() == ImportRowStatus.ERROR);
         List<ImportRowResult> results = (dryRun || hasErrors) ? describe(plan) : apply(edition, plan);
-        return ImportReport.of(dryRun, results);
+        ImportReport report = ImportReport.of(dryRun, results);
+        if (!dryRun && !hasErrors) {
+            recorder.record(caller, AdminChangeKind.STUDENT_IMPORT, "EDITION", edition.getId(),
+                    edition.getCourse().getCode() + " " + edition.getAcademicYear(),
+                    "Excel import: " + report.created() + " created, " + report.skippedExisting()
+                            + " already existing, " + report.errors() + " errors");
+        }
+        return report;
     }
 
     private List<ImportRow> readRows(MultipartFile file) {

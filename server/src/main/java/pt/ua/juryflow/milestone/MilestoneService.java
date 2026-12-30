@@ -3,6 +3,8 @@ package pt.ua.juryflow.milestone;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.juryflow.audit.AdminChangeKind;
+import pt.ua.juryflow.audit.AdminChangeRecorder;
 import pt.ua.juryflow.auth.AccessGuard;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.ConflictException;
@@ -18,9 +20,15 @@ public class MilestoneService {
     private final EditionRepository editionRepository;
     private final MilestoneRepository milestoneRepository;
 
-    public MilestoneService(EditionRepository editionRepository, MilestoneRepository milestoneRepository) {
+    private final AdminChangeRecorder recorder;
+
+    public MilestoneService(
+            EditionRepository editionRepository,
+            MilestoneRepository milestoneRepository,
+            AdminChangeRecorder recorder) {
         this.editionRepository = editionRepository;
         this.milestoneRepository = milestoneRepository;
+        this.recorder = recorder;
     }
 
     @Transactional(readOnly = true)
@@ -48,7 +56,9 @@ public class MilestoneService {
                 ? request.position()
                 : milestoneRepository.maxPosition(editionId) + 1;
         Milestone milestone = new Milestone(edition, name, request.description(), request.deadline(), position, type);
-        return MilestoneResponse.from(milestoneRepository.save(milestone));
+        Milestone saved = milestoneRepository.save(milestone);
+        record(caller, saved, "Added milestone " + describe(saved));
+        return MilestoneResponse.from(saved);
     }
 
     @Transactional
@@ -67,7 +77,9 @@ public class MilestoneService {
             throw new ConflictException("This edition already has a final milestone");
         }
         int position = request.position() != null ? request.position() : milestone.getPosition();
+        String before = describe(milestone);
         milestone.update(name, request.description(), request.deadline(), position, type);
+        record(caller, milestone, "Changed milestone " + before + " -> " + describe(milestone));
         return MilestoneResponse.from(milestone);
     }
 
@@ -75,7 +87,22 @@ public class MilestoneService {
     public void delete(AuthenticatedUser caller, Long editionId, Long milestoneId) {
         AccessGuard.requireAdmin(caller);
         requireEdition(editionId);
-        milestoneRepository.delete(find(editionId, milestoneId));
+        Milestone milestone = find(editionId, milestoneId);
+        milestoneRepository.delete(milestone);
+        record(caller, milestone, "Deleted milestone " + describe(milestone));
+    }
+
+    private void record(AuthenticatedUser caller, Milestone milestone, String summary) {
+        if (recorder == null) {
+            return;
+        }
+        recorder.record(caller, AdminChangeKind.MILESTONE_CHANGED, "MILESTONE", milestone.getId(),
+                milestone.getName(), summary);
+    }
+
+    private static String describe(Milestone milestone) {
+        return "'" + milestone.getName() + "' (" + milestone.getType() + ", position " + milestone.getPosition()
+                + ", deadline " + milestone.getDeadline() + ")";
     }
 
     private Edition requireEdition(Long editionId) {

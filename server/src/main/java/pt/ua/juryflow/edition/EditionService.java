@@ -3,6 +3,8 @@ package pt.ua.juryflow.edition;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.juryflow.audit.AdminChangeKind;
+import pt.ua.juryflow.audit.AdminChangeRecorder;
 import pt.ua.juryflow.auth.AccessGuard;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.ConflictException;
@@ -17,6 +19,8 @@ import pt.ua.juryflow.project.ProjectRepository;
 @Service
 public class EditionService {
 
+    static final String TARGET_TYPE = "EDITION";
+
     private final CourseRepository courseRepository;
     private final EditionRepository editionRepository;
 
@@ -25,6 +29,7 @@ public class EditionService {
     private final DeliverableFileRepository deliverableRepository;
     private final MilestoneRepository milestoneRepository;
     private final CriterionRepository criterionRepository;
+    private final AdminChangeRecorder recorder;
 
     public EditionService(
             CourseRepository courseRepository,
@@ -33,7 +38,9 @@ public class EditionService {
             ProjectRepository projectRepository,
             DeliverableFileRepository deliverableRepository,
             MilestoneRepository milestoneRepository,
-            CriterionRepository criterionRepository) {
+            CriterionRepository criterionRepository,
+            AdminChangeRecorder recorder) {
+        this.recorder = recorder;
         this.courseRepository = courseRepository;
         this.editionRepository = editionRepository;
         this.enrolmentRepository = enrolmentRepository;
@@ -53,7 +60,10 @@ public class EditionService {
             throw new ConflictException(
                     "Edition " + academicYear + " already exists for course " + course.getCode());
         }
-        return EditionResponse.from(editionRepository.save(new Edition(course, academicYear)));
+        Edition saved = editionRepository.save(new Edition(course, academicYear));
+        recorder.record(caller, AdminChangeKind.EDITION_CREATED, TARGET_TYPE, saved.getId(),
+                label(course.getCode(), academicYear), "Created edition " + academicYear);
+        return EditionResponse.from(saved);
     }
 
     /** Corrects the academic year; the (course, year) pair stays unique. */
@@ -67,7 +77,11 @@ public class EditionService {
             throw new ConflictException(
                     "Edition " + academicYear + " already exists for course " + edition.getCourse().getCode());
         }
+        String before = edition.getAcademicYear();
         edition.changeAcademicYear(academicYear);
+        recorder.record(caller, AdminChangeKind.EDITION_UPDATED, TARGET_TYPE, editionId,
+                label(edition.getCourse().getCode(), academicYear),
+                "Academic year: " + before + " -> " + academicYear);
         return EditionResponse.from(edition);
     }
 
@@ -88,6 +102,13 @@ public class EditionService {
         criterionRepository.deleteByEditionId(editionId);
         milestoneRepository.deleteByEditionId(editionId);
         editionRepository.delete(edition);
+        recorder.record(caller, AdminChangeKind.EDITION_DELETED, TARGET_TYPE, editionId,
+                label(edition.getCourse().getCode(), edition.getAcademicYear()),
+                "Deleted unused edition " + edition.getAcademicYear());
+    }
+
+    private static String label(String courseCode, String academicYear) {
+        return courseCode + " " + academicYear;
     }
 
     @Transactional(readOnly = true)
