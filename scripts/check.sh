@@ -24,6 +24,13 @@ USER_HOME="${HOME:-$TMPDIR}"
 if [ ! -w "$USER_HOME" ]; then USER_HOME="$TMPDIR"; fi
 export JAVA_TOOL_OPTIONS="-Duser.home=$USER_HOME -Djava.io.tmpdir=$TMPDIR"
 
+# Mockito normally attaches its agent to the running JVM at test time; the sandbox blocks that, so we load it as a
+# -javaagent up front instead (the way Mockito's own docs recommend). Uses the version Maven already downloaded.
+MOCKITO_JAR="$(ls "$SHARED"/org/mockito/mockito-core/*/mockito-core-*.jar 2>/dev/null | grep -v -e sources -e javadoc | sort -V | tail -n 1 || true)"
+if [ -n "$MOCKITO_JAR" ]; then
+  export JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTIONS -javaagent:$MOCKITO_JAR"
+fi
+
 # The Maven wrapper takes its Maven 3.9 distribution from the shared folder instead of downloading it.
 export MAVEN_USER_HOME="$SHARED"
 
