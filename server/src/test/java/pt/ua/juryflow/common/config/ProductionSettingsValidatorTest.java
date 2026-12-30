@@ -11,15 +11,11 @@ import org.springframework.mock.env.MockEnvironment;
 
 class ProductionSettingsValidatorTest {
 
-    private static final String STRONG_SECRET = "k3Jx9-Qp2vLm8Zr4Tn7Wd1Fh6Bs0Yc5A";
     private static final String STRONG_PASSWORD = "Vx7!mQ2#pL9zRt4";
 
-    private static MockEnvironment env(String secret, String password, String... profiles) {
+    private static MockEnvironment env(String password, String... profiles) {
         MockEnvironment env = new MockEnvironment();
         env.setActiveProfiles(profiles);
-        if (secret != null) {
-            env.setProperty(ProductionSettingsValidator.TOKEN_SECRET_KEY, secret);
-        }
         if (password != null) {
             env.setProperty(ProductionSettingsValidator.ADMIN_PASSWORD_KEY, password);
         }
@@ -32,78 +28,50 @@ class ProductionSettingsValidatorTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"prod", "production"})
-    void passesWithStrongSettings(String profile) {
-        assertThatCode(() -> validator(env(STRONG_SECRET, STRONG_PASSWORD, profile)).validate())
-                .doesNotThrowAnyException();
+    void passesWithAStrongAdminPassword(String profile) {
+        assertThatCode(() -> validator(env(STRONG_PASSWORD, profile)).validate()).doesNotThrowAnyException();
     }
 
     @Test
-    void missingTokenSecretFails() {
-        assertThatThrownBy(() -> validator(env(null, STRONG_PASSWORD, "prod")).validate())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("TOKEN_SECRET")
-                .hasMessageContaining("missing");
-    }
-
-    @Test
-    void blankTokenSecretFails() {
-        assertThat(validator(env("   ", STRONG_PASSWORD, "prod")).problems()).hasSize(1);
-    }
-
-    @Test
-    void shortTokenSecretFails() {
-        assertThatThrownBy(() -> validator(env("Ab3$xY9", STRONG_PASSWORD, "production")).validate())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("too short");
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"changeme", "secret", "password", "changemechangemechangemechangeme",
-            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "PASSWORDPASSWORDPASSWORDPASSWORD"})
-    void weakTokenSecretFails(String secret) {
-        assertThat(validator(env(secret, STRONG_PASSWORD, "prod")).problems()).hasSize(1);
-    }
-
-    @Test
-    void missingAdminPasswordFails() {
-        assertThatThrownBy(() -> validator(env(STRONG_SECRET, null, "prod")).validate())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("ADMIN_PASSWORD")
-                .hasMessageContaining("missing");
+    void passesWithoutAnAdminPasswordOnceTheFirstAdminExists() {
+        assertThatCode(() -> validator(env(null, "prod")).validate()).doesNotThrowAnyException();
+        assertThatCode(() -> validator(env("   ", "prod")).validate()).doesNotThrowAnyException();
     }
 
     @Test
     void shortAdminPasswordFails() {
-        assertThat(validator(env(STRONG_SECRET, "Short1!", "prod")).problems()).hasSize(1);
+        assertThatThrownBy(() -> validator(env("Short1!", "prod")).validate())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ADMIN_PASSWORD")
+                .hasMessageContaining("too short");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"changeme", "password", "administrator", "1234567890", "passwordpassword"})
     void weakAdminPasswordFails(String password) {
-        assertThat(validator(env(STRONG_SECRET, password, "prod")).problems()).hasSize(1);
+        assertThat(validator(env(password, "prod")).problems()).hasSize(1);
     }
 
     @Test
     void productionTogetherWithDemoFails() {
-        assertThatThrownBy(() -> validator(env(STRONG_SECRET, STRONG_PASSWORD, "prod", "demo")).validate())
+        assertThatThrownBy(() -> validator(env(STRONG_PASSWORD, "prod", "demo")).validate())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("demo");
     }
 
     @Test
     void allProblemsAreListedTogetherWithoutValues() {
-        assertThatThrownBy(() -> validator(env("secret", "password", "prod", "demo")).validate())
+        assertThatThrownBy(() -> validator(env("password", "prod", "demo")).validate())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("demo")
-                .hasMessageContaining("TOKEN_SECRET")
                 .hasMessageContaining("ADMIN_PASSWORD");
     }
 
     @Test
     void nonProductionProfilesAreNotValidated() {
-        assertThatCode(() -> validator(env(null, null)).validate()).doesNotThrowAnyException();
-        assertThatCode(() -> validator(env("secret", "x", "demo")).validate()).doesNotThrowAnyException();
-        assertThatCode(() -> validator(env(null, null, "test")).validate()).doesNotThrowAnyException();
-        assertThat(validator(env(null, null, "demo")).isProduction()).isFalse();
+        assertThatCode(() -> validator(env(null)).validate()).doesNotThrowAnyException();
+        assertThatCode(() -> validator(env("x", "demo")).validate()).doesNotThrowAnyException();
+        assertThatCode(() -> validator(env(null, "test")).validate()).doesNotThrowAnyException();
+        assertThat(validator(env(null, "demo")).isProduction()).isFalse();
     }
 }

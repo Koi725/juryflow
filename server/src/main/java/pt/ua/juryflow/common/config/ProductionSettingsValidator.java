@@ -8,14 +8,15 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 
 /**
- * Fails startup when the "prod"/"production" profile runs with missing or weak secrets, or together with "demo".
+ * Fails startup when the "prod"/"production" profile runs together with "demo", or with a weak first-admin password.
+ * The first-admin password is optional (it is only used to create the first account and should be removed after the
+ * first start), but when it is set in production it must be strong. Login tokens are random values stored as
+ * SHA-256 hashes, so there is no signing secret to check.
  * Plain class over an Environment so it can be tested without Spring; values are never put in the messages.
  */
 public class ProductionSettingsValidator {
 
-    static final String TOKEN_SECRET_KEY = "juryflow.auth.token-secret";
     static final String ADMIN_PASSWORD_KEY = "juryflow.bootstrap.admin.password";
-    static final int MIN_TOKEN_SECRET_LENGTH = 32;
     static final int MIN_ADMIN_PASSWORD_LENGTH = 12;
 
     private static final Set<String> WEAK_VALUES = Set.of(
@@ -41,10 +42,10 @@ public class ProductionSettingsValidator {
         if (environment.acceptsProfiles(Profiles.of("demo"))) {
             problems.add("the 'demo' profile must not be active together with production");
         }
-        check(problems, "TOKEN_SECRET (" + TOKEN_SECRET_KEY + ")", environment.getProperty(TOKEN_SECRET_KEY),
-                MIN_TOKEN_SECRET_LENGTH);
-        check(problems, "ADMIN_PASSWORD (" + ADMIN_PASSWORD_KEY + ")", environment.getProperty(ADMIN_PASSWORD_KEY),
-                MIN_ADMIN_PASSWORD_LENGTH);
+        String adminPassword = environment.getProperty(ADMIN_PASSWORD_KEY);
+        if (adminPassword != null && !adminPassword.isBlank()) {
+            check(problems, "ADMIN_PASSWORD (" + ADMIN_PASSWORD_KEY + ")", adminPassword, MIN_ADMIN_PASSWORD_LENGTH);
+        }
         return problems;
     }
 

@@ -22,8 +22,6 @@ spring:
 juryflow:
   auth:
     token-ttl: ${TOKEN_TTL:8h}
-    # Required (at least 32 characters, not a common word) with the prod/production profile; checked at startup.
-    token-secret: ${TOKEN_SECRET:}
     rate-limit:
       max-failures-per-username: ${LOGIN_MAX_FAILURES_PER_USERNAME:5}
       max-failures-per-address: ${LOGIN_MAX_FAILURES_PER_ADDRESS:20}
