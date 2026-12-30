@@ -24,6 +24,8 @@
         <HBox styleClass="toolbar">
             <ComboBox fx:id="editionPicker" prefWidth="320" promptText="Choose an edition"/>
             <Label fx:id="editionHint" styleClass="field-hint"/>
+            <HBox HBox.hgrow="ALWAYS"/>
+            <TextField fx:id="enrolledSearch" promptText="Search the enrolled students" prefWidth="260" accessibleText="Search enrolled students"/>
         </HBox>
         <TableView fx:id="enrolledTable" fixedCellSize="44" prefHeight="200"/>
     </VBox>

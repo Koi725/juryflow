@@ -32,8 +32,8 @@ import pt.ua.juryflow.client.common.model.MilestoneResponse;
 import pt.ua.juryflow.client.common.model.MilestoneType;
 import pt.ua.juryflow.client.common.ui.BaseController;
 import pt.ua.juryflow.client.common.ui.Dialogs;
-import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
+import pt.ua.juryflow.client.common.ui.Tables;
 import pt.ua.juryflow.client.defence.model.DefenceValidation;
 
 /** Courses, editions, milestones and the grading criteria editor (read-only once the criteria are locked). */
@@ -82,6 +82,9 @@ public class EditionAdminController extends BaseController {
     private List<MilestoneResponse> milestones = List.of();
     private boolean locked;
     private final List<CriterionRow> rows = new ArrayList<>();
+    private FormGuard courseForm;
+    private FormGuard editionForm;
+    private FormGuard milestoneForm;
 
     /** One editable line of the criteria editor. */
     private final class CriterionRow {
@@ -117,6 +120,12 @@ public class EditionAdminController extends BaseController {
             for (TextField f : List.of(name, weight, min, max)) {
                 f.setEditable(!locked);
                 f.textProperty().addListener((obs, old, now) -> updateTotal());
+                f.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+                    if (e.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                        e.consume();
+                        onSaveCriteria();
+                    }
+                });
             }
             remove.setDisable(locked);
             box = new HBox(8, name, weight, ScreenKit.label("scale"), min, ScreenKit.label("to"), max, remove);
@@ -144,24 +153,24 @@ public class EditionAdminController extends BaseController {
         ScreenKit.fit(coursesTable);
         ScreenKit.fit(editionsTable);
         ScreenKit.fit(milestonesTable);
-        coursesTable.getColumns().setAll(ScreenKit.column("Code", 100, CourseResponse::code),
-                ScreenKit.column("Name", 260, CourseResponse::name));
+        coursesTable.getColumns().setAll(Tables.sortableColumn("Code", 100, CourseResponse::code),
+                Tables.sortableColumn("Name", 260, CourseResponse::name));
         coursesTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
             if (now != null && now != course) {
                 selectCourse(now);
             }
         });
-        editionsTable.getColumns().setAll(ScreenKit.column("Academic year", 160, EditionResponse::academicYear),
-                ScreenKit.column("Course", 220, EditionResponse::label));
+        editionsTable.getColumns().setAll(Tables.sortableColumn("Academic year", 160, EditionResponse::academicYear),
+                Tables.sortableColumn("Course", 220, EditionResponse::label));
         editionsTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
             if (now != null && now != edition) {
                 selectEdition(now);
             }
         });
-        milestonesTable.getColumns().setAll(ScreenKit.column("Order", 60, m -> String.valueOf(m.position())),
-                ScreenKit.column("Name", 220, MilestoneResponse::name),
-                ScreenKit.column("Deadline", 170, m -> Formats.dateTime(m.deadline())),
-                ScreenKit.column("Type", 120, m -> m.type().label()));
+        milestonesTable.getColumns().setAll(Tables.sortableColumn("Order", 60, m -> String.valueOf(m.position())),
+                Tables.sortableColumn("Name", 220, MilestoneResponse::name),
+                Tables.sortableDateTimeColumn("Deadline", 170, MilestoneResponse::deadline),
+                Tables.sortableColumn("Type", 120, m -> m.type().label()));
         milestonesTable.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> fillMilestone(now));
         milestoneType.setConverter(new javafx.util.StringConverter<>() {
             @Override
@@ -182,6 +191,16 @@ public class EditionAdminController extends BaseController {
         editionDeleteButton.setDisable(true);
         editionSaveButton.setDisable(true);
         milestoneDeleteButton.setDisable(true);
+        if (courseForm == null) {
+            courseForm = new FormGuard(() -> FormGuard.join(courseCode.getText(), courseName.getText()), this::onSaveCourse,
+                    this::resetCourseForm, this::window);
+            courseForm.install(courseCode, courseName);
+            editionForm = new FormGuard(() -> FormGuard.join(yearField.getText()), this::onSaveEdition, this::resetEditionForm, this::window);
+            editionForm.install(yearField);
+            milestoneForm = new FormGuard(() -> FormGuard.join(milestoneName.getText(), milestoneDate.getValue(), milestoneTime.getText(),
+                    milestoneType.getValue(), milestoneDescription.getText()), this::onSaveMilestone, this::resetMilestoneForm, this::window);
+            milestoneForm.install(milestoneName, milestoneDate, milestoneTime, milestoneType, milestoneDescription);
+        }
         loadCourses(null);
     }
 
@@ -205,6 +224,9 @@ public class EditionAdminController extends BaseController {
         courseSaveButton.setText("Save course");
         editionSaveButton.setDisable(false);
         editionsTitle.setText("Editions of " + selected.code());
+        ScreenKit.fieldError(courseCodeError, "");
+        ScreenKit.fieldError(courseNameError, "");
+        courseForm.markClean();
         edition = null;
         ScreenKit.setShown(editionCard, false);
         loadEditions(null);
@@ -212,12 +234,21 @@ public class EditionAdminController extends BaseController {
 
     @FXML
     private void onNewCourse() {
+        if (!courseForm.discardOk()) {
+            return;
+        }
         course = null;
         coursesTable.getSelectionModel().clearSelection();
-        courseCode.clear();
-        courseName.clear();
-        courseSaveButton.setText("Add course");
+        resetCourseForm();
+        courseForm.markClean();
         editionSaveButton.setDisable(true);
+    }
+
+    /** Escape: back to the saved course, or a blank form when a new one was being typed. */
+    private void resetCourseForm() {
+        courseCode.setText(course == null ? "" : course.code());
+        courseName.setText(course == null ? "" : course.name());
+        courseSaveButton.setText(course == null ? "Add course" : "Save course");
         ScreenKit.fieldError(courseCodeError, "");
         ScreenKit.fieldError(courseNameError, "");
     }
@@ -241,6 +272,7 @@ public class EditionAdminController extends BaseController {
         run(() -> editingId == null ? app.services().editionAdmin().createCourse(request)
                 : app.services().editionAdmin().updateCourse(editingId, request), saved -> {
             showSuccess(editingId == null ? "Course " + saved.code() + " added." : "Course " + saved.code() + " saved.");
+            courseForm.markClean();
             loadCourses(saved.id());
         });
     }
@@ -256,7 +288,7 @@ public class EditionAdminController extends BaseController {
             if (target != null) {
                 list.stream().filter(e -> e.id().equals(target)).findFirst().ifPresent(e -> editionsTable.getSelectionModel().select(e));
             } else {
-                onNewEdition();
+                newEdition();
             }
         }, () -> loadEditions(keep));
     }
@@ -264,6 +296,8 @@ public class EditionAdminController extends BaseController {
     private void selectEdition(EditionResponse selected) {
         edition = selected;
         yearField.setText(selected.academicYear());
+        ScreenKit.fieldError(yearError, "");
+        editionForm.markClean();
         editionSaveButton.setText("Save year");
         editionDeleteButton.setDisable(false);
         ScreenKit.setShown(editionCard, true);
@@ -274,14 +308,27 @@ public class EditionAdminController extends BaseController {
 
     @FXML
     private void onNewEdition() {
+        if (editionForm.discardOk()) {
+            newEdition();
+        }
+    }
+
+    private void newEdition() {
         edition = null;
         editionsTable.getSelectionModel().clearSelection();
         yearField.clear();
+        editionForm.markClean();
         editionSaveButton.setText("Add edition");
         editionDeleteButton.setDisable(true);
         editionSaveButton.setDisable(course == null);
         ScreenKit.fieldError(yearError, "");
         ScreenKit.setShown(editionCard, false);
+    }
+
+    /** Escape: back to the saved year, or a blank form when a new edition was being typed. */
+    private void resetEditionForm() {
+        yearField.setText(edition == null ? "" : edition.academicYear());
+        ScreenKit.fieldError(yearError, "");
     }
 
     @FXML
@@ -303,6 +350,7 @@ public class EditionAdminController extends BaseController {
         run(() -> editingId == null ? app.services().editionAdmin().createEdition(courseId, request)
                 : app.services().editionAdmin().updateEdition(editingId, request), saved -> {
             showSuccess(editingId == null ? "Edition " + saved.label() + " added." : "Edition saved.");
+            editionForm.markClean();
             edition = null;
             loadEditions(saved.id());
         });
@@ -341,7 +389,7 @@ public class EditionAdminController extends BaseController {
         load(milestonesTable, () -> app.services().milestones().list(id), list -> {
             milestones = list;
             ScreenKit.fill(milestonesTable, list);
-            onNewMilestone();
+            newMilestone();
         }, this::loadMilestones);
     }
 
@@ -356,20 +404,47 @@ public class EditionAdminController extends BaseController {
         milestoneType.setValue(m.type());
         milestoneSaveButton.setText("Save milestone");
         milestoneDeleteButton.setDisable(false);
+        clearMilestoneErrors();
+        milestoneForm.markClean();
     }
 
     @FXML
     private void onNewMilestone() {
+        if (milestoneForm.discardOk()) {
+            newMilestone();
+        }
+    }
+
+    private void newMilestone() {
         milestonesTable.getSelectionModel().clearSelection();
+        blankMilestoneForm();
+        milestoneSaveButton.setText("Add milestone");
+        milestoneDeleteButton.setDisable(true);
+        milestoneForm.markClean();
+    }
+
+    private void blankMilestoneForm() {
         milestoneName.clear();
         milestoneDescription.clear();
         milestoneDate.setValue(null);
         milestoneTime.setText("23:59");
         milestoneType.setValue(MilestoneType.INTERMEDIATE);
-        milestoneSaveButton.setText("Add milestone");
-        milestoneDeleteButton.setDisable(true);
+        clearMilestoneErrors();
+    }
+
+    private void clearMilestoneErrors() {
         for (Label l : List.of(milestoneNameError, milestoneDeadlineError, milestoneTypeError)) {
             ScreenKit.fieldError(l, "");
+        }
+    }
+
+    /** Escape: back to the saved milestone, or a blank form when a new one was being typed. */
+    private void resetMilestoneForm() {
+        MilestoneResponse selected = milestonesTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            blankMilestoneForm();
+        } else {
+            fillMilestone(selected);
         }
     }
 

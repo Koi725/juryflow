@@ -22,6 +22,7 @@ import pt.ua.juryflow.client.common.ui.BaseController;
 import pt.ua.juryflow.client.common.ui.Dialogs;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
 import pt.ua.juryflow.client.common.ui.SearchBox;
+import pt.ua.juryflow.client.common.ui.Tables;
 
 /** Professor accounts: create, grant or revoke the administrator right, deactivate. */
 public class ProfessorsAdminController extends BaseController {
@@ -44,19 +45,23 @@ public class ProfessorsAdminController extends BaseController {
 
     private List<UserResponse> professors = List.of();
     private SearchBox searchBox;
+    private FormGuard form;
 
     @Override
     public void onShow(Object param) {
         ScreenKit.fit(table);
         table.getColumns().setAll(
-                ScreenKit.column("Name", 200, UserResponse::fullName),
-                ScreenKit.column("Username", 140, UserResponse::username),
-                ScreenKit.column("Email", 220, UserResponse::email),
-                ScreenKit.column("Role", 120, u -> u.admin() ? "Administrator" : "Professor"),
-                ScreenKit.column("Status", 90, u -> u.active() ? "Active" : "Inactive"),
+                Tables.sortableColumn("Name", 200, UserResponse::fullName),
+                Tables.sortableColumn("Username", 140, UserResponse::username),
+                Tables.sortableColumn("Email", 220, UserResponse::email),
+                Tables.sortableColumn("Role", 120, u -> u.admin() ? "Administrator" : "Professor"),
+                Tables.sortableColumn("Status", 90, u -> u.active() ? "Active" : "Inactive"),
                 actions());
         if (searchBox == null) {
             searchBox = SearchBox.attach(search, q -> load());
+            form = new FormGuard(() -> FormGuard.join(fullName.getText(), email.getText(), username.getText(), password.getText(),
+                    adminBox.isSelected()), this::onCreate, this::clearForm, this::window);
+            form.install(fullName, email, username, password, adminBox);
         }
         ScreenKit.placeholder(table, EMPTY_TITLE, EMPTY_BODY);
         load();
@@ -128,16 +133,22 @@ public class ProfessorsAdminController extends BaseController {
         }
         run(() -> app.services().users().createProfessor(request), created -> {
             showSuccess(created.fullName() + " was created. They choose a new password at the first sign-in.");
-            fullName.clear();
-            email.clear();
-            username.clear();
-            password.clear();
-            adminBox.setSelected(false);
+            clearForm();
+            form.markClean();
             load();
         }, error -> {
             showErrors(error.fieldErrors());
             showError(error);
         });
+    }
+
+    private void clearForm() {
+        fullName.clear();
+        email.clear();
+        username.clear();
+        password.clear();
+        adminBox.setSelected(false);
+        showErrors(Map.of());
     }
 
     private void showErrors(Map<String, String> errors) {

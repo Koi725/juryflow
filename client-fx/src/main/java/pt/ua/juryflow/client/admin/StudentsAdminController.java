@@ -34,6 +34,7 @@ import pt.ua.juryflow.client.common.ui.Dialogs;
 import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
 import pt.ua.juryflow.client.common.ui.SearchBox;
+import pt.ua.juryflow.client.common.ui.Tables;
 
 /** Students: register, enrol in an edition, and the Excel import with a dry run before the real one. */
 public class StudentsAdminController extends BaseController {
@@ -61,6 +62,7 @@ public class StudentsAdminController extends BaseController {
     @FXML private Label emailError;
     @FXML private Label usernameError;
     @FXML private Label passwordError;
+    @FXML private TextField enrolledSearch;
     @FXML private TextField search;
     @FXML private TableView<UserResponse> studentsTable;
     @FXML private Button previousButton;
@@ -73,6 +75,12 @@ public class StudentsAdminController extends BaseController {
     private ImportReport lastReport;
     private Path lastFile;
     private SearchBox searchBox;
+    private SearchBox enrolledSearchBox;
+    private FormGuard register;
+    private List<UserResponse> enrolled = List.of();
+
+    private static final String ENROLLED_EMPTY_TITLE = "Nobody is enrolled yet";
+    private static final String ENROLLED_EMPTY_BODY = "Enrol students from the list below, or import a class from Excel.";
 
     @Override
     public void onShow(Object param) {
@@ -95,30 +103,30 @@ public class StudentsAdminController extends BaseController {
             loadEnrolled();
         });
         enrolledTable.getColumns().setAll(
-                ScreenKit.column("Number", 120, UserResponse::studentNumber),
-                ScreenKit.column("Name", 240, UserResponse::fullName),
-                ScreenKit.column("Username", 160, UserResponse::username),
-                ScreenKit.column("Email", 240, UserResponse::email),
+                Tables.sortableColumn("Number", 120, UserResponse::studentNumber),
+                Tables.sortableColumn("Name", 240, UserResponse::fullName),
+                Tables.sortableColumn("Username", 160, UserResponse::username),
+                Tables.sortableColumn("Email", 240, UserResponse::email),
                 button("Remove", "unenrol-", this::unenrol));
         studentsTable.getColumns().setAll(
-                ScreenKit.column("Number", 110, UserResponse::studentNumber),
-                ScreenKit.column("Name", 220, UserResponse::fullName),
-                ScreenKit.column("Username", 150, UserResponse::username),
-                ScreenKit.column("Email", 220, UserResponse::email),
-                ScreenKit.column("Status", 80, u -> u.active() ? "Active" : "Inactive"),
+                Tables.sortableColumn("Number", 110, UserResponse::studentNumber),
+                Tables.sortableColumn("Name", 220, UserResponse::fullName),
+                Tables.sortableColumn("Username", 150, UserResponse::username),
+                Tables.sortableColumn("Email", 220, UserResponse::email),
+                Tables.sortableColumn("Status", 80, u -> u.active() ? "Active" : "Inactive"),
                 button("Enrol in the edition", "enrol-", this::enrol));
         reportTable.getColumns().setAll(
-                ScreenKit.column("Row", 60, r -> String.valueOf(r.rowNumber())),
-                ScreenKit.column("Number", 120, ImportRowResult::studentNumber),
-                ScreenKit.column("Username", 140, ImportRowResult::username),
-                ScreenKit.column("Result", 140, r -> switch (r.status()) {
+                Tables.sortableColumn("Row", 60, r -> String.valueOf(r.rowNumber())),
+                Tables.sortableColumn("Number", 120, ImportRowResult::studentNumber),
+                Tables.sortableColumn("Username", 140, ImportRowResult::username),
+                Tables.sortableColumn("Result", 140, r -> switch (r.status()) {
                     case CREATED -> lastReport != null && lastReport.committed() ? "Created" : "Would be created";
                     case SKIPPED_EXISTING -> "Already exists";
                     case ERROR -> "Error";
                 }),
-                ScreenKit.column("Message", 280, r -> Formats.orDash(r.message())),
+                Tables.sortableColumn("Message", 280, r -> Formats.orDash(r.message())),
                 passwordColumn());
-        ScreenKit.placeholder(enrolledTable, "Nobody is enrolled yet", "Enrol students from the list below, or import a class from Excel.");
+        ScreenKit.placeholder(enrolledTable, ENROLLED_EMPTY_TITLE, ENROLLED_EMPTY_BODY);
         ScreenKit.placeholder(reportTable, "No report yet", "Run a dry run to see what the import would do.");
         ScreenKit.fill(enrolledTable, List.of());
         if (searchBox == null) {
@@ -126,6 +134,10 @@ public class StudentsAdminController extends BaseController {
                 page = 0;
                 loadStudents();
             });
+            enrolledSearchBox = SearchBox.attach(enrolledSearch, q -> showEnrolled());
+            register = new FormGuard(() -> FormGuard.join(studentNumber.getText(), fullName.getText(), email.getText(),
+                    username.getText(), password.getText()), this::onRegister, this::clearRegisterForm, this::window);
+            register.install(studentNumber, fullName, email, username, password);
         }
         page = 0;
         run(() -> app.services().editions().mine(), editions -> {
@@ -202,13 +214,29 @@ public class StudentsAdminController extends BaseController {
     private void loadEnrolled() {
         EditionResponse edition = editionPicker.getValue();
         if (edition == null) {
+            enrolled = List.of();
             ScreenKit.fill(enrolledTable, List.of());
             return;
         }
         load(enrolledTable, () -> app.services().editionAdmin().students(edition.id()), students -> {
-            ScreenKit.fill(enrolledTable, students);
+            enrolled = students;
             editionHint.setText(students.size() + " students enrolled");
+            showEnrolled();
         }, this::loadEnrolled);
+    }
+
+    /** The enrolled students that match the search box (all of them when it is empty). */
+    private void showEnrolled() {
+        String q = enrolledSearchBox.query();
+        String needle = q.toLowerCase();
+        List<UserResponse> matching = q.isEmpty() ? enrolled : enrolled.stream()
+                .filter(u -> Formats.orDash(u.studentNumber()).toLowerCase().contains(needle)
+                        || u.fullName().toLowerCase().contains(needle)
+                        || u.username().toLowerCase().contains(needle)
+                        || u.email().toLowerCase().contains(needle))
+                .toList();
+        enrolledSearchBox.placeholder(enrolledTable, q, ENROLLED_EMPTY_TITLE, ENROLLED_EMPTY_BODY);
+        ScreenKit.fill(enrolledTable, matching);
     }
 
     private void loadStudents() {
@@ -297,14 +325,20 @@ public class StudentsAdminController extends BaseController {
         }
         run(() -> app.services().users().createStudent(request), created -> {
             showSuccess(created.fullName() + " was registered. They choose a new password at the first sign-in.");
-            for (TextField field : List.of(studentNumber, fullName, email, username, password)) {
-                field.clear();
-            }
+            clearRegisterForm();
+            register.markClean();
             loadStudents();
         }, error -> {
             showErrors(error.fieldErrors());
             showError(error);
         });
+    }
+
+    private void clearRegisterForm() {
+        for (TextField field : List.of(studentNumber, fullName, email, username, password)) {
+            field.clear();
+        }
+        showErrors(Map.of());
     }
 
     private void showErrors(Map<String, String> errors) {

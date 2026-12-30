@@ -30,11 +30,11 @@ public class LoginActivityController extends BaseController {
     public void onShow(Object param) {
         ScreenKit.fit(table);
         table.getColumns().setAll(
-                Tables.dateTimeColumn("When", 180, LoginAuditResponse::at),
-                ScreenKit.column("Username", 200, LoginAuditResponse::username),
-                ScreenKit.column("Result", 120, a -> a.success() ? "Signed in" : "Failed"),
-                ScreenKit.column("Reason", 200, a -> a.failureReason() == null ? Formats.EMPTY : reason(a.failureReason())),
-                ScreenKit.column("Address", 180, a -> Formats.orDash(a.address())));
+                Tables.sortableDateTimeColumn("When", 180, LoginAuditResponse::at),
+                Tables.sortableColumn("Username", 200, LoginAuditResponse::username),
+                Tables.sortableColumn("Result", 120, a -> a.success() ? "Signed in" : "Failed"),
+                Tables.sortableColumn("Reason", 200, a -> a.failureReason() == null ? Formats.EMPTY : reason(a.failureReason())),
+                Tables.sortableColumn("Address", 180, a -> Formats.orDash(a.address())));
         ScreenKit.placeholder(table, "No login attempts yet", "Attempts appear here as soon as someone signs in or fails to.");
         page = 0;
         load();
@@ -46,7 +46,7 @@ public class LoginActivityController extends BaseController {
             case "UNKNOWN_USER" -> "Unknown user";
             case "INACTIVE_USER" -> "Inactive account";
             case "RATE_LIMITED" -> "Too many attempts";
-            default -> code;
+            default -> "Other reason";
         };
     }
 
@@ -58,7 +58,6 @@ public class LoginActivityController extends BaseController {
         page = result.page();
         totalPages = Math.max(1, result.totalPages());
         ScreenKit.fill(table, result.items());
-        boolean empty = result.items().isEmpty();
         pageLabel.setText("Page " + (page + 1) + " of " + totalPages + "  ·  " + result.totalElements() + " attempts");
         previousButton.setDisable(page <= 0);
         nextButton.setDisable(page + 1 >= totalPages);
