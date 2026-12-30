@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import javafx.scene.Scene;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
@@ -16,6 +18,7 @@ import org.testfx.framework.junit5.Start;
 import org.testfx.util.WaitForAsyncUtils;
 import pt.ua.juryflow.client.JuryFlowApp;
 import pt.ua.juryflow.client.common.AppContext;
+import pt.ua.juryflow.client.common.api.ApiException;
 import pt.ua.juryflow.client.support.Snapshots;
 import pt.ua.juryflow.client.support.StubServer;
 
@@ -28,12 +31,14 @@ class LoginFlowTest {
 
     private final StubServer stub = new StubServer()
             .on("GET", "/api/health", 200, "{\"status\":\"UP\",\"database\":\"UP\",\"version\":\"1.2.0\"}");
+    private final AtomicInteger changed = new AtomicInteger();
     private Scene scene;
+    private AppContext context;
 
     @Start
     void start(Stage stage) {
         scene = JuryFlowApp.createScene();
-        AppContext context = JuryFlowApp.createContext(scene, stub.baseUrl());
+        context = JuryFlowApp.createContext(scene, stub.baseUrl(), ConnectionTexts.THIS_COMPUTER, changed::incrementAndGet);
         stage.setScene(scene);
         context.navigator().showLogin(null);
         stage.show();
@@ -77,6 +82,60 @@ class LoginFlowTest {
         assertThat(robot.lookup("#menu-login-activity").tryQuery()).isPresent();
         assertThat(robot.lookup("#menu-student-dashboard").tryQuery()).isEmpty();
         robot.interact(() -> Snapshots.write(scene, Path.of("target", "snapshots", "shell.png")));
+    }
+
+    @Test
+    void loginShowsWhereTheAppIsConnected(FxRobot robot) {
+        assertThat(robot.lookup("#serverLabel").queryAs(Label.class).getText()).isEqualTo("On this computer");
+    }
+
+    @Test
+    void loginWithoutATargetShowsTheAddress(FxRobot robot) {
+        robot.interact(() -> {
+            AppContext plain = JuryFlowApp.createContext(scene, stub.baseUrl());
+            plain.navigator().showLogin(null);
+        });
+        assertThat(robot.lookup("#serverLabel").queryAs(Label.class).getText()).isEqualTo(stub.baseUrl());
+        assertThat(robot.lookup("#connectionLink").query().isVisible()).isFalse();
+    }
+
+    @Test
+    void connectionSettingsLinkGoesBackToTheConnectView(FxRobot robot) {
+        assertThat(robot.lookup("#connectionLink").queryAs(Hyperlink.class).getText()).isEqualTo("Connection settings");
+        robot.clickOn("#connectionLink");
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(changed.get()).isEqualTo(1);
+    }
+
+    @Test
+    void anyNoticeIsShownAboveTheForm(FxRobot robot) {
+        assertThat(robot.lookup("#notice").query().isVisible()).isFalse();
+        robot.interact(() -> context.navigator().showLogin("Please sign in again."));
+        Label notice = robot.lookup("#notice").queryAs(Label.class);
+        assertThat(notice.isVisible()).isTrue();
+        assertThat(notice.getText()).isEqualTo("Please sign in again.");
+    }
+
+    @Test
+    void anExpiredSessionLandsOnLoginWithAClearMessage(FxRobot robot) {
+        stub.on("POST", "/api/auth/login", 200, login("false"));
+        stub.on("GET", "/api/expired", 401, "{\"code\":\"UNAUTHORIZED\",\"message\":\"expired\"}");
+        signIn(robot, "marta", "secret-password");
+        assertThat(robot.lookup("#menu-professor-dashboard").tryQuery()).isPresent();
+        try {
+            context.services().api().get("/api/expired", Object.class);
+        } catch (ApiException expected) {
+            assertThat(expected.isUnauthorized()).isTrue();
+        }
+        WaitForAsyncUtils.waitForFxEvents();
+        robot.sleep(300);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(robot.lookup("#signInButton").tryQuery()).isPresent();
+        assertThat(robot.lookup("#menu").tryQuery()).isEmpty();
+        Label notice = robot.lookup("#notice").queryAs(Label.class);
+        assertThat(notice.isVisible()).isTrue();
+        assertThat(notice.getText()).isEqualTo(ConnectionTexts.SESSION_ENDED);
+        assertThat(context.session().isSignedIn()).isFalse();
     }
 
     @Test

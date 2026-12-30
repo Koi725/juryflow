@@ -4,6 +4,7 @@ import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
@@ -28,6 +29,8 @@ public class LoginController extends BaseController {
     @FXML
     private Label serverLabel;
     @FXML
+    private Hyperlink connectionLink;
+    @FXML
     private VBox failureBox;
     @FXML
     private Label failureTitle;
@@ -39,11 +42,24 @@ public class LoginController extends BaseController {
 
     @Override
     public void onShow(Object param) {
-        serverLabel.setText("Server: " + app.services().api().baseUrl());
+        String target = app.target() == null ? app.services().api().baseUrl() : app.target();
+        serverLabel.setText(target);
+        boolean canChange = app.changeConnection() != null;
+        connectionLink.setVisible(canChange);
+        connectionLink.setManaged(canChange);
         if (param instanceof String text && !text.isBlank()) {
             show(notice, text);
+        } else {
+            hide(notice);
         }
         username.requestFocus();
+    }
+
+    @FXML
+    private void onConnectionSettings() {
+        if (app.changeConnection() != null) {
+            app.changeConnection().run();
+        }
     }
 
     @FXML

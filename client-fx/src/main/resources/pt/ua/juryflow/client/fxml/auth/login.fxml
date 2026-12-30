@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.TextField?>
@@ -30,6 +31,8 @@
         </VBox>
         <Region VBox.vgrow="ALWAYS"/>
         <Label fx:id="serverLabel" styleClass="hero-footnote"/>
+        <Hyperlink fx:id="connectionLink" text="Connection settings" onAction="#onConnectionSettings"
+                   accessibleText="Connection settings" managed="false" visible="false"/>
     </VBox>
     <StackPane styleClass="auth-side" HBox.hgrow="ALWAYS">
         <VBox styleClass="auth-card" maxHeight="-Infinity">
