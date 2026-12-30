@@ -3,7 +3,10 @@ package pt.ua.juryflow.client.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.input.KeyCode;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
@@ -128,6 +131,70 @@ class ProfessorsAdminScreenTest {
         settle(robot);
         assertThat(rows(robot)).isEqualTo(2);
         assertThat(robot.lookup("No results for 'zzz'").tryQuery()).isEmpty();
+    }
+
+    @Test
+    void columnsSortByTheirHeader(FxRobot robot) {
+        settle(robot);
+        TableView<?> table = robot.lookup("#table").queryAs(TableView.class);
+        robot.interact(() -> AdminTestKit.sort(table, "Name", true));
+        assertThat(AdminTestKit.texts(table, "Name")).containsExactly("Marta Silva", "Paulo Reis");
+        robot.interact(() -> AdminTestKit.sort(table, "Name", false));
+        assertThat(AdminTestKit.texts(table, "Name")).containsExactly("Paulo Reis", "Marta Silva");
+        robot.interact(() -> AdminTestKit.sort(table, "Role", true));
+        assertThat(AdminTestKit.texts(table, "Role")).containsExactly("Administrator", "Professor");
+        assertThat(table.getColumns().stream().filter(c -> !c.getText().equals("Actions")).allMatch(TableColumn::isSortable)).isTrue();
+    }
+
+    @Test
+    void emptyFormShowsFieldErrorsNextToTheFields(FxRobot robot) {
+        settle(robot);
+        robot.clickOn("#createButton");
+        assertThat(robot.lookup("#fullNameError").queryAs(Label.class).getText()).isEqualTo("Full name is required (at most 200 characters)");
+        assertThat(robot.lookup("#emailError").queryAs(Label.class).getText()).isEqualTo("Enter a valid email address");
+        assertThat(robot.lookup("#usernameError").queryAs(Label.class).getText()).isEqualTo("3 to 64 characters: letters, digits, . _ -");
+        assertThat(robot.lookup("#passwordError").queryAs(Label.class).getText()).isEqualTo("8 to 72 characters");
+        assertThat(stub.requests().stream().filter(r -> r.method().equals("POST"))).isEmpty();
+    }
+
+    private void fillForm(FxRobot robot) {
+        AdminTestKit.setText(robot, "#fullName", "Rita Lopes");
+        AdminTestKit.setText(robot, "#email", "rita@ua.pt");
+        AdminTestKit.setText(robot, "#username", "rita.lopes");
+        AdminTestKit.setText(robot, "#password", "Secret-123");
+    }
+
+    @Test
+    void enterInTheFormSaves(FxRobot robot) {
+        stub.on("POST", "/api/users/professors", 201, prof(8, "Rita Lopes", false));
+        settle(robot);
+        fillForm(robot);
+        AdminTestKit.press(robot, "#password", KeyCode.ENTER);
+        settle(robot);
+        assertThat(stub.requests().stream().anyMatch(r -> r.method().equals("POST") && r.path().equals("/api/users/professors"))).isTrue();
+        assertThat(robot.lookup("#fullName").queryAs(TextField.class).getText()).isEmpty();
+    }
+
+    @Test
+    void escapeWithUnsavedEditsAsksFirst(FxRobot robot) {
+        settle(robot);
+        AdminTestKit.setText(robot, "#fullName", "Rita Lopes");
+        AdminTestKit.pressAndWait(robot, "#fullName", KeyCode.ESCAPE);
+        assertThat(AdminTestKit.dialogOpen(robot)).isTrue();
+        AdminTestKit.answer(robot, "Cancel");   // stay in the form
+        assertThat(robot.lookup("#fullName").queryAs(TextField.class).getText()).isEqualTo("Rita Lopes");
+        AdminTestKit.pressAndWait(robot, "#fullName", KeyCode.ESCAPE);
+        assertThat(AdminTestKit.dialogOpen(robot)).isTrue();
+        AdminTestKit.answer(robot, "Leave");
+        assertThat(robot.lookup("#fullName").queryAs(TextField.class).getText()).isEmpty();
+    }
+
+    @Test
+    void escapeOnACleanFormDoesNotAsk(FxRobot robot) {
+        settle(robot);
+        AdminTestKit.press(robot, "#fullName", KeyCode.ESCAPE);
+        settle(robot);
+        assertThat(AdminTestKit.dialogOpen(robot)).isFalse();
     }
 
     @Test
