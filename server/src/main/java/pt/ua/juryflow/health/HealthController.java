@@ -26,13 +26,13 @@ public class HealthController {
         this.version = build == null ? "dev" : build.getVersion();
     }
 
-    public record HealthResponse(String status, String database, String version) {
+    public record HealthResponse(String status, String version) {
     }
 
     @GetMapping
     public ResponseEntity<HealthResponse> health() {
         boolean databaseUp = databaseUp();
-        HealthResponse body = new HealthResponse(databaseUp ? "UP" : "DOWN", databaseUp ? "UP" : "DOWN", version);
+        HealthResponse body = new HealthResponse(databaseUp ? "UP" : "DOWN", version);
         return ResponseEntity.status(databaseUp ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE).body(body);
     }
 

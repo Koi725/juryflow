@@ -39,7 +39,16 @@ class HealthControllerTest {
         var response = new HealthController(jdbc, provider("1.2.1")).health();
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(response.getBody()).isEqualTo(new HealthController.HealthResponse("UP", "UP", "1.2.1"));
+        assertThat(response.getBody()).isEqualTo(new HealthController.HealthResponse("UP", "1.2.1"));
+    }
+
+    @Test
+    void responseHasExactlyStatusAndVersion() {
+        var names = java.util.Arrays.stream(HealthController.HealthResponse.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName)
+                .toList();
+
+        assertThat(names).containsExactly("status", "version");
     }
 
     @Test
@@ -51,6 +60,6 @@ class HealthControllerTest {
         var response = new HealthController(jdbc, provider("1.2.1")).health();
 
         assertThat(response.getStatusCode().value()).isEqualTo(503);
-        assertThat(response.getBody()).isEqualTo(new HealthController.HealthResponse("DOWN", "DOWN", "1.2.1"));
+        assertThat(response.getBody()).isEqualTo(new HealthController.HealthResponse("DOWN", "1.2.1"));
     }
 }
