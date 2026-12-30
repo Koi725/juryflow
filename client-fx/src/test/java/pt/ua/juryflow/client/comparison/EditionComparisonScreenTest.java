@@ -42,6 +42,44 @@ class EditionComparisonScreenTest {
         stub.close();
     }
 
+    private void reopen(FxRobot robot) {
+        robot.interact(() -> harness.context.navigator().go(Screen.EDITION_COMPARISON, null));
+        robot.sleep(600);
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theMeasuresSortByAColumn(FxRobot robot) {
+        robot.sleep(600);
+        WaitForAsyncUtils.waitForFxEvents();
+        TableView<String[]> metrics = robot.lookup("#metrics").queryAs(TableView.class);
+        robot.interact(() -> pt.ua.juryflow.client.common.ui.Tables.sortBy(metrics, metrics.getColumns().get(0), true));
+        assertThat(metrics.getItems().get(0)[0]).isEqualTo("Approval rate");
+        robot.interact(() -> pt.ua.juryflow.client.common.ui.Tables.sortBy(metrics, metrics.getColumns().get(0), false));
+        assertThat(metrics.getItems().get(0)[0]).isEqualTo("Students");
+    }
+
+    @Test
+    void aCourseWithoutEditionsSaysWhatToDo(FxRobot robot) {
+        stub.on("GET", "/api/editions/mine", 200, "[]");
+        reopen(robot);
+        assertThat(robot.lookup("No course to compare").tryQuery()).isPresent();
+        assertThat(robot.lookup("#resultBox").queryAs(javafx.scene.layout.VBox.class).isVisible()).isFalse();
+    }
+
+    @Test
+    void aFailedComparisonOffersRetry(FxRobot robot) {
+        stub.on("GET", "/api/courses/3/editions/comparison", 500, "{\"code\":\"INTERNAL\",\"message\":\"x\"}");
+        reopen(robot);
+        assertThat(robot.lookup("#bannerRetry").tryQuery()).isPresent();
+        stub.on("GET", "/api/courses/3/editions/comparison", 200, COMPARISON);
+        robot.clickOn("#bannerRetry");
+        robot.sleep(600);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(robot.lookup("#resultBox").queryAs(javafx.scene.layout.VBox.class).isVisible()).isTrue();
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void showsTheEditionsSideBySideWithTwoCharts(FxRobot robot) {

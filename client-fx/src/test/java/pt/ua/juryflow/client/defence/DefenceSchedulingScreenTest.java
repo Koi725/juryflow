@@ -110,6 +110,44 @@ class DefenceSchedulingScreenTest {
         assertThat(robot.lookup("#formCard").queryAs(javafx.scene.layout.VBox.class).isVisible()).isFalse();
     }
 
+    @SuppressWarnings("unchecked")
+    private javafx.scene.control.TableView<pt.ua.juryflow.client.defence.model.DefenceWithProjectResponse> overview(FxRobot robot) {
+        return robot.lookup("#overview").queryAs(javafx.scene.control.TableView.class);
+    }
+
+    @Test
+    void theOverviewSortsByAColumn(FxRobot robot) {
+        String other = DEFENCE.replace("\"projectId\":5", "\"projectId\":6").replace("B101", "A001");
+        stub.on("GET", "/api/defences", 200, "[{\"defence\":" + DEFENCE + ",\"project\":" + PROJECT + "},{\"defence\":" + other + ",\"project\":null}]");
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        var table = overview(robot);
+        robot.interact(() -> pt.ua.juryflow.client.common.ui.Tables.sortBy(table, table.getColumns().get(2), true));
+        assertThat(table.getItems().get(0).defence().room()).isEqualTo("A001");
+        robot.interact(() -> pt.ua.juryflow.client.common.ui.Tables.sortBy(table, table.getColumns().get(2), false));
+        assertThat(table.getItems().get(0).defence().room()).isEqualTo("B101");
+    }
+
+    @Test
+    void withoutDefencesTheOverviewSaysWhatToDoNext(FxRobot robot) {
+        stub.on("GET", "/api/defences", 200, "[]");
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        assertThat(pt.ua.juryflow.client.common.ui.Tables.emptyText(overview(robot))).contains("No defence has been scheduled");
+    }
+
+    @Test
+    void aFailedLoadOffersRetryAndRetryReloads(FxRobot robot) {
+        stub.on("GET", "/api/defences", 500, "{\"code\":\"INTERNAL\",\"message\":\"x\"}");
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        assertThat(robot.lookup("#retryButton").tryQuery()).isPresent();
+        stub.on("GET", "/api/defences", 200, "[{\"defence\":" + DEFENCE + ",\"project\":" + PROJECT + "}]");
+        robot.clickOn("#retryButton");
+        settle(robot);
+        assertThat(overview(robot).getItems()).hasSize(1);
+    }
+
     @Test
     void theFormNamesTheLocalTimeZone(FxRobot robot) {
         settle(robot);

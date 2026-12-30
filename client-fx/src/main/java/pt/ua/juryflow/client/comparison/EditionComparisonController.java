@@ -18,6 +18,7 @@ import pt.ua.juryflow.client.common.model.WorkflowState;
 import pt.ua.juryflow.client.common.ui.BaseController;
 import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
+import pt.ua.juryflow.client.common.ui.Tables;
 import pt.ua.juryflow.client.comparison.model.EditionComparisonResponse;
 
 /** The editions of one course side by side, with a table and two bar charts. */
@@ -54,6 +55,10 @@ public class EditionComparisonController extends BaseController {
                 compare(now);
             }
         });
+        loadCourses();
+    }
+
+    private void loadCourses() {
         run(() -> app.services().editions().mine(), editions -> {
             Map<Long, CourseChoice> courses = new LinkedHashMap<>();
             for (EditionResponse edition : editions) {
@@ -68,6 +73,9 @@ public class EditionComparisonController extends BaseController {
                 ScreenKit.setShown(emptyBox, false);
                 coursePicker.getSelectionModel().selectFirst();
             }
+        }, error -> {
+            ScreenKit.setShown(resultBox, false);
+            showError(error, this::loadCourses);
         });
     }
 
@@ -78,7 +86,10 @@ public class EditionComparisonController extends BaseController {
     }
 
     private void compare(CourseChoice course) {
-        run(() -> app.services().comparison().compare(course.id()), this::render);
+        run(() -> app.services().comparison().compare(course.id()), this::render, error -> {
+            ScreenKit.setShown(resultBox, false);
+            showError(error, () -> compare(course));
+        });
     }
 
     private void render(List<EditionComparisonResponse> editions) {
@@ -90,11 +101,11 @@ public class EditionComparisonController extends BaseController {
         ScreenKit.setShown(resultBox, true);
 
         metrics.getColumns().clear();
-        TableColumn<String[], String> name = ScreenKit.column("", 240, row -> row[0]);
+        TableColumn<String[], String> name = Tables.sortableColumn("Measure", 240, row -> row[0]);
         metrics.getColumns().add(name);
         for (int i = 0; i < editions.size(); i++) {
             int index = i + 1;
-            metrics.getColumns().add(ScreenKit.column(editions.get(i).academicYear(), 150, row -> row[index]));
+            metrics.getColumns().add(Tables.sortableColumn(editions.get(i).academicYear(), 150, row -> row[index]));
         }
         List<String[]> rows = new ArrayList<>();
         rows.add(row("Students", editions, e -> String.valueOf(e.students())));

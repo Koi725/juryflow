@@ -30,7 +30,7 @@ public final class ProjectPicker {
         for (DefenceWithProjectResponse item : items) {
             Long projectId = item.defence().projectId();
             VBox text = new VBox(2);
-            String theme = item.project() == null ? "Project " + projectId : item.project().theme();
+            String theme = item.project() == null ? "A project" : item.project().theme();
             text.getChildren().add(ScreenKit.label(theme, "card-title"));
             text.getChildren().add(ScreenKit.label(Formats.dateTime(item.defence().startsAt()) + "  ·  room "
                     + item.defence().room(), "muted"));

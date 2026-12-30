@@ -101,10 +101,10 @@ public class DefenceSchedulingController extends BaseController {
 
     private void setupOverview() {
         overview.getColumns().setAll(
-                Tables.dateTimeColumn("Date", 170, d -> d.defence().startsAt()),
-                ScreenKit.column("Project", 280, d -> d.project() == null ? "Project " + d.defence().projectId() : d.project().theme()),
-                ScreenKit.column("Room", 120, d -> d.defence().room()),
-                ScreenKit.column("Jury", 320, d -> d.defence().jury().stream().map(PersonRef::fullName).collect(Collectors.joining(", "))),
+                Tables.sortableDateTimeColumn("Date", 170, d -> d.defence().startsAt()),
+                Tables.sortableColumn("Project", 280, d -> d.project() == null ? "A project" : d.project().theme()),
+                Tables.sortableColumn("Room", 120, d -> d.defence().room()),
+                Tables.sortableColumn("Jury", 320, d -> d.defence().jury().stream().map(PersonRef::fullName).collect(Collectors.joining(", "))),
                 stateColumn());
         ScreenKit.placeholder(overview, "No defence has been scheduled", "Pick a project from the ready list above to schedule its first defence.");
         overview.getSelectionModel().selectedItemProperty().addListener((obs, old, now) -> {
@@ -115,7 +115,7 @@ public class DefenceSchedulingController extends BaseController {
                     return;
                 }
                 projectId = now.defence().projectId();
-                fillForm(now.defence(), now.project() == null ? "Project " + projectId : now.project().theme());
+                fillForm(now.defence(), now.project() == null ? "this project" : now.project().theme());
             }
         });
     }
@@ -185,7 +185,7 @@ public class DefenceSchedulingController extends BaseController {
             } else if (projectId != null) {
                 String title = loaded.project() != null ? loaded.project().theme()
                         : loaded.defences().stream().filter(d -> d.defence().projectId().equals(projectId)
-                        && d.project() != null).map(d -> d.project().theme()).findFirst().orElse("Project " + projectId);
+                        && d.project() != null).map(d -> d.project().theme()).findFirst().orElse("this project");
                 fillForm(loaded.current(), title);
             } else {
                 ScreenKit.setShown(formCard, false);

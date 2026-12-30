@@ -69,7 +69,7 @@ public class DefenceSessionController extends BaseController {
     private void load() {
         run(() -> {
             SessionResponse loaded = app.services().defences().session(projectId);
-            String title = "Project " + projectId;
+            String title = "This project";
             try {
                 title = app.services().projects().get(projectId).theme();
             } catch (ApiException ignored) {
