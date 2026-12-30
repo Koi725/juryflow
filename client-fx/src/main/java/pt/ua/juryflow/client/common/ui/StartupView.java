@@ -9,6 +9,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import pt.ua.juryflow.client.local.StartupProblem;
 
 /** Shown while the app reads its configuration and, in local mode, starts the bundled server. */
 public class StartupView extends StackPane {
@@ -64,6 +65,29 @@ public class StartupView extends StackPane {
         Button close = new Button("Quit");
         close.setOnAction(e -> quit.run());
         actions.getChildren().setAll(again, close);
+        show(actions);
+    }
+
+    /** Shows a plain problem: what happened, what to do, Retry and Change connection. */
+    public void failed(StartupProblem problemInfo, Runnable retry, Runnable changeConnection) {
+        status.setText(problemInfo.title());
+        hide(spinner);
+        problem.setText(problemInfo.advice());
+        show(problem);
+        Button again = new Button("Retry");
+        again.setId("startup-retry");
+        again.getStyleClass().add("button-primary");
+        again.setDefaultButton(true);
+        again.setOnAction(e -> {
+            hide(problem);
+            hide(actions);
+            show(spinner);
+            retry.run();
+        });
+        Button change = new Button("Change connection");
+        change.setId("startup-change");
+        change.setOnAction(e -> changeConnection.run());
+        actions.getChildren().setAll(again, change);
         show(actions);
     }
 
