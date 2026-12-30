@@ -1,8 +1,13 @@
 package pt.ua.juryflow.client.minutes;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
+import javafx.stage.Window;
+import pt.ua.juryflow.client.common.api.DownloadedFile;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -20,6 +25,7 @@ import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.Screen;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
 import pt.ua.juryflow.client.common.ui.StatusBadge;
+import pt.ua.juryflow.client.common.ui.Tables;
 import pt.ua.juryflow.client.defence.ProjectPicker;
 import pt.ua.juryflow.client.minutes.model.CriterionSummaryResponse;
 import pt.ua.juryflow.client.minutes.model.MinutesResponse;
@@ -33,8 +39,12 @@ public class MinutesController extends BaseController {
     @FXML private Label stateBadge;
     @FXML private Button pdfButton;
     @FXML private Button closeButton;
+    @FXML private Label savedLabel;
     @FXML private VBox draftNotice;
     @FXML private VBox document;
+
+    /** Asks where to save the PDF and saves it; replaced in tests, which cannot open the native dialog. */
+    static volatile BiFunction<Window, DownloadedFile, Optional<Path>> chooser = FileSaver::save;
 
     private Long projectId;
 
@@ -56,7 +66,7 @@ public class MinutesController extends BaseController {
     private void load() {
         run(() -> app.services().minutes().get(projectId), this::render, error -> {
             ScreenKit.setShown(docBox, false);
-            showError(error);
+            showError(error, this::load);
         });
     }
 
@@ -89,8 +99,9 @@ public class MinutesController extends BaseController {
 
         nodes.add(ScreenKit.label("Students", "section-title"));
         TableView<MinutesResponse.StudentLine> students = table();
-        students.getColumns().add(ScreenKit.column("Name", 320, MinutesResponse.StudentLine::fullName));
-        students.getColumns().add(ScreenKit.column("Student number", 160, MinutesResponse.StudentLine::studentNumber));
+        students.setId("studentsTable");
+        students.getColumns().add(Tables.sortableColumn("Name", 320, MinutesResponse.StudentLine::fullName));
+        students.getColumns().add(Tables.sortableColumn("Student number", 160, MinutesResponse.StudentLine::studentNumber));
         ScreenKit.fill(students, m.students());
         nodes.add(students);
 
@@ -125,8 +136,8 @@ public class MinutesController extends BaseController {
         nodes.add(ScreenKit.label(m.official() ? "Final grades" : "Grades so far", "section-title"));
         TableView<pt.ua.juryflow.client.grading.model.FinalGradeResponse> finals = table();
         finals.setId("finalsTable");
-        finals.getColumns().add(ScreenKit.column("Student", 320, f -> f.student().fullName()));
-        finals.getColumns().add(ScreenKit.column("Final grade (0 to " + ScreenKit.plain(m.scaleMax()) + ")", 220,
+        finals.getColumns().add(Tables.sortableColumn("Student", 320, f -> f.student().fullName()));
+        finals.getColumns().add(Tables.sortableColumn("Final grade (0 to " + ScreenKit.plain(m.scaleMax()) + ")", 220,
                 f -> Formats.grade(f.finalGrade())));
         ScreenKit.fill(finals, m.finals());
         nodes.add(m.finals().isEmpty() ? ScreenKit.label("No grades yet.", "muted") : finals);
@@ -170,7 +181,12 @@ public class MinutesController extends BaseController {
             return;
         }
         run(() -> app.services().minutes().pdf(projectId), file ->
-                FileSaver.save(window(), file).ifPresent(path -> showSuccess("Saved " + path.getFileName())));
+                chooser.apply(window(), file).ifPresent(path -> {
+                    String message = FileSaver.savedMessage(path);
+                    savedLabel.setText(message);
+                    ScreenKit.setShown(savedLabel, true);
+                    showSuccess(message);
+                }));
     }
 
     @FXML

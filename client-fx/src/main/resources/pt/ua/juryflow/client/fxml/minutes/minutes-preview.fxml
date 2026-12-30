@@ -24,6 +24,7 @@
             <Button fx:id="closeButton" text="Close project" onAction="#onClose" styleClass="button-primary"
                     managed="false" visible="false"/>
         </HBox>
+        <Label fx:id="savedLabel" styleClass="field-hint" wrapText="true" managed="false" visible="false"/>
         <VBox fx:id="draftNotice" styleClass="alert, alert-warning" managed="false" visible="false">
             <Label text="Draft" styleClass="alert-title"/>
             <Label wrapText="true" text="The grades shown come from the sheets submitted so far. The minutes become official when the last jury member submits."/>

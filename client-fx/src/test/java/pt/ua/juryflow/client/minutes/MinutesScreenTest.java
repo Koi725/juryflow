@@ -15,6 +15,7 @@ import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
 import org.testfx.util.WaitForAsyncUtils;
 import pt.ua.juryflow.client.common.ui.Screen;
+import pt.ua.juryflow.client.minutes.model.MinutesResponse;
 import pt.ua.juryflow.client.support.ScreenHarness;
 import pt.ua.juryflow.client.support.StubServer;
 
@@ -62,6 +63,73 @@ class MinutesScreenTest {
         assertThat(robot.lookup("#closeButton").queryAs(Button.class).isVisible()).isTrue();
         assertThat(robot.lookup("#finalsTable").queryAs(TableView.class).getItems()).hasSize(1);
         robot.interact(() -> harness.snapshot("minutes"));
+    }
+
+    @Test
+    void downloadingAsksWhereToSaveThroughFileSaverAndShowsTheLocation(FxRobot robot) throws Exception {
+        stub.on("GET", "/api/projects/5/minutes.pdf", 200, "%PDF-1.4", java.util.Map.of("Content-Type", "application/pdf"));
+        java.nio.file.Path target = java.nio.file.Files.createTempFile("minutes", ".pdf");
+        java.util.List<String> asked = new java.util.ArrayList<>();
+        MinutesController.chooser = (owner, file) -> {
+            asked.add(file.fileName());
+            return java.util.Optional.of(pt.ua.juryflow.client.common.ui.FileSaver.write(target, file));
+        };
+        try {
+            settle(robot);
+            robot.clickOn("#pdfButton");
+            settle(robot);
+            assertThat(asked).containsExactly("minutes-5.pdf");
+            assertThat(java.nio.file.Files.readString(target)).startsWith("%PDF");
+            assertThat(robot.lookup("#savedLabel").queryAs(Label.class).getText())
+                    .isEqualTo(pt.ua.juryflow.client.common.ui.FileSaver.savedMessage(target)).contains(target.getFileName().toString());
+        } finally {
+            MinutesController.chooser = pt.ua.juryflow.client.common.ui.FileSaver::save;
+            java.nio.file.Files.deleteIfExists(target);
+        }
+    }
+
+    @Test
+    void cancellingTheSaveDialogWritesNothing(FxRobot robot) {
+        stub.on("GET", "/api/projects/5/minutes.pdf", 200, "%PDF-1.4", java.util.Map.of("Content-Type", "application/pdf"));
+        MinutesController.chooser = (owner, file) -> java.util.Optional.empty();
+        try {
+            settle(robot);
+            robot.clickOn("#pdfButton");
+            settle(robot);
+            assertThat(robot.lookup("#savedLabel").queryAs(Label.class).isVisible()).isFalse();
+        } finally {
+            MinutesController.chooser = pt.ua.juryflow.client.common.ui.FileSaver::save;
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void tablesSortByAColumn(FxRobot robot) {
+        settle(robot);
+        TableView<MinutesResponse.StudentLine> table = robot.lookup("#studentsTable").queryAs(TableView.class);
+        robot.interact(() -> pt.ua.juryflow.client.common.ui.Tables.sortBy(table, table.getColumns().get(0), false));
+        assertThat(table.getItems().get(0).fullName()).isEqualTo("Student Two");
+        assertThat(table.getColumns().get(0).isSortable()).isTrue();
+    }
+
+    @Test
+    void aProjectWithoutGradesExplainsWhatIsMissing(FxRobot robot) {
+        stub.on("GET", "/api/projects/5/minutes", 200, minutes("GRADED", false).replace("\"finals\":[{", "\"finals\":[],\"x\":[{"));
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        assertThat(robot.lookup("No grades yet.").tryQuery()).isPresent();
+    }
+
+    @Test
+    void aFailedLoadOffersRetry(FxRobot robot) {
+        stub.on("GET", "/api/projects/5/minutes", 500, "{\"code\":\"INTERNAL\",\"message\":\"x\"}");
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        assertThat(robot.lookup("#bannerRetry").tryQuery()).isPresent();
+        stub.on("GET", "/api/projects/5/minutes", 200, minutes("GRADED", false));
+        robot.clickOn("#bannerRetry");
+        settle(robot);
+        assertThat(robot.lookup("#officialBadge").queryAs(Label.class).getText()).isEqualTo("Draft");
     }
 
     @Test
