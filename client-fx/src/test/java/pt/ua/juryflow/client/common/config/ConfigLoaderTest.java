@@ -133,6 +133,45 @@ class ConfigLoaderTest {
         assertThat(ConfigLoader.appRoot(null)).isNull();
     }
 
+    @Test
+    void savedRemoteChoiceReplacesModeAndAddressOfTheFoundFile() throws IOException {
+        write(tmp.resolve("app/app"), "mode=local\nlocal.port=8099");
+        new ConnectionStore(tmp.resolve("user")).save(ConnectionChoice.remote("https://juryflow.example.com/"));
+        AppConfig config = new ConfigLoader(Map.of(), tmp.resolve("app"), tmp.resolve("user")).load(new String[0]);
+        assertThat(config.mode()).isEqualTo(Mode.REMOTE);
+        assertThat(config.effectiveServerUrl()).isEqualTo("https://juryflow.example.com");
+        assertThat(config.local().port()).isEqualTo(8099);
+        assertThat(config.source()).isEqualTo(tmp.resolve("app/app/" + ConfigLoader.FILE_NAME));
+    }
+
+    @Test
+    void savedLocalChoiceWorksWithoutAnyConfigFile() {
+        new ConnectionStore(tmp.resolve("user")).save(ConnectionChoice.local());
+        AppConfig config = new ConfigLoader(Map.of(), null, tmp.resolve("user")).load(null);
+        assertThat(config.isLocal()).isTrue();
+        assertThat(config.effectiveServerUrl()).isEqualTo("http://127.0.0.1:8080");
+    }
+
+    @Test
+    void savedChoiceIsIgnoredWhenAFileIsNamedExplicitly() throws IOException {
+        new ConnectionStore(tmp.resolve("user")).save(ConnectionChoice.remote("https://saved.example.com"));
+        Path viaArg = write(tmp.resolve("arg"), "mode=remote\nserver.url=http://arg:1");
+        Path viaEnv = write(tmp.resolve("env"), "mode=local");
+        assertThat(new ConfigLoader(Map.of(), null, tmp.resolve("user")).load(new String[] {"--config=" + viaArg}).serverUrl())
+                .isEqualTo("http://arg:1");
+        assertThat(new ConfigLoader(Map.of("JURYFLOW_CONFIG", viaEnv.toString()), null, tmp.resolve("user"))
+                .load(new String[0]).isLocal()).isTrue();
+    }
+
+    @Test
+    void corruptSavedChoiceFallsBackToTheFile() throws IOException {
+        write(tmp.resolve("user"), "server.url=http://user:1");
+        Files.writeString(tmp.resolve("user").resolve(ConnectionStore.FILE_NAME), "mode=cloud");
+        AppConfig config = new ConfigLoader(Map.of(), null, tmp.resolve("user")).load(new String[0]);
+        assertThat(config.serverUrl()).isEqualTo("http://user:1");
+        assertThat(config.mode()).isEqualTo(Mode.REMOTE);
+    }
+
     private static Properties props(String k, String v) {
         Properties p = new Properties();
         p.setProperty(k, v);

@@ -20,6 +20,8 @@ import pt.ua.juryflow.client.common.config.AppConfig.Mode;
  *   <li>{@code %APPDATA%\JuryFlow\juryflow.properties} ({@code ~/.juryflow/juryflow.properties} on other systems)</li>
  *   <li>built-in defaults: REMOTE, http://localhost:8080</li>
  * </ol>
+ * Unless step 1 or 2 named the file, the connection the user chose ({@link ConnectionStore}) then replaces
+ * {@code mode} and {@code server.url}.
  * Keys are documented in {@code client-fx/packaging/juryflow.properties}.
  */
 public final class ConfigLoader {
@@ -102,7 +104,28 @@ public final class ConfigLoader {
                 throw new ConfigException("Cannot read " + file + ": " + e.getMessage(), e);
             }
         }
-        return parse(props, file);
+        AppConfig config = parse(props, file);
+        if (isExplicit(args)) {
+            return config;
+        }
+        return new ConnectionStore(userDir).load().map(choice -> withChoice(config, choice)).orElse(config);
+    }
+
+    /** True when {@code --config} or {@code JURYFLOW_CONFIG} names the file: then the saved connection choice is ignored. */
+    private boolean isExplicit(String[] args) {
+        for (String arg : args == null ? new String[0] : args) {
+            if (arg.startsWith("--config=")) {
+                return true;
+            }
+        }
+        String fromEnv = env.get("JURYFLOW_CONFIG");
+        return fromEnv != null && !fromEnv.isBlank();
+    }
+
+    /** The saved choice decides mode and address; every other setting stays as the file says. */
+    private static AppConfig withChoice(AppConfig config, ConnectionChoice choice) {
+        String url = choice.mode() == Mode.REMOTE ? choice.serverUrl() : config.serverUrl();
+        return new AppConfig(choice.mode(), url, config.local(), config.source());
     }
 
     /** Parses already loaded properties; {@code source} (may be null) is only recorded. */
