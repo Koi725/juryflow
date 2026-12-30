@@ -96,10 +96,11 @@ public final class LocalServer {
         }
         if (commandOverride == null && !Files.isRegularFile(config.serverJar())) {
             throw new LocalServerException("The server file was not found: " + config.serverJar()
-                    + "\nCheck local.server-jar in juryflow.properties, or reinstall JuryFlow.");
+                    + "\nCheck local.server-jar in juryflow.properties, or reinstall JuryFlow.", StartupProblem.Kind.SETTINGS);
         }
         if (commandOverride == null && !Files.isRegularFile(java)) {
-            throw new LocalServerException("Java was not found: " + java + "\nCheck local.java in juryflow.properties.");
+            throw new LocalServerException("Java was not found: " + java + "\nCheck local.java in juryflow.properties.",
+                    StartupProblem.Kind.SETTINGS);
         }
         Path log = config.logFile();
         long logStart;
@@ -132,7 +133,7 @@ public final class LocalServer {
                 int code = exitCode();
                 stop();
                 throw new LocalServerException(explain("The server stopped during startup (exit code "
-                        + code + ").", tail, log));
+                        + code + ").", tail, log), kindOf(tail, StartupProblem.Kind.SERVER_DOWN));
             }
             if (HealthProbe.check(baseUrl(), Duration.ofSeconds(2)).up()) {
                 progress.accept("Server is up");
@@ -144,12 +145,18 @@ public final class LocalServer {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 stop();
-                throw new LocalServerException("Interrupted while waiting for the server");
+                throw new LocalServerException("Interrupted while waiting for the server", StartupProblem.Kind.SERVER_DOWN);
             }
         }
         String tail = tail(log, logStart);
         stop();
-        throw new LocalServerException(explain("The server did not answer within " + config.startupTimeoutSeconds() + " seconds.", tail, log));
+        throw new LocalServerException(explain("The server did not answer within " + config.startupTimeoutSeconds() + " seconds.", tail, log),
+                kindOf(tail, StartupProblem.Kind.TIMEOUT));
+    }
+
+    private static StartupProblem.Kind kindOf(String tail, StartupProblem.Kind otherwise) {
+        StartupProblem.Kind fromLog = StartupProblem.fromLog(tail);
+        return fromLog != null ? fromLog : otherwise;
     }
 
     private int exitCode() {
