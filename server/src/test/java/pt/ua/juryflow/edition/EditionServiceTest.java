@@ -3,9 +3,12 @@ package pt.ua.juryflow.edition;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
@@ -15,6 +18,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import pt.ua.juryflow.audit.AdminChangeKind;
+import pt.ua.juryflow.audit.AdminChangeRecorder;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.ConflictException;
 import pt.ua.juryflow.common.error.ForbiddenException;
@@ -48,6 +53,8 @@ class EditionServiceTest {
     private MilestoneRepository milestoneRepository;
     @Mock
     private CriterionRepository criterionRepository;
+    @Mock
+    private AdminChangeRecorder recorder;
     @InjectMocks
     private EditionService service;
 
@@ -174,6 +181,75 @@ class EditionServiceTest {
         verify(editionRepository, never()).delete(any());
         verify(milestoneRepository, never()).deleteByEditionId(any());
         verify(criterionRepository, never()).deleteByEditionId(any());
+    }
+
+    @Test
+    void createRecordsOneEntryWithTheActor() {
+        when(courseRepository.findById(4L)).thenReturn(Optional.of(course()));
+        when(editionRepository.save(any(Edition.class))).thenAnswer(call -> {
+            Edition saved = call.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 9L);
+            return saved;
+        });
+
+        service.create(admin, 4L, new EditionRequest("2025/2026"));
+
+        verify(recorder).record(eq(admin), eq(AdminChangeKind.EDITION_CREATED), eq("EDITION"), eq(9L),
+                eq("PRJ 2025/2026"), contains("2025/2026"));
+        verifyNoMoreInteractions(recorder);
+    }
+
+    @Test
+    void updateRecordsBeforeAndAfter() {
+        when(editionRepository.findById(9L)).thenReturn(Optional.of(edition()));
+
+        service.update(admin, 9L, new EditionRequest("2026/2027"));
+
+        verify(recorder).record(eq(admin), eq(AdminChangeKind.EDITION_UPDATED), eq("EDITION"), eq(9L),
+                eq("PRJ 2026/2027"), eq("Academic year: 2025/2026 -> 2026/2027"));
+        verifyNoMoreInteractions(recorder);
+    }
+
+    @Test
+    void deleteRecordsOneEntry() {
+        when(editionRepository.findById(9L)).thenReturn(Optional.of(edition()));
+
+        service.delete(admin, 9L);
+
+        verify(recorder).record(eq(admin), eq(AdminChangeKind.EDITION_DELETED), eq("EDITION"), eq(9L),
+                eq("PRJ 2025/2026"), any());
+        verifyNoMoreInteractions(recorder);
+    }
+
+    @Test
+    void failedEditionChangesRecordNothing() {
+        // create: unknown course, then duplicate year
+        when(courseRepository.findById(4L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.create(admin, 4L, new EditionRequest("2025/2026")))
+                .isInstanceOf(NotFoundException.class);
+        when(courseRepository.findById(4L)).thenReturn(Optional.of(course()));
+        when(editionRepository.existsByCourseIdAndAcademicYear(4L, "2025/2026")).thenReturn(true);
+        assertThatThrownBy(() -> service.create(admin, 4L, new EditionRequest("2025/2026")))
+                .isInstanceOf(ConflictException.class);
+
+        // update: duplicate year, then unknown edition
+        when(editionRepository.findById(9L)).thenReturn(Optional.of(edition()));
+        when(editionRepository.existsByCourseIdAndAcademicYearAndIdNot(4L, "2026/2027", 9L)).thenReturn(true);
+        assertThatThrownBy(() -> service.update(admin, 9L, new EditionRequest("2026/2027")))
+                .isInstanceOf(ConflictException.class);
+
+        // delete: edition in use
+        when(enrolmentRepository.existsByEditionId(9L)).thenReturn(true);
+        assertThatThrownBy(() -> service.delete(admin, 9L)).isInstanceOf(ConflictException.class);
+
+        // not an admin
+        assertThatThrownBy(() -> service.create(student, 4L, new EditionRequest("2025/2026")))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.update(student, 9L, new EditionRequest("2026/2027")))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.delete(student, 9L)).isInstanceOf(ForbiddenException.class);
+
+        verifyNoInteractions(recorder);
     }
 
     private void assertNotEmpty() {

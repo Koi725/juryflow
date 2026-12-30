@@ -3,10 +3,12 @@ package pt.ua.juryflow.importer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -21,6 +23,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import pt.ua.juryflow.audit.AdminChangeKind;
+import pt.ua.juryflow.audit.AdminChangeRecorder;
 import pt.ua.juryflow.auth.AuthenticatedUser;
 import pt.ua.juryflow.common.error.BadRequestException;
 import pt.ua.juryflow.common.error.ForbiddenException;
@@ -52,6 +56,8 @@ class StudentImportServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private PasswordGenerator passwordGenerator;
+    @Mock
+    private AdminChangeRecorder recorder;
 
     private StudentImportService service;
     private Edition edition;
@@ -60,7 +66,7 @@ class StudentImportServiceTest {
     void setUp() {
         service = new StudentImportService(
                 editionRepository, enrolmentRepository, userRepository, passwordEncoder,
-                new StudentSheetReader(), passwordGenerator);
+                new StudentSheetReader(), passwordGenerator, recorder);
         edition = new Edition(new Course("PRJ", "Project"), "2025/2026");
         ReflectionTestUtils.setField(edition, "id", 5L);
     }
@@ -219,6 +225,45 @@ class StudentImportServiceTest {
 
         assertThatThrownBy(() -> service.importStudents(admin, 5L, file(new byte[] {1}), false))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void realImportRecordsOneEntryWithCountsAndNoPasswords() {
+        stubEditionAndNoExistingUsers();
+        when(passwordGenerator.generate()).thenReturn("Gen3ratedPw1");
+        when(passwordEncoder.encode("Gen3ratedPw1")).thenReturn("hashed-secret");
+        when(userRepository.save(any(User.class))).thenAnswer(call -> call.getArgument(0));
+
+        service.importStudents(admin, 5L, file(sheet(XlsxFixture.row("1", "Ana", "ana@ua.pt", "ana"))), false);
+
+        ArgumentCaptor<String> summary = ArgumentCaptor.forClass(String.class);
+        verify(recorder).record(eq(admin), eq(AdminChangeKind.STUDENT_IMPORT), eq("EDITION"), eq(5L),
+                eq("PRJ 2025/2026"), summary.capture());
+        verifyNoMoreInteractions(recorder);
+        assertThat(summary.getValue()).contains("1 created")
+                .doesNotContain("Gen3ratedPw1").doesNotContain("hashed-secret");
+    }
+
+    @Test
+    void dryRunBlockedImportAndFailuresRecordNothing() {
+        stubEditionAndNoExistingUsers();
+
+        service.importStudents(admin, 5L, file(sheet(XlsxFixture.row("1", "Ana", "ana@ua.pt", "ana"))), true);
+        service.importStudents(admin, 5L, file(sheet(XlsxFixture.row("2", "", "x@ua.pt", "rui"))), false);
+        assertThatThrownBy(() -> service.importStudents(admin, 5L, null, false)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.importStudents(professor, 5L, file(new byte[] {1}), false))
+                .isInstanceOf(ForbiddenException.class);
+
+        verifyNoInteractions(recorder);
+    }
+
+    @Test
+    void unknownEditionRecordsNothing() {
+        when(editionRepository.findById(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.importStudents(admin, 5L, file(new byte[] {1}), false))
+                .isInstanceOf(NotFoundException.class);
+        verifyNoInteractions(recorder);
     }
 
     @Test
