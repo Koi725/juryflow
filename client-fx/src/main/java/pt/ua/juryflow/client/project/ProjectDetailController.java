@@ -22,7 +22,9 @@ import pt.ua.juryflow.client.common.ui.Dialogs;
 import pt.ua.juryflow.client.common.ui.FileSaver;
 import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.Screen;
+import pt.ua.juryflow.client.common.ui.ScreenKit;
 import pt.ua.juryflow.client.common.ui.StatusBadge;
+import pt.ua.juryflow.client.common.ui.Tables;
 import pt.ua.juryflow.client.deliverable.model.DeliverableRowResponse;
 import pt.ua.juryflow.client.deliverable.model.SubmissionResponse;
 import pt.ua.juryflow.client.deliverable.model.SubmissionStatus;
@@ -251,21 +253,19 @@ public class ProjectDetailController extends BaseController {
 
     private void renderDeliverables(List<DeliverableRowResponse> rows, boolean student) {
         deliverables.getChildren().clear();
-        if (rows.isEmpty()) {
-            deliverables.getChildren().add(Ui.emptyState("No milestones yet",
-                    "The administrator has not defined the milestones of this edition."));
-            return;
-        }
-        TableView<DeliverableRowResponse> table = new TableView<>(FXCollections.observableArrayList(rows));
+        TableView<DeliverableRowResponse> table = new TableView<>();
         table.setId("deliverableTable");
-        table.getColumns().add(Ui.textColumn("Milestone", 200, r -> r.milestone().name()));
-        table.getColumns().add(Ui.textColumn("Deadline", 150, r -> Formats.dateTime(r.milestone().deadline())));
+        table.setFixedCellSize(38);
+        Tables.empty(table, "No milestones yet",
+                "The administrator has not defined the milestones of this edition.");
+        table.getColumns().add(Tables.sortableColumn("Milestone", 200, r -> r.milestone().name()));
+        table.getColumns().add(Tables.sortableDateTimeColumn("Deadline", 150, r -> r.milestone().deadline()));
         table.getColumns().add(Ui.<DeliverableRowResponse>nodeColumn("Status", 200, this::statusCell));
-        table.getColumns().add(Ui.textColumn("File", 220, r -> r.submission() == null ? Formats.EMPTY
+        table.getColumns().add(Tables.sortableColumn("File", 220, r -> r.submission() == null ? Formats.EMPTY
                 : r.submission().fileName() + " (" + Formats.fileSize(r.submission().sizeBytes()) + ")"));
         table.getColumns().add(Ui.<DeliverableRowResponse>nodeColumn("", 230, r -> actionsCell(r, student)));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        Ui.fit(table);
+        Tables.fit(table);
+        ScreenKit.fill(table, rows);
         deliverables.getChildren().add(table);
     }
 

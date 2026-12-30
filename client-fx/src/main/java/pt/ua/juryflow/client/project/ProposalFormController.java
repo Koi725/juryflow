@@ -112,6 +112,13 @@ public class ProposalFormController extends BaseController {
         summaryCount.setText("0 / " + ProposalValidation.SUMMARY_MAX);
         // Enter in the theme field submits; the summary keeps Enter for new lines.
         submitButton.setDefaultButton(true);
+        // Escape cancels; with unsaved edits onCancel asks first.
+        form.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                event.consume();
+                onCancel();
+            }
+        });
         edition.valueProperty().addListener((o, a, b) -> {
             if (b != null && existing == null && a != b) {
                 loadCandidates(b.id());

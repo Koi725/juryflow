@@ -15,7 +15,9 @@ import pt.ua.juryflow.client.common.ui.Dialogs;
 import pt.ua.juryflow.client.common.ui.FileSaver;
 import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.Screen;
+import pt.ua.juryflow.client.common.ui.ScreenKit;
 import pt.ua.juryflow.client.common.ui.StatusBadge;
+import pt.ua.juryflow.client.common.ui.Tables;
 import pt.ua.juryflow.client.deliverable.model.CommentResponse;
 import pt.ua.juryflow.client.deliverable.model.DeliverableValidation;
 import pt.ua.juryflow.client.deliverable.model.ReviewItemResponse;
@@ -91,17 +93,15 @@ public class DeliverableReviewController extends BaseController {
 
     private void renderList(List<ReviewItemResponse> items) {
         awaiting.getChildren().clear();
-        if (items.isEmpty()) {
-            awaiting.getChildren().add(Ui.emptyState("Nothing to review",
-                    "When a group uploads a file for a project you supervise, it shows up here."));
-            return;
-        }
-        TableView<ReviewItemResponse> table = new TableView<>(FXCollections.observableArrayList(items));
+        TableView<ReviewItemResponse> table = new TableView<>();
         table.setId("awaitingTable");
-        table.getColumns().add(Ui.textColumn("Project", 240, i -> i.project().theme()));
-        table.getColumns().add(Ui.textColumn("Milestone", 160, i -> i.milestone().name()));
-        table.getColumns().add(Ui.textColumn("Version", 80, i -> "v" + i.submission().version()));
-        table.getColumns().add(Ui.textColumn("Submitted", 160, i -> Formats.dateTime(i.submission().submittedAt())));
+        table.setFixedCellSize(38);
+        Tables.empty(table, "Nothing to review",
+                "When a group uploads a file for a project you supervise, it shows up here.");
+        table.getColumns().add(Tables.sortableColumn("Project", 240, i -> i.project().theme()));
+        table.getColumns().add(Tables.sortableColumn("Milestone", 160, i -> i.milestone().name()));
+        table.getColumns().add(Tables.sortableColumn("Version", 80, i -> String.valueOf(i.submission().version())));
+        table.getColumns().add(Tables.sortableDateTimeColumn("Submitted", 160, i -> i.submission().submittedAt()));
         table.getColumns().add(Ui.<ReviewItemResponse>nodeColumn("", 140, i -> {
             HBox box = new HBox(6);
             if (i.submission().late()) {
@@ -112,7 +112,8 @@ public class DeliverableReviewController extends BaseController {
             return box;
         }));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        Ui.fit(table);
+        Tables.fit(table);
+        ScreenKit.fill(table, items);
         awaiting.getChildren().add(table);
     }
 
