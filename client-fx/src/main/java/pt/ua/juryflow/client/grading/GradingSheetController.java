@@ -26,6 +26,7 @@ import pt.ua.juryflow.client.common.ui.Formats;
 import pt.ua.juryflow.client.common.ui.Screen;
 import pt.ua.juryflow.client.common.ui.ScreenKit;
 import pt.ua.juryflow.client.common.ui.StatusBadge;
+import pt.ua.juryflow.client.common.ui.Tables;
 import pt.ua.juryflow.client.defence.ProjectPicker;
 import pt.ua.juryflow.client.grading.model.FinalGradeResponse;
 import pt.ua.juryflow.client.grading.model.GradePreview;
@@ -50,6 +51,8 @@ public class GradingSheetController extends BaseController {
     @FXML private VBox editCard;
     @FXML private VBox readOnlyCard;
     @FXML private VBox readOnlyBox;
+    @FXML private VBox formulaBox;
+    @FXML private Label formulaText;
     @FXML private Label matrixError;
     @FXML private Button saveButton;
     @FXML private Button submitButton;
@@ -121,6 +124,7 @@ public class GradingSheetController extends BaseController {
                 : "Follow the sheets the jury members submitted. Nothing can be changed here.");
         ScreenKit.setShown(editCard, onJury);
         ScreenKit.setShown(readOnlyCard, !onJury);
+        formulaText.setText(formula(sheet));
         if (onJury) {
             buildMatrix();
         } else {
@@ -145,6 +149,16 @@ public class GradingSheetController extends BaseController {
         ScreenKit.setShown(minutesButton, sheet.projectState() == WorkflowState.DEFENDED
                 || sheet.projectState() == WorkflowState.GRADED || sheet.projectState() == WorkflowState.CLOSED);
         ScreenKit.fieldError(matrixError, "");
+    }
+
+    /** Plain words on how the grade of a student comes about; it changes with every score typed. */
+    static String formula(GradingSheetResponse sheet) {
+        String top = ScreenKit.plain(sheet.scale().max());
+        return "Each score is compared with the scale of its own criterion, so 15 out of 20 and 7.5 out of 10 count the same. "
+                + "That share is multiplied by the weight of the criterion and the results are added up. "
+                + "The total is shown as a grade from " + ScreenKit.plain(sheet.scale().min()) + " to " + top
+                + ", rounded to two decimals. The grade next to a student updates as you type; "
+                + "it stays empty until every criterion has a valid score.";
     }
 
     /** For a supervisor or an administrator: the submitted sheets as plain tables, nothing to edit. */
@@ -351,9 +365,7 @@ public class GradingSheetController extends BaseController {
         if (isBusy() || !check(true)) {
             return;
         }
-        if (!Dialogs.confirm(window(), "Submit your sheet?",
-                "Submitting locks your scores for good. Check them once more: you cannot change them afterwards.",
-                "Submit sheet")) {
+        if (!Dialogs.confirmSubmit(window(), "your grading sheet")) {
             return;
         }
         run(() -> app.services().grading().submit(projectId, new ScoresRequest(collect())), submitted -> {
@@ -391,13 +403,13 @@ public class GradingSheetController extends BaseController {
         ScreenKit.fit(gradesTable);
         ScreenKit.placeholder(gradesTable, "No grades yet", "Grades appear once a jury member has submitted a sheet.");
         gradesTable.getColumns().clear();
-        gradesTable.getColumns().add(ScreenKit.column("Student", 240, g -> g.student().fullName()));
+        gradesTable.getColumns().add(Tables.sortableColumn("Student", 240, g -> g.student().fullName()));
         for (int i = 0; i < sheet.members().size(); i++) {
             int index = i;
-            gradesTable.getColumns().add(ScreenKit.column(sheet.members().get(i).member().fullName(), 150,
+            gradesTable.getColumns().add(Tables.sortableColumn(sheet.members().get(i).member().fullName(), 150,
                     g -> index < g.memberGrades().size() ? Formats.grade(g.memberGrades().get(index)) : Formats.EMPTY));
         }
-        gradesTable.getColumns().add(ScreenKit.column("Final grade", 120, g -> Formats.grade(g.finalGrade())));
+        gradesTable.getColumns().add(Tables.sortableColumn("Final grade", 120, g -> Formats.grade(g.finalGrade())));
         ScreenKit.fill(gradesTable, new ArrayList<>(grades));
     }
 

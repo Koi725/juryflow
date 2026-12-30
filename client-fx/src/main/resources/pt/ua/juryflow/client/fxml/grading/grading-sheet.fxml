@@ -33,6 +33,10 @@
         </VBox>
         <VBox fx:id="editCard" styleClass="card">
             <Label text="Scores" styleClass="card-title"/>
+            <VBox fx:id="formulaBox" styleClass="alert, alert-info">
+                <Label text="How the grade is calculated" styleClass="alert-title"/>
+                <Label fx:id="formulaText" wrapText="true"/>
+            </VBox>
             <GridPane fx:id="matrix" styleClass="score-grid"/>
             <Label fx:id="matrixError" styleClass="field-error" managed="false" visible="false" wrapText="true"/>
             <HBox styleClass="actions">

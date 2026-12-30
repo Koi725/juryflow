@@ -62,6 +62,90 @@ class GradingSheetScreenTest {
     }
 
     @Test
+    void theFormulaIsExplainedAndTheGradeChangesWithEveryScore(FxRobot robot) {
+        settle(robot);
+        Label formula = robot.lookup("#formulaText").queryAs(Label.class);
+        assertThat(formula.isVisible()).isTrue();
+        assertThat(formula.getText()).contains("weight").contains("0 to 20");
+        assertThat(robot.lookup("#grade-10").queryAs(Label.class).getText()).isEqualTo("—");
+        robot.clickOn("#cell-10-1").write("20");
+        robot.clickOn("#cell-10-2").write("10");
+        assertThat(robot.lookup("#grade-10").queryAs(Label.class).getText()).isEqualTo("20.00");
+        robot.interact(() -> robot.lookup("#cell-10-2").queryAs(TextField.class).setText("5"));
+        assertThat(robot.lookup("#grade-10").queryAs(Label.class).getText()).isEqualTo("16.00");
+    }
+
+    private void fillStudentTen(FxRobot robot) {
+        robot.clickOn("#cell-10-1").write("10");
+        robot.clickOn("#cell-10-2").write("10");
+    }
+
+    @Test
+    void submitAsksAndSaysItCannotBeChangedAfterwards(FxRobot robot) {
+        stub.on("POST", "/api/projects/5/grading/submit", 200, SHEET);
+        settle(robot);
+        fillStudentTen(robot);
+        robot.clickOn("#submitButton");
+        settle(robot);
+        javafx.scene.control.DialogPane pane = robot.lookup(".dialog-pane").queryAs(javafx.scene.control.DialogPane.class);
+        assertThat(pane.getContentText()).contains("cannot be changed afterwards");
+        robot.type(javafx.scene.input.KeyCode.ENTER);
+        settle(robot);
+        assertThat(stub.requests().stream().filter(r -> r.method().equals("POST") && r.path().endsWith("/submit"))).hasSize(1);
+    }
+
+    @Test
+    void cancellingTheSubmitSendsNothing(FxRobot robot) {
+        settle(robot);
+        fillStudentTen(robot);
+        robot.clickOn("#submitButton");
+        settle(robot);
+        robot.type(javafx.scene.input.KeyCode.ESCAPE);
+        settle(robot);
+        assertThat(stub.requests().stream().filter(r -> r.method().equals("POST"))).isEmpty();
+    }
+
+    @Test
+    void aFailedLoadOffersRetry(FxRobot robot) {
+        stub.on("GET", "/api/projects/5/grading", 500, "{\"code\":\"INTERNAL\",\"message\":\"x\"}");
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        assertThat(robot.lookup("#bannerRetry").tryQuery()).isPresent();
+        stub.on("GET", "/api/projects/5/grading", 200, SHEET);
+        robot.clickOn("#bannerRetry");
+        settle(robot);
+        assertThat(robot.lookup("#grade-9").queryAs(Label.class).getText()).isEqualTo("15.40");
+    }
+
+    @Test
+    void theGradesTableSortsByAColumnAndExplainsWhenEmpty(FxRobot robot) {
+        String grades = "[{\"student\":{\"id\":9,\"fullName\":\"Ana Costa\"},\"memberGrades\":[15.4],\"finalGrade\":15.4},"
+                + "{\"student\":{\"id\":10,\"fullName\":\"Rui Alves\"},\"memberGrades\":[12],\"finalGrade\":12}]";
+        String submitted = SHEET.replace("\"submitted\":false,\"scores\":{\"9\"", "\"submitted\":true,\"scores\":{\"9\"");
+        stub.on("GET", "/api/projects/5/grades", 200, grades);
+        stub.on("GET", "/api/projects/5/grading", 200, submitted);
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        @SuppressWarnings("unchecked")
+        javafx.scene.control.TableView<pt.ua.juryflow.client.grading.model.FinalGradeResponse> table =
+                robot.lookup("#gradesTable").queryAs(javafx.scene.control.TableView.class);
+        robot.interact(() -> pt.ua.juryflow.client.common.ui.Tables.sortBy(table, table.getColumns().get(0), false));
+        assertThat(table.getItems().get(0).student().fullName()).isEqualTo("Rui Alves");
+        robot.interact(() -> pt.ua.juryflow.client.common.ui.Tables.sortBy(table, table.getColumns().get(0), true));
+        assertThat(table.getItems().get(0).student().fullName()).isEqualTo("Ana Costa");
+    }
+
+    @Test
+    void aSheetNobodySubmittedShowsAnEmptyStateToSupervisors(FxRobot robot) {
+        String others = SHEET.replace("\"callerId\":5", "\"callerId\":99")
+                .replace("\"submitted\":true,\"scores\":{}", "\"submitted\":false,\"scores\":null");
+        stub.on("GET", "/api/projects/5/grading", 200, others);
+        robot.interact(() -> harness.context.navigator().refresh(5L));
+        settle(robot);
+        assertThat(robot.lookup("No sheet submitted yet").tryQuery()).isPresent();
+    }
+
+    @Test
     void aScoreOutsideItsScaleIsMarkedAndGivesNoGrade(FxRobot robot) {
         settle(robot);
         robot.clickOn("#cell-9-2").write("5");   // 85 on a 0-10 scale
